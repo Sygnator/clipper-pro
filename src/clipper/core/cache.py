@@ -7,6 +7,7 @@ be read or written just means the work is done again.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 from pathlib import Path
@@ -50,7 +51,10 @@ class DiskCache:
             temp.write_bytes(data)
             os.replace(temp, final)
         except OSError:
-            temp.unlink(missing_ok=True)
+            # Not just "missing": under a file where a folder should be, Linux says
+            # NotADirectoryError.
+            with contextlib.suppress(OSError):
+                temp.unlink()
 
     def prune(self, max_bytes: int) -> int:
         """Delete the least recently written entries until at most ``max_bytes`` remain.

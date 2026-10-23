@@ -17,12 +17,15 @@ pytestmark = [pytest.mark.windows]
 
 @pytest.fixture
 def sandbox():
+    if sys.platform != "win32":  # also tells pyright that winreg is used on Windows only
+        pytest.skip("Windows only")
     import winreg
 
     prefix = rf"Software\ClipperProTests\{uuid.uuid4().hex}"
     yield shell.WinRegistry(prefix=prefix)
 
     def delete(root, key):
+        assert sys.platform == "win32"
         try:
             with winreg.OpenKey(root, key, 0, winreg.KEY_ALL_ACCESS) as handle:
                 while True:
