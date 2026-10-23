@@ -153,6 +153,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`parse_probe_json`:** uses the format duration, falls back to the longest stream, and raises if neither works.
   - **`probe_sync(ffprobe, src, timeout_s=30)`.**
   - **`start_probe(ffprobe, src) -> ProbeJob`:** a `ProbeJob` has `succeeded(MediaInfo)` and `failed(ProbeError)` signals. Neither fires synchronously.
+  - **`Prober(ffprobe | None)`** (Phase 2): the `prober(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously, and with no ffprobe it fails with a `ProbeError`.
   - **Phase 3:** `keyframes_argv` (a packet scan), `parse_keyframes_csv -> tuple` (sorted, unique) and `probe_keyframes_sync`.
 - **`locate`:**
   - **`ENV_VAR = "CLIPPER_FFMPEG_DIR"`, `FfmpegTools(ffmpeg, ffprobe)`, `Located(tools | None, searched: tuple[str, ...])`.**

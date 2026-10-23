@@ -1,43 +1,65 @@
-# Clipper Pro (VideoCutter)
+# Clipper Pro
 
-A simple Windows desktop app for trimming video files with ffmpeg. Pick (or drag in) a video, set the start and end points, and save the clip.
+A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-Cutting uses `-c copy`, so it is fast and lossless (no re-encoding). Because of that, cuts snap to the nearest keyframe and may not be frame-exact.
+> **Status:** MVP (phases 1–2 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md)). Thumbnails, keyframe ticks, the Explorer context menu, settings and an installer come in later phases.
 
 ## Features
 
-- Open a video via file dialog or drag and drop (`.mp4`, `.mov`, `.mkv`, `.avi`, `.webm`, `.m4v`)
-- Set the range with sliders or by typing a time (`12.5` or `00:01:12.500`)
-- Progress bar and cancel button
-- Output defaults to `clip_<original name>` next to the source file
+- Open a video with **Open video…**, drag and drop, or `python -m clipper <file>`. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
+- Preview it with play/pause, frame stepping and a timeline you can click to seek.
+- Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
+- Choose a mode:
+  - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point.
+  - **Accurate (re-encode):** starts exactly on your frame. Uses H.264/AAC, or VP9/Opus for `.webm`.
+- Progress bar and cancel. A cancelled or failed cut leaves no file behind and never damages an existing one.
+- Errors show FFmpeg's last 20 lines under **Show details**.
+- Polish or English UI, following the system language.
 
-## Requirements
+### Keyboard shortcuts
 
-- Python 3.9+ with Tkinter
-- `ffmpeg.exe` and `ffprobe.exe`, either on `PATH` or in the project folder
-- Optional: `tkinterdnd2` for drag and drop
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| ← / → | Previous / next frame |
+| Shift+← / Shift+→ | Back / forward 1 s |
+| I / O | Set start / end at the playhead |
+| Home / End | Jump to the start / end |
+| Ctrl+O | Open a video |
+| Ctrl+Enter | Cut |
+| Esc | Cancel the running cut |
+
+## Getting started (Windows or Linux)
+
+You need [uv](https://docs.astral.sh/uv/). On Windows: `winget install astral-sh.uv`.
 
 ```sh
-pip install tkinterdnd2
+uv sync                                         # Python 3.12 + dependencies into .venv
+uv run python scripts/fetch_ffmpeg.py           # pinned FFmpeg 8.1 build into vendor/ffmpeg
+uv run python scripts/translations.py build     # compile the Polish/English UI strings
+uv run python -m clipper                        # start the app
 ```
 
-## Run
+To check the FFmpeg pipeline without a window:
 
 ```sh
-python video_cutter_gui.py
+uv run python -m clipper --self-test
 ```
 
-## Build a standalone .exe
+FFmpeg is looked up in `CLIPPER_FFMPEG_DIR`, then `ffmpeg/` next to the app, then `vendor/ffmpeg/bin`, then `PATH`. It must be version 6 or newer. Logs are written to `%LOCALAPPDATA%\ClipperPro\logs` on Windows and `~/.local/state/ClipperPro/logs` on Linux.
 
-Put `ffmpeg.exe` and `ffprobe.exe` in the project folder (they are not in git because of their size), then:
+## Development
 
 ```sh
-pip install pyinstaller
-pyinstaller VideoCutter.spec
+uv run pytest                  # unit, integration (real FFmpeg) and UI tests
+uv run ruff check . && uv run ruff format --check .
+uv run pyright
 ```
 
-The single-file executable, with ffmpeg bundled, is written to `dist/VideoCutter.exe`.
+- **Phases:** the test suite is the contract for every phase. [`TEST_PLAN.md`](TEST_PLAN.md) describes it. Tests for later phases are skipped until `clipper_phase` in `pyproject.toml` is raised.
+- **Translations:** after changing UI strings, run `uv run python scripts/translations.py update`, then translate the new entries in `src/clipper/i18n/clipper_pl.ts`, using Qt Linguist (`uv run pyside6-linguist`) or a text editor.
+- **Design docs:** the decisions behind the design are in [`docs/adr/`](docs/adr), and the domain terms are in [`GLOSSARY.md`](GLOSSARY.md).
 
-## Note
+## Licences
 
-The app's interface is in Polish.
+Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL.

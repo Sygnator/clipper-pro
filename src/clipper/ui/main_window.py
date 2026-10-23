@@ -1,0 +1,638 @@
+"""The main window: composes the views and turns user actions into Session changes.
+
+It owns no media or process logic. Everything slow or modal is injected (player,
+runner, prober, dialogs), which is what lets the UI tests drive it with fakes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QStackedWidget,
+    QStyle,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from clipper import APP_NAME
+from clipper.core.ffmpeg.jobs import CutJob, plan_cut
+from clipper.core.ffmpeg.locate import FfmpegTools
+from clipper.core.ffmpeg.probe import ProbeError
+from clipper.core.ffmpeg.runner import CutResult, CutStatus
+from clipper.core.session import CutMode, MediaInfo, Problem, Session
+from clipper.core.timecode import TimecodeError, format_time, parse_time
+from clipper.player.base import Player, SignalAttr
+from clipper.ui.timeline import TimelineWidget
+
+PROGRESS_STEPS = 1000
+
+STYLE = """
+QLineEdit[invalid="true"] { border: 1px solid #d32f2f; background: rgba(211, 47, 47, 0.12); }
+#ffmpegMissingBanner { background: #fff3cd; color: #664d03; border: 1px solid #ffda6a;
+                       border-radius: 4px; padding: 8px; }
+#dropHint { border: 2px dashed palette(mid); border-radius: 8px; color: palette(placeholder-text);
+            font-size: 15px; }
+#problemLabel { color: #d32f2f; }
+#mediaInfoLabel { color: palette(placeholder-text); }
+"""
+
+
+class Runner(Protocol):
+    progress: SignalAttr  # (fraction: float)
+    finished: SignalAttr  # (result: CutResult)
+
+    def start(self, job: CutJob) -> None: ...
+
+    def cancel(self) -> None: ...
+
+    def is_running(self) -> bool: ...
+
+
+class Dialogs(Protocol):
+    def error(self, title: str, text: str, details: str = "") -> None: ...
+
+    def info(self, title: str, text: str) -> None: ...
+
+    def confirm_overwrite(self, path: Path) -> bool: ...
+
+    def choose_source(self) -> Path | None: ...
+
+    def choose_output(self, suggested: Path) -> Path | None: ...
+
+
+Prober = Callable[[Path, Callable[[MediaInfo], None], Callable[[ProbeError], None]], None]
+
+
+def named[W: QWidget](widget: W, name: str) -> W:
+    """Set the objectName that tests and stylesheets use to find a widget."""
+    widget.setObjectName(name)
+    return widget
+
+
+class MainWindow(QMainWindow):
+    def __init__(
+        self,
+        *,
+        session: Session,
+        player: Player,
+        runner: Runner,
+        prober: Prober,
+        dialogs: Dialogs,
+        tools: FfmpegTools | None,
+    ) -> None:
+        super().__init__()
+        self.session = session
+        self.player = player
+        self.runner = runner
+        self.prober = prober
+        self.dialogs = dialogs
+        self.tools = tools
+        self._probe_token = 0
+        self._probing = False
+
+        self.setWindowTitle(APP_NAME)
+        self.setAcceptDrops(True)
+        self.setStyleSheet(STYLE)
+        self.setMinimumSize(720, 560)
+        self._build()
+        self._install_shortcuts()
+
+        session.subscribe(self._refresh)
+        player.position_changed.connect(self._on_player_position)
+        player.playing_changed.connect(self._on_playing_changed)
+        player.error.connect(self._on_player_error)
+        runner.progress.connect(self._on_progress)
+        runner.finished.connect(self._on_finished)
+        self._refresh()
+
+    # ================================================================== layout
+    def _build(self) -> None:
+        central = QWidget()
+        root = QVBoxLayout(central)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(8)
+
+        self.banner = named(QLabel(), "ffmpegMissingBanner")
+        self.banner.setWordWrap(True)
+        self.banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.set_ffmpeg_search_report(())
+        self.banner.setVisible(self.tools is None)
+        root.addWidget(self.banner)
+
+        # --- source row
+        source_row = QHBoxLayout()
+        self.open_button = named(QPushButton(self.tr("Open video…")), "openButton")
+        self.open_button.setToolTip(self.tr("Open a video file (Ctrl+O)"))
+        self.open_button.clicked.connect(self._choose_source)
+        self.source_label = named(QLabel(self.tr("No video loaded")), "sourceLabel")
+        self.source_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.media_info_label = named(QLabel(), "mediaInfoLabel")
+        source_row.addWidget(self.open_button)
+        source_row.addWidget(self.source_label, 1)
+        source_row.addWidget(self.media_info_label)
+        root.addLayout(source_row)
+
+        # --- preview: a drop hint until something is loaded
+        self.preview = QStackedWidget()
+        self.drop_hint = named(
+            QLabel(self.tr("Drop a video file here\nor click “Open video…”")), "dropHint"
+        )
+        self.drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview.addWidget(self.drop_hint)
+        self.preview.addWidget(self.player.widget())
+        self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        root.addWidget(self.preview, 1)
+
+        # --- transport
+        transport = QHBoxLayout()
+        style = self.style()
+        self.back_button = self._tool_button(
+            style.standardIcon(QStyle.StandardPixmap.SP_MediaSeekBackward),
+            self.tr("Previous frame (←)"),
+            lambda: self.player.step_frame(-1),
+            "frameBackButton",
+        )
+        self.play_button = self._tool_button(
+            style.standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
+            self.tr("Play/pause (Space)"),
+            self._toggle_play,
+            "playButton",
+        )
+        self.forward_button = self._tool_button(
+            style.standardIcon(QStyle.StandardPixmap.SP_MediaSeekForward),
+            self.tr("Next frame (→)"),
+            lambda: self.player.step_frame(1),
+            "frameForwardButton",
+        )
+        self.position_label = named(QLabel(), "positionLabel")
+        for widget in (self.back_button, self.play_button, self.forward_button):
+            transport.addWidget(widget)
+        transport.addSpacing(8)
+        transport.addWidget(self.position_label)
+        transport.addStretch(1)
+        root.addLayout(transport)
+
+        self.timeline = TimelineWidget(self.session, self.player)
+        root.addWidget(self.timeline)
+
+        # --- range
+        range_grid = QGridLayout()
+        self.start_edit = self._time_edit("startEdit")
+        self.end_edit = self._time_edit("endEdit")
+        set_start = named(QPushButton(self.tr("Set to playhead (I)")), "setStartButton")
+        set_start.clicked.connect(self._set_start_at_playhead)
+        set_end = named(QPushButton(self.tr("Set to playhead (O)")), "setEndButton")
+        set_end.clicked.connect(self._set_end_at_playhead)
+        self.length_label = named(QLabel(), "lengthLabel")
+        range_grid.addWidget(QLabel(self.tr("Start:")), 0, 0)
+        range_grid.addWidget(self.start_edit, 0, 1)
+        range_grid.addWidget(set_start, 0, 2)
+        range_grid.addWidget(QLabel(self.tr("End:")), 0, 3)
+        range_grid.addWidget(self.end_edit, 0, 4)
+        range_grid.addWidget(set_end, 0, 5)
+        range_grid.addWidget(self.length_label, 0, 6)
+        range_grid.setColumnStretch(7, 1)
+        root.addLayout(range_grid)
+        self.set_buttons = (set_start, set_end)
+
+        # --- output
+        output_row = QHBoxLayout()
+        self.output_edit = named(QLineEdit(), "outputEdit")
+        self.output_edit.setPlaceholderText(self.tr("Where to save the clip"))
+        self.output_edit.editingFinished.connect(self._commit_output)
+        self.save_as_button = named(QPushButton(self.tr("Save as…")), "saveAsButton")
+        self.save_as_button.clicked.connect(self._choose_output)
+        self.mode_combo = named(QComboBox(), "modeCombo")
+        self.mode_combo.addItem(self.tr("Fast (lossless copy)"), CutMode.FAST_COPY)
+        self.mode_combo.addItem(self.tr("Accurate (re-encode)"), CutMode.ACCURATE)
+        self.mode_combo.setItemData(
+            0,
+            self.tr(
+                "No quality loss and very fast, but the clip starts at the keyframe "
+                "before the start point."
+            ),
+            Qt.ItemDataRole.ToolTipRole,
+        )
+        self.mode_combo.setItemData(
+            1,
+            self.tr("Starts exactly at the start point, but re-encodes the video (slower)."),
+            Qt.ItemDataRole.ToolTipRole,
+        )
+        self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
+        output_row.addWidget(QLabel(self.tr("Output file:")))
+        output_row.addWidget(self.output_edit, 1)
+        output_row.addWidget(self.save_as_button)
+        output_row.addSpacing(12)
+        output_row.addWidget(QLabel(self.tr("Mode:")))
+        output_row.addWidget(self.mode_combo)
+        root.addLayout(output_row)
+
+        self.problem_label = named(QLabel(), "problemLabel")
+        root.addWidget(self.problem_label)
+
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
+        root.addWidget(line)
+
+        # --- run
+        run_row = QHBoxLayout()
+        self.progress = named(QProgressBar(), "progressBar")
+        self.progress.setRange(0, PROGRESS_STEPS)
+        self.progress.setValue(0)
+        self.cut_button = named(QPushButton(self.tr("Cut")), "cutButton")
+        self.cut_button.setDefault(True)
+        self.cut_button.clicked.connect(self.start_cut)
+        self.cancel_button = named(QPushButton(self.tr("Cancel")), "cancelButton")
+        self.cancel_button.clicked.connect(self._cancel)
+        run_row.addWidget(self.progress, 1)
+        run_row.addWidget(self.cut_button)
+        run_row.addWidget(self.cancel_button)
+        root.addLayout(run_row)
+
+        self.status = named(QLabel(), "statusLabel")
+        self.status.setWordWrap(True)
+        root.addWidget(self.status)
+
+        self.setCentralWidget(central)
+        self.resize(1000, 760)
+
+    def _tool_button(self, icon: Any, tip: str, slot: Callable[[], None], name: str) -> QToolButton:
+        button = named(QToolButton(), name)
+        button.setIcon(icon)
+        button.setToolTip(tip)
+        button.setAutoRaise(True)
+        button.clicked.connect(slot)
+        return button
+
+    def _time_edit(self, name: str) -> QLineEdit:
+        edit = named(QLineEdit(), name)
+        edit.setPlaceholderText("HH:MM:SS.mmm")
+        edit.setToolTip(self.tr("Seconds, MM:SS or HH:MM:SS, with . or , before fractions"))
+        edit.setMaximumWidth(130)
+        edit.setProperty("invalid", False)
+        edit.editingFinished.connect(lambda: self._on_time_edited(edit))
+        return edit
+
+    def _install_shortcuts(self) -> None:
+        bindings: list[tuple[QKeySequence | QKeySequence.StandardKey | str, Callable[[], None]]] = [
+            (QKeySequence(Qt.Key.Key_Space), self._toggle_play),
+            (QKeySequence(Qt.Key.Key_Right), lambda: self.player.step_frame(1)),
+            (QKeySequence(Qt.Key.Key_Left), lambda: self.player.step_frame(-1)),
+            ("Shift+Right", lambda: self._seek_by(1.0)),
+            ("Shift+Left", lambda: self._seek_by(-1.0)),
+            (QKeySequence(Qt.Key.Key_I), self._set_start_at_playhead),
+            (QKeySequence(Qt.Key.Key_O), self._set_end_at_playhead),
+            (QKeySequence(Qt.Key.Key_Home), lambda: self._seek_to(self.session.start)),
+            (QKeySequence(Qt.Key.Key_End), lambda: self._seek_to(self.session.end)),
+            (QKeySequence(Qt.Key.Key_Escape), self._cancel),
+            (QKeySequence.StandardKey.Open, self._choose_source),
+            ("Ctrl+Return", self.start_cut),
+            ("Ctrl+Enter", self.start_cut),
+        ]
+        for key, slot in bindings:
+            QShortcut(QKeySequence(key), self).activated.connect(slot)
+
+    # ================================================================== loading
+    def _choose_source(self) -> None:
+        if self.runner.is_running():
+            return
+        if (path := self.dialogs.choose_source()) is not None:
+            self.open_file(path)
+
+    def open_file(self, path: Path) -> None:
+        """Probe ``path`` asynchronously and load it into the Session on success."""
+        path = Path(path).expanduser().resolve()
+        if not path.is_file():
+            self.dialogs.error(
+                self.tr("Cannot open the video"), self.tr("The file does not exist."), str(path)
+            )
+            return
+        self._probe_token += 1
+        token = self._probe_token
+        self._probing = True
+        self.status.setText(self.tr("Reading {name}…").format(name=path.name))
+        self._refresh()
+
+        def succeeded(media: MediaInfo) -> None:
+            if token != self._probe_token:
+                return
+            self._probing = False
+            self.session.load(path, media)
+            self.player.load(path)
+            self.preview.setCurrentIndex(1)
+            self.status.setText(self.tr("Loaded {name}.").format(name=path.name))
+            self._refresh()
+
+        def failed(error: ProbeError) -> None:
+            if token != self._probe_token:
+                return
+            self._probing = False
+            self.status.setText(self.tr("Could not read {name}.").format(name=path.name))
+            self.dialogs.error(
+                self.tr("Cannot open the video"),
+                self.tr(
+                    "FFprobe could not read “{name}”. It may be damaged or not a video."
+                ).format(name=path.name),
+                error.stderr or str(error),
+            )
+            self._refresh()
+
+        self.prober(path, succeeded, failed)
+
+    def open_external(self, paths: Sequence[str]) -> None:
+        """Files from the command line or a second launch: the last one wins."""
+        if not paths:
+            return
+        if self.runner.is_running():
+            self.status.setText(
+                self.tr("A cut is running. Open the file again when it has finished.")
+            )
+            return
+        self.open_file(Path(paths[-1]))
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if any(url.isLocalFile() for url in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        files = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+        if not files:
+            return
+        event.acceptProposedAction()
+        if self.runner.is_running():
+            self.status.setText(self.tr("Wait for the cut to finish before opening another file."))
+            return
+        self.open_file(Path(files[0]))
+
+    def set_ffmpeg_search_report(self, searched: Sequence[str]) -> None:
+        text = self.tr(
+            "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the "
+            "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
+        )
+        if searched:
+            text += "\n" + self.tr("Looked in: {places}").format(places=", ".join(searched))
+        self.banner.setText(text)
+
+    # ================================================================== editing
+    def _on_time_edited(self, edit: QLineEdit) -> None:
+        if edit.isModified() or edit.property("invalid"):
+            self._commit_time(edit)
+
+    def _commit_time(self, edit: QLineEdit) -> float | None:
+        try:
+            value = parse_time(edit.text())
+        except TimecodeError:
+            self._set_invalid(edit, True)
+            return None
+        self._set_invalid(edit, False)
+        edit.setModified(False)
+        if edit is self.start_edit:
+            self.session.set_start(value)
+        else:
+            self.session.set_end(value)
+        self._refresh()  # show the normalised text even if the value didn't change
+        return value
+
+    def _set_invalid(self, edit: QLineEdit, invalid: bool) -> None:
+        if edit.property("invalid") == invalid:
+            return
+        edit.setProperty("invalid", invalid)
+        edit.style().unpolish(edit)
+        edit.style().polish(edit)
+        self._refresh_actions()
+
+    def _commit_output(self) -> None:
+        if not self.output_edit.isModified():
+            return
+        self.output_edit.setModified(False)
+        text = self.output_edit.text().strip().strip('"')
+        self.session.set_output(Path(text).expanduser() if text else None)
+        self._refresh()
+
+    def _choose_output(self) -> None:
+        suggested = self.session.output or self.session.source
+        if suggested is None:
+            return
+        if (path := self.dialogs.choose_output(suggested)) is not None:
+            self.output_edit.setModified(False)
+            self.session.set_output(path)
+
+    def _on_mode_changed(self) -> None:
+        mode = self.mode_combo.currentData()
+        if isinstance(mode, CutMode):
+            self.session.set_mode(mode)
+
+    # ================================================================== player
+    def _toggle_play(self) -> None:
+        if self.session.source is None:
+            return
+        if self.player.playing:
+            self.player.pause()
+        else:
+            self.player.play()
+
+    def _seek_by(self, seconds: float) -> None:
+        self._seek_to(self.player.position + seconds)
+
+    def _seek_to(self, seconds: float) -> None:
+        if self.session.source is not None:
+            self.player.seek(min(max(seconds, 0.0), self.session.duration))
+
+    def _set_start_at_playhead(self) -> None:
+        if self.session.source is not None:
+            self._set_invalid(self.start_edit, False)
+            self.start_edit.setModified(False)
+            self.session.set_start(self.player.position)
+
+    def _set_end_at_playhead(self) -> None:
+        if self.session.source is not None:
+            self._set_invalid(self.end_edit, False)
+            self.end_edit.setModified(False)
+            self.session.set_end(self.player.position)
+
+    def _on_player_position(self, seconds: float) -> None:
+        self.position_label.setText(
+            f"{format_time(seconds)} / {format_time(self.session.duration)}"
+        )
+
+    def _on_playing_changed(self, playing: bool) -> None:
+        icon = (
+            QStyle.StandardPixmap.SP_MediaPause if playing else QStyle.StandardPixmap.SP_MediaPlay
+        )
+        self.play_button.setIcon(self.style().standardIcon(icon))
+
+    def _on_player_error(self, message: str) -> None:
+        self.status.setText(
+            self.tr("Preview unavailable ({message}). Cutting still works.").format(message=message)
+        )
+
+    # ================================================================== cutting
+    def start_cut(self) -> None:
+        if self.runner.is_running() or self.tools is None or self._probing:
+            return
+        if self.session.source is None:
+            return
+        # Commit both fields together, so typing start and end in any order works (A3),
+        # and refuse to cut if either one doesn't parse (A4).
+        start, end = self.session.start, self.session.end
+        failed = False
+        for edit in (self.start_edit, self.end_edit):
+            if not (edit.isModified() or edit.property("invalid")):
+                continue
+            try:
+                value = parse_time(edit.text())
+            except TimecodeError:
+                self._set_invalid(edit, True)
+                failed = True
+                continue
+            self._set_invalid(edit, False)
+            edit.setModified(False)
+            if edit is self.start_edit:
+                start = value
+            else:
+                end = value
+        if failed:
+            self.status.setText(self.tr("Fix the highlighted time before cutting."))
+            return
+        self.session.set_range(start, end)
+        self._commit_output()
+        self._refresh()
+
+        job = plan_cut(self.session, self.tools.ffmpeg)
+        if not isinstance(job, CutJob):
+            self.status.setText(self._problem_text(job[0]))
+            return
+        if job.final_output.exists() and not self.dialogs.confirm_overwrite(job.final_output):
+            return
+        self.player.pause()
+        self.progress.setValue(0)
+        self.runner.start(job)
+        self.status.setText(self.tr("Cutting…"))
+        self._refresh_actions()
+
+    def _cancel(self) -> None:
+        if self.runner.is_running():
+            self.status.setText(self.tr("Cancelling…"))
+            self.runner.cancel()
+
+    def _on_progress(self, fraction: float) -> None:
+        self.progress.setValue(round(fraction * PROGRESS_STEPS))
+        self.status.setText(self.tr("Cutting… {percent}%").format(percent=round(fraction * 100)))
+
+    def _on_finished(self, result: CutResult) -> None:
+        if result.status is CutStatus.SUCCEEDED:
+            self.progress.setValue(PROGRESS_STEPS)
+            self.status.setText(self.tr("Saved {path}").format(path=result.output))
+            self.dialogs.info(
+                self.tr("Done"), self.tr("The clip was saved:\n{path}").format(path=result.output)
+            )
+        elif result.status is CutStatus.CANCELLED:
+            self.progress.setValue(0)
+            self.status.setText(self.tr("Cancelled. No file was written."))
+        else:
+            self.progress.setValue(0)
+            self.status.setText(self.tr("Cutting failed."))
+            hint = ""
+            if self.session.mode is CutMode.FAST_COPY:
+                hint = "\n\n" + self.tr(
+                    "If the format doesn't support a lossless copy, try Accurate mode."
+                )
+            self.dialogs.error(
+                self.tr("Cutting failed"),
+                self.tr("FFmpeg could not create the clip.") + hint,
+                result.stderr_tail,
+            )
+        self._refresh_actions()
+
+    # ================================================================== views
+    def _refresh(self) -> None:
+        s = self.session
+        for edit, value in ((self.start_edit, s.start), (self.end_edit, s.end)):
+            if not edit.isModified() and not edit.property("invalid"):
+                edit.setText(format_time(value))
+        if not self.output_edit.isModified():
+            self.output_edit.setText(str(s.output) if s.output else "")
+        index = self.mode_combo.findData(s.mode)
+        if index != self.mode_combo.currentIndex():
+            self.mode_combo.setCurrentIndex(index)
+
+        if s.source is not None:
+            self.source_label.setText(s.source.name)
+            self.source_label.setToolTip(str(s.source))
+            self.media_info_label.setText(self._media_summary())
+            self.length_label.setText(
+                self.tr("Length: {length}").format(length=format_time(max(0.0, s.end - s.start)))
+            )
+            self._on_player_position(self.player.position)
+        self._refresh_actions()
+
+    def _media_summary(self) -> str:
+        media = self.session.media
+        if media is None:
+            return ""
+        parts: list[str] = []
+        if (video := media.video) is not None:
+            if video.width and video.height:
+                parts.append(f"{video.width}×{video.height}")  # noqa: RUF001
+            parts.append(video.codec)
+            if video.fps:
+                parts.append(f"{video.fps:.3g} fps")
+        parts.append(format_time(media.duration))
+        return " · ".join(parts)
+
+    def _blocking_reason(self) -> str | None:
+        if self.tools is None:
+            return self.tr("FFmpeg was not found.")
+        if self._probing:
+            return self.tr("Reading the video…")
+        if any(e.property("invalid") for e in (self.start_edit, self.end_edit)):
+            return self.tr("Fix the highlighted time.")
+        problems = self.session.problems()
+        return self._problem_text(problems[0]) if problems else None
+
+    def _problem_text(self, problem: Problem) -> str:
+        return {
+            Problem.NO_SOURCE: self.tr("Open a video first."),
+            Problem.EMPTY_RANGE: self.tr("The end must be after the start."),
+            Problem.NO_OUTPUT: self.tr("Choose where to save the clip."),
+            Problem.OUTPUT_IS_SOURCE: self.tr("The clip can't overwrite the source video."),
+        }[problem]
+
+    def _refresh_actions(self) -> None:
+        running = self.runner.is_running()
+        loaded = self.session.source is not None
+        reason = self._blocking_reason()
+        self.cut_button.setEnabled(not running and reason is None)
+        self.cut_button.setToolTip(reason or self.tr("Cut the clip (Ctrl+Enter)"))
+        self.cancel_button.setEnabled(running)
+        self.open_button.setEnabled(not running)
+        for widget in (self.output_edit, self.save_as_button, self.mode_combo):
+            widget.setEnabled(loaded and not running)
+        for widget in (
+            self.start_edit,
+            self.end_edit,
+            *self.set_buttons,
+            self.back_button,
+            self.play_button,
+            self.forward_button,
+        ):
+            widget.setEnabled(loaded and not running)
+        show_problem = loaded and not running and reason is not None and self.tools is not None
+        self.problem_label.setText((reason or "") if show_problem else "")

@@ -33,3 +33,6 @@ htmlcov/
 
 # FFmpeg fetched by scripts/fetch_ffmpeg.py
 vendor/
+
+# Compiled translations (scripts/translations.py build)
+*.qm
