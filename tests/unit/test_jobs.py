@@ -39,7 +39,7 @@ def contains_run(argv: tuple[str, ...] | list[str], run: list[str]) -> bool:
     return any(list(argv[i : i + n]) == run for i in range(len(argv) - n + 1))
 
 
-def plan(session, options=None) -> CutJob:
+def plan(session, options=None):
     job = plan_cut(session, FFMPEG, options) if options else plan_cut(session, FFMPEG)
     assert isinstance(job, CutJob), f"expected a CutJob, got problems {job!r}"
     return job

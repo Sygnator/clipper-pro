@@ -13,7 +13,7 @@ DESKTOP = Path(__file__).resolve().parents[2] / "packaging" / "linux" / "clipper
 @pytest.mark.req("F25")
 def test_desktop_entry_registers_open_with_for_video_types() -> None:
     parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str  # keys are case-sensitive
+    parser.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]  # case-sensitive keys
     parser.read(DESKTOP, encoding="utf-8")
     entry = parser["Desktop Entry"]
     assert entry["Type"] == "Application"

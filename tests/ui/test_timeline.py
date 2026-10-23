@@ -22,7 +22,7 @@ def drag(timeline, from_t: float, to_t: float) -> None:
     start, end = point(timeline, from_t), point(timeline, to_t)
     QTest.mousePress(timeline, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
     for i in range(1, 11):
-        QTest.mouseMove(timeline, start + (end - start) * i / 10)
+        QTest.mouseMove(timeline, start + (end - start) * (i / 10))
     QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,8 +13,8 @@ thumbnails = require("clipper.core.ffmpeg.thumbnails", phase=3)
 pytestmark = [pytest.mark.ffmpeg]
 
 
-def collect(service) -> list[tuple[float, object]]:
-    got: list[tuple[float, object]] = []
+def collect(service) -> list[tuple[float, Any]]:
+    got: list[tuple[float, Any]] = []
     service.thumbnail_ready.connect(lambda t, image: got.append((t, image)))
     return got
 

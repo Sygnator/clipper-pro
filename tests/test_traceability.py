@@ -37,7 +37,9 @@ def referenced() -> dict[str, set[str]]:
                 and node.func.value.attr == "mark"
             ):
                 for arg in node.args:
-                    assert isinstance(arg, ast.Constant), f"{path}: req() takes string literals"
+                    assert isinstance(arg, ast.Constant) and isinstance(arg.value, str), (
+                        f"{path}: req() takes string literals"
+                    )
                     found.setdefault(arg.value, set()).add(path.name)
     return found
 

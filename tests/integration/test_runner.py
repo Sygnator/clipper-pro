@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -45,7 +46,7 @@ class Run:
     def __init__(self, qtbot, job, *, cancel_on_first_progress: bool = False) -> None:
         self.runner = runner_mod.CutRunner()
         self.progress: list[float] = []
-        self.results: list[object] = []
+        self.results: list[Any] = []
         self.runner.progress.connect(self.progress.append)
         self.runner.finished.connect(self.results.append)
         if cancel_on_first_progress:
@@ -55,7 +56,7 @@ class Run:
         qtbot.wait(300)  # catch duplicate or late signals
 
     @property
-    def result(self):
+    def result(self) -> Any:
         assert len(self.results) == 1, f"finished emitted {len(self.results)} times"
         return self.results[0]
 
