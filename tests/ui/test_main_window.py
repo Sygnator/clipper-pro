@@ -1,0 +1,480 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtTest import QTest
+
+from tests.support.phase import require
+
+session_mod = require("clipper.core.session", phase=2)
+runner_mod = require("clipper.core.ffmpeg.runner", phase=2)
+probe = require("clipper.core.ffmpeg.probe", phase=2)
+timecode = require("clipper.core.timecode", phase=2)
+
+CutMode, CutStatus, CutResult = session_mod.CutMode, runner_mod.CutStatus, runner_mod.CutResult
+
+pytestmark = [pytest.mark.phase(2)]
+
+
+def commit(edit, text: str) -> None:
+    """Type into a field and press Enter.
+
+    Non-ASCII text is pasted with setText(): QTest.keyClicks() kills the process on
+    non-ASCII characters (PySide6 6.8.3, Windows, exit code 127).
+    """
+    edit.setFocus()
+    if text.isascii():
+        edit.selectAll()
+        QTest.keyClick(edit, Qt.Key.Key_Delete)
+        QTest.keyClicks(edit, text)
+    else:
+        edit.setText(text)
+        edit.setModified(True)
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+
+
+def click(widget) -> None:
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+
+
+def drop(window, paths: list[Path]) -> None:
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
+    pos = QPointF(window.width() / 2, window.height() / 2)
+    enter = QDragEnterEvent(pos.toPoint(), Qt.DropAction.CopyAction, mime,
+                            Qt.MouseButton.LeftButton,
+                            Qt.KeyboardModifier.NoModifier)  # fmt: skip
+    window.dragEnterEvent(enter)
+    assert enter.isAccepted()
+    window.dropEvent(
+        QDropEvent(
+            pos,
+            Qt.DropAction.CopyAction,
+            mime,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+
+def result(status, output: Path | None = None, tail: str = "", code: int | None = 0):
+    return CutResult(status=status, output=output, exit_code=code, stderr_tail=tail)
+
+
+# ------------------------------------------------------------------------ start-up
+
+
+@pytest.mark.req("F5")
+def test_initial_state(harness) -> None:
+    h = harness()
+    assert "Clipper Pro" in h.window.windowTitle()
+    assert not h.child("cutButton").isEnabled()
+    assert not h.child("cancelButton").isEnabled()
+    assert h.child("progressBar").value() == h.child("progressBar").minimum()
+    assert not h.child("ffmpegMissingBanner").isVisible()
+    assert h.dialogs.errors == []
+
+
+@pytest.mark.req("F13", "A10")
+def test_missing_ffmpeg_shows_a_banner_not_a_modal(harness) -> None:
+    h = harness(tools_found=False)
+    assert h.child("ffmpegMissingBanner").isVisible()
+    assert h.dialogs.errors == []  # does not block start-up
+    h.load()
+    assert not h.child("cutButton").isEnabled()
+
+
+# --------------------------------------------------------------------------- loading
+
+
+@pytest.mark.req("F1", "F4", "F5")
+def test_open_button_uses_the_file_dialog(harness) -> None:
+    h = harness()
+    h.dialogs.next_source = h.make_source("wybrany.mkv")
+    h.prober.auto = h.media(30)
+    click(h.child("openButton"))
+    assert h.session.source == h.dialogs.next_source
+    assert h.prober.calls == [h.dialogs.next_source]
+
+
+@pytest.mark.req("F1")
+def test_cancelled_file_dialog_changes_nothing(harness) -> None:
+    h = harness()
+    h.dialogs.next_source = None
+    click(h.child("openButton"))
+    assert h.prober.calls == []
+    assert h.session.source is None
+
+
+@pytest.mark.req("F4", "F5", "F7")
+def test_loading_fills_every_view(harness) -> None:
+    h = harness()
+    src = h.load(duration=83.25)
+    assert h.child("startEdit").text() == "00:00:00.000"
+    assert h.child("endEdit").text() == "00:01:23.250"
+    assert Path(h.child("outputEdit").text()) == src.with_name("clip_film wakacyjny.mp4")
+    assert h.player.loaded == [src]
+    assert h.child("timeline").range() == (0.0, 83.25)
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("A9", "F4")
+def test_probe_is_asynchronous_and_status_says_so(harness) -> None:
+    h = harness()
+    src = h.make_source()
+    h.window.open_file(src)  # prober has no answer yet
+    assert h.prober.calls == [src]
+    assert h.session.source is None
+    assert h.child("statusLabel").text()  # e.g. "Reading video…"
+    assert not h.child("cutButton").isEnabled()
+    h.prober.succeed(h.media(10))
+    assert h.session.source == src
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("A9", "F12")
+def test_probe_failure_shows_stderr_and_keeps_previous_file(harness) -> None:
+    h = harness()
+    first = h.load(50, "first.mp4")
+    broken = h.make_source("broken.mp4")
+    h.prober.auto = None
+    h.window.open_file(broken)
+    h.prober.fail(probe.ProbeError("ffprobe failed", stderr="moov atom not found"))
+    assert len(h.dialogs.errors) == 1
+    assert "moov atom not found" in h.dialogs.errors[0][2]
+    assert h.session.source == first
+
+
+@pytest.mark.req("F3")
+def test_missing_file_is_reported_without_probing(harness, tmp_path: Path) -> None:
+    h = harness()
+    h.window.open_file(tmp_path / "does not exist.mp4")
+    assert h.prober.calls == []
+    assert len(h.dialogs.errors) == 1
+
+
+@pytest.mark.req("F3")
+def test_relative_paths_are_resolved(harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = harness()
+    src = h.make_source("rel.mp4")
+    monkeypatch.chdir(src.parent)
+    h.prober.auto = h.media(10)
+    h.window.open_file(Path("rel.mp4"))
+    assert h.prober.calls == [src.resolve()]
+    assert h.session.source == src.resolve()
+
+
+@pytest.mark.req("F2")
+def test_drop_opens_only_the_first_file(harness) -> None:
+    h = harness()
+    first = h.make_source("folder ze spacją/zażółć 1.mp4")
+    second = h.make_source("second.mp4")
+    h.prober.auto = h.media(10)
+    assert h.window.acceptDrops()
+    drop(h.window, [first, second])
+    assert h.prober.calls == [first]
+
+
+# ----------------------------------------------------------------------- time fields
+
+
+@pytest.mark.req("F6", "F7")
+def test_enter_commits_and_normalises_a_time(harness) -> None:
+    h = harness()
+    h.load(100)
+    commit(h.child("startEdit"), "1:02,5")
+    assert h.session.start == 62.5
+    assert h.child("startEdit").text() == "00:01:02.500"
+    assert h.child("timeline").range()[0] == 62.5
+
+
+@pytest.mark.req("F6")
+def test_focus_out_commits(harness, qtbot) -> None:
+    h = harness()
+    h.load(100)
+    end = h.child("endEdit")
+    end.setFocus()
+    end.selectAll()
+    QTest.keyClicks(end, "42")
+    h.child("startEdit").setFocus()
+    qtbot.waitUntil(lambda: h.session.end == 42.0, timeout=2_000)
+    assert end.text() == "00:00:42.000"
+
+
+@pytest.mark.req("F6")
+def test_typed_times_clamp_to_the_video(harness) -> None:
+    h = harness()
+    h.load(100)
+    commit(h.child("endEdit"), "5:00")
+    assert h.session.end == 100.0
+    assert h.child("endEdit").text() == "00:01:40.000"
+
+
+@pytest.mark.req("F7")
+def test_invalid_text_is_flagged_and_not_applied(harness) -> None:
+    h = harness()
+    h.load(100)
+    start = h.child("startEdit")
+    commit(start, "abc")
+    assert start.property("invalid") is True
+    assert h.session.start == 0.0
+    assert not h.child("cutButton").isEnabled()
+    commit(start, "10")
+    assert start.property("invalid") is False
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("A3", "F6")
+def test_inverted_range_disables_cut_instead_of_clamping(harness) -> None:
+    h = harness()
+    h.load(100)
+    commit(h.child("endEdit"), "40")
+    commit(h.child("startEdit"), "50")
+    assert (h.session.start, h.session.end) == (50.0, 40.0)
+    assert not h.child("cutButton").isEnabled()
+    commit(h.child("endEdit"), "60")
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("A3", "A4", "F6")
+def test_cut_commits_both_fields_atomically(harness) -> None:
+    """Regression for A3: range 0-10, type start=20 and end=30, press Cut -> clip 20-30."""
+    h = harness()
+    h.load(100)
+    commit(h.child("endEdit"), "10")
+    for name, text in (("startEdit", "20"), ("endEdit", "30")):  # pasted, not committed
+        h.child(name).setText(text)
+        h.child(name).setModified(True)
+    click(h.child("cutButton"))
+    assert len(h.runner.jobs) == 1
+    argv = h.runner.jobs[0].argv
+    assert argv[argv.index("-ss") + 1] == "20.000"
+    assert argv[argv.index("-t") + 1] == "10.000"
+
+
+@pytest.mark.req("A4", "F7")
+def test_unparseable_field_blocks_the_cut(harness) -> None:
+    h = harness()
+    h.load(100)
+    h.child("startEdit").setText("12:xx")
+    h.child("startEdit").setModified(True)
+    click(h.child("cutButton"))
+    assert h.runner.jobs == []
+    assert h.child("startEdit").property("invalid") is True
+
+
+# ---------------------------------------------------------------------------- output
+
+
+@pytest.mark.req("F8")
+def test_save_as_dialog_sets_the_output(harness) -> None:
+    h = harness()
+    src = h.load()
+    h.dialogs.next_output = h.tmp / "inne" / "wynik.mkv"
+    click(h.child("saveAsButton"))
+    assert h.dialogs.output_suggestions == [src.with_name("clip_film wakacyjny.mp4")]
+    assert h.session.output == h.dialogs.next_output
+    assert Path(h.child("outputEdit").text()) == h.dialogs.next_output
+
+
+@pytest.mark.req("F8")
+def test_typed_output_path(harness) -> None:
+    h = harness()
+    h.load()
+    target = h.tmp / "ręcznie.mp4"
+    commit(h.child("outputEdit"), str(target))
+    assert h.session.output == target
+    commit(h.child("outputEdit"), "")
+    assert not h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("A5")
+def test_output_equal_to_source_disables_cut(harness) -> None:
+    h = harness()
+    src = h.load()
+    commit(h.child("outputEdit"), str(src))
+    assert not h.child("cutButton").isEnabled()
+    click(h.child("cutButton"))
+    assert h.runner.jobs == []
+
+
+@pytest.mark.req("F8")
+@pytest.mark.parametrize(("answer", "started"), [(True, 1), (False, 0)])
+def test_existing_output_asks_before_overwriting(harness, answer: bool, started: int) -> None:
+    h = harness()
+    src = h.load()
+    existing = src.with_name("clip_film wakacyjny.mp4")
+    existing.write_bytes(b"OLD")
+    h.dialogs.overwrite_answer = answer
+    click(h.child("cutButton"))
+    assert h.dialogs.overwrite_prompts == [existing]
+    assert len(h.runner.jobs) == started
+
+
+@pytest.mark.req("F8")
+def test_no_overwrite_prompt_for_a_new_file(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    assert h.dialogs.overwrite_prompts == []
+    assert len(h.runner.jobs) == 1
+
+
+@pytest.mark.req("F15", "F8")
+def test_mode_selector_drives_the_job(harness) -> None:
+    h = harness()
+    h.load()
+    combo = h.child("modeCombo")
+    combo.setCurrentIndex(combo.findData(CutMode.ACCURATE))
+    assert h.session.mode is CutMode.ACCURATE
+    click(h.child("cutButton"))
+    assert "libx264" in h.runner.jobs[0].argv
+
+
+# ------------------------------------------------------------------------- running
+
+
+@pytest.mark.req("F10", "F11")
+def test_running_state_and_progress(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    assert not h.child("cutButton").isEnabled()
+    assert h.child("cancelButton").isEnabled()
+    assert not h.child("openButton").isEnabled()
+    bar = h.child("progressBar")
+    h.runner.progress.emit(0.5)
+    assert (bar.value() - bar.minimum()) / (bar.maximum() - bar.minimum()) == pytest.approx(
+        0.5, abs=0.01
+    )
+    assert h.child("statusLabel").text()
+
+
+@pytest.mark.req("F9", "F10")
+def test_success_reports_the_output_path(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    out = h.runner.jobs[0].final_output
+    h.runner.progress.emit(1.0)
+    h.runner.finish(result(CutStatus.SUCCEEDED, out))
+    assert len(h.dialogs.infos) == 1
+    assert str(out) in h.dialogs.infos[0][1]
+    assert h.dialogs.errors == []
+    assert h.child("cutButton").isEnabled()
+    assert not h.child("cancelButton").isEnabled()
+    assert h.child("openButton").isEnabled()
+
+
+@pytest.mark.req("A1", "F11")
+def test_cancel_shows_no_error(harness) -> None:
+    """Regression for A1: cancelling used to end with a 'Błąd ffmpeg' dialog."""
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    click(h.child("cancelButton"))
+    assert h.runner.cancel_calls == 1
+    h.runner.finish(result(CutStatus.CANCELLED, code=None))
+    assert h.dialogs.errors == []
+    assert h.dialogs.infos == []
+    assert h.child("statusLabel").text()
+    assert h.child("progressBar").value() == h.child("progressBar").minimum()
+    assert h.child("cutButton").isEnabled()
+    assert not h.child("cancelButton").isEnabled()
+
+
+@pytest.mark.req("F12")
+def test_failure_shows_the_stderr_tail(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    tail = "\n".join(f"line {i}" for i in range(20))
+    h.runner.finish(result(CutStatus.FAILED, tail=tail, code=1))
+    assert len(h.dialogs.errors) == 1
+    assert h.dialogs.errors[0][2] == tail
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("F11")
+def test_escape_cancels_a_running_cut(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    QTest.keyClick(h.window, Qt.Key.Key_Escape)
+    assert h.runner.cancel_calls == 1
+
+
+# ---------------------------------------------------------------- player + shortcuts
+
+
+@pytest.mark.req("F17")
+def test_shortcuts_drive_the_player_and_range(harness) -> None:
+    h = harness()
+    h.load(100)
+    timeline = h.child("timeline")
+    timeline.setFocus()
+    QTest.keyClick(timeline, Qt.Key.Key_Space)
+    assert h.player.playing
+    QTest.keyClick(timeline, Qt.Key.Key_Space)
+    assert not h.player.playing
+    QTest.keyClick(timeline, Qt.Key.Key_Right)
+    QTest.keyClick(timeline, Qt.Key.Key_Left)
+    assert h.player.steps == [1, -1]
+    h.player.move_to(12.0)
+    QTest.keyClick(timeline, Qt.Key.Key_I)
+    h.player.move_to(30.0)
+    QTest.keyClick(timeline, Qt.Key.Key_O)
+    assert (h.session.start, h.session.end) == (12.0, 30.0)
+    assert h.child("startEdit").text() == "00:00:12.000"
+    QTest.keyClick(timeline, Qt.Key.Key_Home)
+    assert h.player.seeks[-1] == 12.0
+    QTest.keyClick(timeline, Qt.Key.Key_End)
+    assert h.player.seeks[-1] == 30.0
+
+
+@pytest.mark.req("F17", "F7")
+def test_letters_typed_in_a_field_are_not_shortcuts(harness) -> None:
+    h = harness()
+    h.load(100)
+    h.player.move_to(50.0)
+    start = h.child("startEdit")
+    start.setFocus()
+    QTest.keyClick(start, Qt.Key.Key_I)
+    assert h.session.start == 0.0  # 'I' went into the field, not to "set in-point"
+
+
+@pytest.mark.req("F17", "F18")
+def test_playhead_follows_the_player(harness) -> None:
+    h = harness()
+    h.load(100)
+    h.player.move_to(33.3)
+    assert h.child("timeline").playhead() == pytest.approx(33.3)
+
+
+# --------------------------------------------------------- external opens (phase 4)
+
+
+@pytest.mark.phase(4)
+@pytest.mark.req("F19")
+def test_external_open_loads_the_last_file_when_idle(harness) -> None:
+    h = harness()
+    a, b = h.make_source("a.mp4"), h.make_source("b.mp4")
+    h.prober.auto = h.media(10)
+    h.window.open_external([str(a), str(b)])
+    assert h.session.source == b
+
+
+@pytest.mark.phase(4)
+@pytest.mark.req("F19")
+def test_external_open_during_a_cut_does_not_interrupt_it(harness) -> None:
+    h = harness()
+    first = h.load()
+    click(h.child("cutButton"))
+    other = h.make_source("other.mp4")
+    h.window.open_external([str(other)])
+    assert h.session.source == first
+    assert h.runner.cancel_calls == 0
+    assert h.child("statusLabel").text()  # tells the user why the file was not opened

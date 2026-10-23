@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.support import media
+from tests.support.phase import require
+
+thumbnails = require("clipper.core.ffmpeg.thumbnails", phase=3)
+
+pytestmark = [pytest.mark.ffmpeg]
+
+
+def collect(service) -> list[tuple[float, object]]:
+    got: list[tuple[float, object]] = []
+    service.thumbnail_ready.connect(lambda t, image: got.append((t, image)))
+    return got
+
+
+@pytest.mark.req("F18")
+def test_thumbnail_has_requested_height_and_aspect(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    service = thumbnails.ThumbnailService(tools.ffmpeg, tmp_path / "cache")
+    got = collect(service)
+    service.request(video("mp4"), 5.0, 72)
+    qtbot.waitUntil(lambda: len(got) == 1, timeout=30_000)
+    t, image = got[0]
+    assert t == 5.0
+    assert not image.isNull()
+    assert image.height() == 72
+    assert image.width() == 96  # 320x240 scaled to height 72
+
+
+@pytest.mark.req("F18")
+def test_second_request_is_served_from_disk_cache(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    src = video("mp4")
+    first = thumbnails.ThumbnailService(tools.ffmpeg, tmp_path / "cache")
+    got = collect(first)
+    first.request(src, 2.0, 48)
+    qtbot.waitUntil(lambda: len(got) == 1, timeout=30_000)
+    assert any((tmp_path / "cache").rglob("*"))
+
+    second = thumbnails.ThumbnailService(tools.ffmpeg, tmp_path / "cache")  # e.g. after a restart
+    got2 = collect(second)
+    second.request(src, 2.0, 48)
+    qtbot.waitUntil(lambda: len(got2) == 1, timeout=5_000)
+    assert second.processes_started == 0
+    assert got2[0][1].height() == 48
+
+
+@pytest.mark.req("F18")
+def test_concurrency_is_bounded(qtbot, tools: media.Tools, video, tmp_path: Path) -> None:
+    service = thumbnails.ThumbnailService(tools.ffmpeg, tmp_path / "cache", max_processes=3)
+    got = collect(service)
+    src = video("mp4")
+    for i in range(10):
+        service.request(src, i * 0.9, 32)
+    qtbot.waitUntil(lambda: len(got) == 10, timeout=60_000)
+    assert sorted(t for t, _ in got) == pytest.approx([i * 0.9 for i in range(10)])
+    assert 1 <= service.max_concurrent_seen <= 3
+
+
+@pytest.mark.req("F18")
+def test_cancel_all_drops_pending_requests(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    service = thumbnails.ThumbnailService(tools.ffmpeg, tmp_path / "cache", max_processes=1)
+    got = collect(service)
+    src = video("mp4")
+    for i in range(10):
+        service.request(src, float(i), 32)
+    service.cancel_all()
+    qtbot.wait(2_000)
+    assert len(got) <= 1  # at most the one already running when cancelled

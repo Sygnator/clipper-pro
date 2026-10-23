@@ -1,0 +1,173 @@
+"""Test adapters for the seams in TEST_PLAN.md §4: Player, cut runner, prober, dialogs, registry.
+
+Each fake implements the same interface as the production adapter and records what
+the code under test asked of it, so UI tests never launch processes or modal dialogs.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QWidget
+
+
+class FakePlayer(QObject):
+    position_changed = Signal(float)
+    duration_changed = Signal(float)
+    playing_changed = Signal(bool)
+    error = Signal(str)
+
+    def __init__(self, fps: float = 25.0) -> None:
+        super().__init__()
+        self.fps = fps
+        self.loaded: list[Path] = []
+        self.seeks: list[float] = []
+        self.steps: list[int] = []
+        self.position = 0.0
+        self.playing = False
+        self._widget = QWidget()
+
+    def widget(self) -> QWidget:
+        return self._widget
+
+    def load(self, path: Path) -> None:
+        self.loaded.append(Path(path))
+        self.position = 0.0
+
+    def play(self) -> None:
+        self.playing = True
+        self.playing_changed.emit(True)
+
+    def pause(self) -> None:
+        self.playing = False
+        self.playing_changed.emit(False)
+
+    def seek(self, seconds: float) -> None:
+        self.seeks.append(seconds)
+        self.move_to(seconds)
+
+    def step_frame(self, frames: int) -> None:
+        self.steps.append(frames)
+        self.move_to(self.position + frames / self.fps)
+
+    def move_to(self, seconds: float) -> None:
+        """Test helper: pretend playback reached ``seconds``."""
+        self.position = seconds
+        self.position_changed.emit(seconds)
+
+
+class FakeRunner(QObject):
+    progress = Signal(float)
+    finished = Signal(object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.jobs: list[Any] = []
+        self.cancel_calls = 0
+        self._running = False
+
+    def start(self, job: Any) -> None:
+        if self._running:
+            raise RuntimeError("already running")
+        self.jobs.append(job)
+        self._running = True
+
+    def cancel(self) -> None:
+        self.cancel_calls += 1
+
+    def is_running(self) -> bool:
+        return self._running
+
+    def finish(self, result: Any) -> None:
+        """Test helper: end the current job with ``result`` (a CutResult)."""
+        self._running = False
+        self.finished.emit(result)
+
+
+class FakeProber:
+    """Callable with the prober signature ``(path, on_success, on_failure) -> None``.
+
+    With ``auto`` set it answers immediately; otherwise the test answers later with
+    ``succeed()`` or ``fail()``, which models the asynchronous probe.
+    """
+
+    def __init__(self, auto: Any = None) -> None:
+        self.auto = auto
+        self.calls: list[Path] = []
+        self._pending: list[tuple[Callable[[Any], None], Callable[[Any], None]]] = []
+
+    def __call__(
+        self, path: Path, on_success: Callable[[Any], None], on_failure: Callable[[Any], None]
+    ) -> None:
+        self.calls.append(Path(path))
+        if self.auto is not None:
+            on_success(self.auto)
+        else:
+            self._pending.append((on_success, on_failure))
+
+    def succeed(self, media: Any) -> None:
+        on_success, _ = self._pending.pop(0)
+        on_success(media)
+
+    def fail(self, error: Any) -> None:
+        _, on_failure = self._pending.pop(0)
+        on_failure(error)
+
+
+class FakeDialogs:
+    def __init__(self) -> None:
+        self.errors: list[tuple[str, str, str]] = []
+        self.infos: list[tuple[str, str]] = []
+        self.overwrite_prompts: list[Path] = []
+        self.overwrite_answer = True
+        self.next_source: Path | None = None
+        self.next_output: Path | None = None
+        self.output_suggestions: list[Path] = []
+
+    def error(self, title: str, text: str, details: str = "") -> None:
+        self.errors.append((title, text, details))
+
+    def info(self, title: str, text: str) -> None:
+        self.infos.append((title, text))
+
+    def confirm_overwrite(self, path: Path) -> bool:
+        self.overwrite_prompts.append(Path(path))
+        return self.overwrite_answer
+
+    def choose_source(self) -> Path | None:
+        return self.next_source
+
+    def choose_output(self, suggested: Path) -> Path | None:
+        self.output_suggestions.append(Path(suggested))
+        return self.next_output
+
+
+class MemoryRegistry:
+    """In-memory stand-in for HKEY_CURRENT_USER: {key: {value_name: value}}.
+
+    Keys are case-insensitive like the real registry; ``delete_tree`` removes subkeys.
+    """
+
+    def __init__(self) -> None:
+        self.keys: dict[str, dict[str, str]] = {}
+
+    @staticmethod
+    def _norm(key: str) -> str:
+        return key.strip("\\").lower()
+
+    def get_value(self, key: str, name: str) -> str | None:
+        return self.keys.get(self._norm(key), {}).get(name)
+
+    def set_value(self, key: str, name: str, value: str) -> None:
+        self.keys.setdefault(self._norm(key), {})[name] = value
+
+    def delete_tree(self, key: str) -> None:
+        prefix = self._norm(key)
+        for k in [k for k in self.keys if k == prefix or k.startswith(prefix + "\\")]:
+            del self.keys[k]
+
+    def keys_containing(self, fragment: str) -> Sequence[str]:
+        return [k for k in self.keys if fragment.lower() in k]
