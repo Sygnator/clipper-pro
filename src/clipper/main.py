@@ -29,6 +29,9 @@ from clipper.platform.paths import data_dirs, resolve_app_dir
 log = logging.getLogger("clipper")
 
 THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
+# Off until they load faster and Phase 5 adds a setting for them (plans/README.md):
+# on a short 4K video they took far too long to appear.
+THUMBNAILS_ENABLED = False
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
@@ -208,7 +211,9 @@ def run_gui(files: list[Path]) -> int:
         keyframer=KeyframeProber(tools.ffprobe, dirs.cache_dir / "keyframes", app)
         if tools
         else None,
-        thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app) if tools else None,
+        thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
+        if tools and THUMBNAILS_ENABLED
+        else None,
     )
     dialogs.parent_widget = window
     window.set_ffmpeg_search_report(notes)

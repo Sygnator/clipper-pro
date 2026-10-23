@@ -98,7 +98,8 @@ The priority is a working MVP. These are deferred on purpose and need a plan bef
 - **Start-up takes about 2.6 s to the first window** in the built app (`window shown … s` in the log). Measure where it goes before optimising; likely candidates are the Qt Multimedia backend and the synchronous `ffmpeg -version`. It matters because a launch from Explorer waits for the primary's start-up (`FORWARD_TIMEOUT_MS = 20 s` in `main.py`).
 - **No console flash (A8)** relies on Qt's default: `QProcess` passes `CREATE_NO_WINDOW` when the parent has no console. Confirm by hand on the built app (probe, thumbnails, both cut modes). If a window ever flashes, set the flag through `setCreateProcessArgumentsModifier` and add the unit test `TEST_PLAN.md` §7 describes.
 - **Short (8.3) paths in the built app's logs.** `sys.executable` in a Nuitka build is `…\CLIPPE~1\…\python.exe` (a file that doesn't exist), so `app_dir()` and the FFmpeg paths are logged in short form. They work, but they read badly. Registration already uses `running_executable()`; `app_dir()` could use it too.
-- **GPL source offer:** `packaging/licenses/FFmpeg-source-offer.txt` needs a real contact address before the first public release.
+- **GPL source offer:** for the test release 1.1.0b1 the contact is the commit e-mail. Switch it to the GitHub Issues page for the first non-test release.
+- **Thumbnails are off** in 1.1.0b1 (`THUMBNAILS_ENABLED = False` in `src/clipper/main.py`) until they load faster and Phase 5 adds their on/off setting.
 
 ## Direction (not planned yet)
 

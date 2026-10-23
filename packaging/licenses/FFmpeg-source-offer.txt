@@ -15,6 +15,6 @@ The corresponding source code is available:
 2. On request, for at least three years after we last distributed this version, for no more
    than the cost of physically performing the distribution, by writing to:
 
-   [CONTACT ADDRESS: fill in before the first public release]
+   mateusz@sygnator.com
 
    Please name the Clipper Pro version and the FFmpeg build from FFmpeg-BUILD.txt.

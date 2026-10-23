@@ -6,8 +6,9 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 
 - [ ] `uv run python scripts/build_windows.py` finishes, and the built `ClipperPro.exe --self-test` passes (the script runs it).
 - [ ] `CLIPPER_BUILT_APP=<full path>\dist\ClipperPro\ClipperPro.exe uv run pytest -m packaging` passes.
-- [ ] The tag `vX.Y.Z` matches `version` in `pyproject.toml`.
-- [ ] `licenses/FFmpeg-source-offer.txt` has a real contact address (GPL), and someone qualified has reviewed the licence bundle (`REBUILD_PLAN.md` §8.4).
+- [ ] The tag matches `version` in `pyproject.toml` as a PEP 440 version (`v1.1.0-beta.1` = `1.1.0b1`), and `uv lock` has been run after changing it. A pre-release version is published as a GitHub pre-release.
+- [ ] `licenses/FFmpeg-source-offer.txt` has a working contact (GPL), and, before the first non-test release, someone qualified has reviewed the licence bundle (`REBUILD_PLAN.md` §8.4).
+- [ ] Release notes are in `docs/releases/<tag>.md` (the workflow publishes them; without the file GitHub generates notes).
 - [ ] The ZIP and the installer pass an antivirus scan (for example VirusTotal). (N3)
 
 ## Parity (`REBUILD_PLAN.md` Appendix B)

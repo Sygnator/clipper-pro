@@ -9,7 +9,7 @@ A desktop app for trimming one video at a time with FFmpeg. Open or drop a video
 - Open a video with **Open video…**, drag and drop, `ClipperPro.exe <file>`, or **Open in Clipper Pro** in the Explorer menu. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
 - One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the one you right-clicked is opened. A running cut is never interrupted.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
-- The timeline shows thumbnails and keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails are still slow on large (4K) videos. They will get an on/off setting, off by default, and faster loading; see `plans/README.md`.
+- The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are turned off for now (`THUMBNAILS_ENABLED` in `src/clipper/main.py`): they load too slowly on large (4K) videos. They'll come back with an on/off setting, off by default, and faster loading; see `plans/README.md`.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
 - Choose a mode:
   - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point. The timeline marks that keyframe with a dashed line and the window names its time, and **Snap start to keyframes** makes the start handle jump to keyframes so the clip starts exactly where you see it.
@@ -76,4 +76,4 @@ uv run pyright
 
 ## Licences
 
-Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)); fill in the contact address in `FFmpeg-source-offer.txt` before the first public release.
+Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)); the contact in `FFmpeg-source-offer.txt` is the maintainer's e-mail for the test releases.
