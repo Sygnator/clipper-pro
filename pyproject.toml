@@ -58,6 +58,8 @@ skip_covered = true
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Legacy Tk app, kept as a behaviour reference until Phase 2 deletes it.
+extend-exclude = ["video_cutter_gui.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
