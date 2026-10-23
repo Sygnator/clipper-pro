@@ -77,3 +77,50 @@ def test_cancel_all_drops_pending_requests(
     service.cancel_all()
     qtbot.wait(2_000)
     assert len(got) <= 1  # at most the one already running when cancelled
+
+
+@pytest.mark.req("F18")
+def test_cancel_pending_lets_the_running_one_finish(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    service = thumbnails.ThumbnailService(tools.ffmpeg, None, max_processes=1)
+    got = collect(service)
+    src = video("mp4")
+    for i in range(5):
+        service.request(src, float(i), 32)
+    service.cancel_pending()
+    qtbot.waitUntil(lambda: len(got) == 1, timeout=30_000)
+    qtbot.wait(500)
+    assert [t for t, _ in got] == [0.0]
+    assert service.processes_started == 1
+
+
+@pytest.mark.req("F18")
+def test_a_tile_can_be_requested_again_right_after_cancel_all(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    """Reopening the same file must not wait for (or lose to) the killed process."""
+    service = thumbnails.ThumbnailService(tools.ffmpeg, None, max_processes=1)
+    got = collect(service)
+    src = video("mp4")
+    service.request(src, 3.0, 32)
+    service.cancel_all()
+    service.request(src, 3.0, 32)
+    qtbot.waitUntil(lambda: len(got) == 1, timeout=30_000)
+    assert got[0][0] == 3.0
+    assert service.max_concurrent_seen <= 1
+
+
+@pytest.mark.req("F18")
+def test_a_time_past_the_end_fails_once_and_is_not_retried(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    service = thumbnails.ThumbnailService(tools.ffmpeg, None)
+    got = collect(service)
+    src = video("mp4")
+    service.request(src, media.DURATION + 50, 32)
+    qtbot.waitUntil(lambda: service.processes_started == 1 and service.idle, timeout=30_000)
+    service.request(src, media.DURATION + 50, 32)
+    qtbot.wait(300)
+    assert got == []
+    assert service.processes_started == 1

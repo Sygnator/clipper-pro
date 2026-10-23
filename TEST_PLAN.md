@@ -63,7 +63,8 @@ tests/
   support/
     phase.py               require(), phase parsing
     media.py               FFmpeg discovery, fixture recipes, oracles (independent of the app)
-    fakes.py               FakePlayer, FakeRunner, FakeProber, FakeDialogs, MemoryRegistry
+    fakes.py               FakePlayer, FakeRunner, FakeProber, FakeKeyframer, FakeThumbnails,
+                           FakeDialogs, MemoryRegistry
   data/probe/              real ffprobe 8.1 output for the synthetic fixtures
   unit/                    pure logic; no FFmpeg, no window          → milliseconds
   integration/             real FFmpeg/ffprobe, QProcess, QLocalSocket, winreg
@@ -133,14 +134,19 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`set_output(Path | None)`, `set_mode`.**
   - **`problems()`:** returns `[NO_SOURCE]` alone when nothing is loaded. Otherwise it returns `EMPTY_RANGE` (end − start < 1 ms) if it applies, then at most one of `NO_OUTPUT`, `OUTPUT_IS_FOLDER`, `OUTPUT_HAS_NO_EXTENSION` (any non-empty extension is allowed) and `OUTPUT_IS_SOURCE`, checked in that order. `OUTPUT_IS_SOURCE` also covers an output whose temp file (`temp_path_for(output)`) would be the source.
   - **`subscribe(cb) -> unsubscribe`:** `cb()` runs once per call that changes the state and never for a no-op. Unsubscribing is idempotent.
-  - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise it's `start`.
+  - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise, or while keyframes are unknown, it's `start`.
+  - **`set_keyframes(source, keyframes)`** (Phase 3): attaches keyframes found in the background to `media`, with one notification. The range is untouched. It's ignored when `source` isn't the loaded file.
 
-### 5.3 `clipper.core.ffmpeg.*`
+### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
+- **`cache`** (Phase 3):
+  - **`digest(*parts) -> str`:** 32 hex characters, stable, safe as a file name.
+  - **`file_identity(path) -> (normalised path, size, mtime_ns) | None`.**
+  - **`DiskCache(directory)`:** `read(key, suffix) -> bytes | None`, `write(key, suffix, data)` (atomic) and `prune(max_bytes) -> deleted`, which removes the oldest entries first. Every I/O error is silent.
 - **`jobs`** (pure):
   - **`CutOptions(x264_crf=18, x264_preset="medium")`.**
   - **`CutJob(argv: tuple[str, ...], source, final_output, temp_output, clip_duration, mode)`.**
   - **`temp_path_for(p) = p.with_name(f"{p.stem}.clipper-part{p.suffix}")`.**
-  - **`plan_cut(session, ffmpeg, options=None) -> CutJob | list[Problem]`.** It never touches the disk. `argv` follows `REBUILD_PLAN.md` §5.2: `-ss` comes before `-i`, then `-t`; the codec arguments come after `-i`; the last argument is `temp_output`.
+  - **`plan_cut(session, ffmpeg, options=None) -> CutJob | list[Problem]`.** It never touches the disk. In Fast mode `clip_duration` is `end − effective_start` (the copy includes the preroll from the keyframe), so progress reaches 100% at the real end; `-t` is still `end − start`. `argv` follows `REBUILD_PLAN.md` §5.2: `-ss` comes before `-i`, then `-t`; the codec arguments come after `-i`; the last argument is `temp_output`.
 - **`progress`** (pure):
   - **`ProgressParser(clip_duration > 0).feed(bytes) -> list[float]`:**
     - It emits one value per block, when it reads `progress=`.
@@ -156,6 +162,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`start_probe(ffprobe, src) -> ProbeJob`:** a `ProbeJob` has `succeeded(MediaInfo)` and `failed(ProbeError)` signals. Neither fires synchronously. It takes `timeout_s` (default 30). On timeout it kills ffprobe and emits `failed(ProbeError("ffprobe timed out"))`.
   - **`Prober(ffprobe | None)`** (Phase 2): the `prober(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously, and with no ffprobe it fails with a `ProbeError`.
   - **Phase 3:** `keyframes_argv` (a packet scan), `parse_keyframes_csv -> tuple` (sorted, unique) and `probe_keyframes_sync`.
+  - **`start_keyframes(ffprobe, src, *, timeout_s=120) -> KeyframeJob`** (Phase 3): the same signals as `ProbeJob`, with a tuple of keyframe times on success. Both jobs have `cancel()`, after which neither signal fires.
+  - **`KeyframeProber(ffprobe | None, cache_dir=None)`** (Phase 3): the `keyframer(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously. A new request cancels the previous one, whose callbacks never run. Results are cached in `cache_dir` by path, size and mtime; `scans_started` counts real scans.
 - **`locate`:**
   - **`ENV_VAR = "CLIPPER_FFMPEG_DIR"`, `FfmpegTools(ffmpeg, ffprobe)`, `Located(tools | None, searched: tuple[str, ...])`.**
   - **`executable_name(tool, platform)`.**
@@ -180,8 +188,10 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`thumbnail_argv(ffmpeg, src, t, height)`.**
   - **`cache_key(source, size, mtime_ns, t, height)`:** returns a hex string.
   - **`ThumbnailService(ffmpeg, cache_dir, max_processes=3)`:**
-    - It has a `thumbnail_ready(t, QImage)` signal and the methods `request(src, t, height)` and `cancel_all()`.
-    - The properties `processes_started` and `max_concurrent_seen` exist for diagnostics.
+    - It has a `thumbnail_ready(t, QImage)` signal and the methods `request(src, t, height)`, `cancel_pending()` (drops the queue, lets running ones finish) and `cancel_all()` (also stops the running ones; nothing more is delivered).
+    - Every answer, cache hits included, arrives from the event loop. `cache_dir=None` keeps the cache in memory only.
+    - A request that fails (for example a time past the last frame) is remembered and not retried.
+    - The properties `processes_started`, `max_concurrent_seen` and `idle` exist for diagnostics.
 
 ### 5.4 `clipper.platform.*`
 - **`paths`:**
@@ -206,15 +216,21 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`dialogs`:** has `error(title, text, details="")`, `info(title, text)`, `confirm_overwrite(path) -> bool`, `confirm_quit_during_cut() -> bool`, `choose_source() -> Path | None` and `choose_output(suggested) -> Path | None`.
   - **`player`:** implements the `Player` protocol (`widget`, `load`, `play`, `pause`, `seek`, `step_frame` plus their signals).
   - **`tools`:** `FfmpegTools | None`.
+  - **`keyframer`** (Phase 3, optional): `keyframer(path, on_success, on_failure)`, asynchronous. It's called after a successful probe whose `MediaInfo` has no keyframes; the answer goes to `Session.set_keyframes`. A failure is only logged.
+  - **`thumbnails`** (Phase 3, optional): a `ThumbnailService`-like object, handed to the timeline.
 - **Methods:** `open_file(path)`, and `open_external(paths)` from Phase 4.
 - **Child `objectName`s:** `openButton`, `startEdit`, `endEdit`, `outputEdit`, `saveAsButton`, `modeCombo` (with `CutMode` item data), `cutButton`, `cancelButton`, `progressBar`, `statusLabel`, `timeline`, `ffmpegMissingBanner`.
+  - Phase 3: `effectiveStartLabel` (names the keyframe a Fast cut will start at, when that's before the start; otherwise empty) and `snapCheck` (enabled in Fast mode once keyframes are known, and not during a cut).
 - **Field state:** time fields carry an `invalid` bool property. A relative output path is resolved against the source folder.
 - **Shortcuts:** Space, ←/→, I/O, Home/End and Esc (as in `REBUILD_PLAN.md` §5.3). They act on the window, but not while a text field has focus.
 - **Closing:** closing the window during a cut asks first; on Yes the cut is cancelled and the window closes after `finished`.
 - **`timeline` widget:** has `range()`, `playhead()`, `x_for_time(t)` and `time_for_x(x)`. It reads the in/out handles and the playhead from the session.
   - Dragging a handle can't cross the other one.
   - Clicking the track seeks the player.
-  - Phase 3 adds `zoom()`, `set_zoom(z)`, `visible_range()` (Ctrl+wheel zooms around the playhead and the plain wheel scrolls), `keyframes()` and `effective_start()`, which is `None` in Accurate mode.
+  - Phase 3 adds `zoom()`, `set_zoom(z)`, `visible_range()` (Ctrl+wheel zooms around the playhead and the plain wheel scrolls), `keyframes()` and `effective_start()`, which is `None` in Accurate mode and while keyframes are unknown.
+  - When zoomed, the view pages to keep the playhead visible during playback and seeks. Opening another file resets the zoom and calls the thumbnail source's `cancel_all()`.
+  - `set_snap_to_keyframes(on)` / `snap_to_keyframes()`: while on, a dragged start handle snaps to a keyframe within 8 px, but only when `effective_start()` isn't `None`.
+  - Thumbnails: it requests tiles only for the visible part, at times `i · duration / 2^k` (so they're shared between zoom levels), and calls `cancel_pending()` when the visible set changes.
 - **`i18n`:** has `load_translator(language, directory=None) -> QTranslator | None` and `language_for_locale(name)`. Polish locales map to `pl` and every other locale to `en`. The catalogues are `src/clipper/i18n/clipper_{pl,en}.ts`.
 - **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always uses Fusion, and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
 - **`settings_dialog.SettingsDialog(settings, registry, exe)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `explorerIntegrationCheck`, which is hidden when `registry` is `None`. After `accept()`, `restart_required` is set.

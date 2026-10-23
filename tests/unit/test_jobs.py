@@ -210,3 +210,15 @@ def test_plan_cut_is_pure(src: Path) -> None:
     out = src.parent / "not yet" / "there.mp4"
     plan(make_session(src, output=out))
     assert not out.parent.exists()
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F10", "A11")
+def test_fast_progress_covers_the_preroll_from_the_keyframe(src: Path) -> None:
+    """A copy starts at the keyframe before start, so progress must count from there."""
+    s = make_session(src, start=12.5, end=17.5)
+    s.set_keyframes(src, (0.0, 10.0, 20.0))
+    assert plan(s).clip_duration == pytest.approx(7.5)
+    assert "5.000" in plan(s).argv  # -t is still the requested length
+    s.set_mode(CutMode.ACCURATE)
+    assert plan(s).clip_duration == pytest.approx(5.0)

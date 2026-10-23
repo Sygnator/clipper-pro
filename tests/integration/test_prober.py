@@ -55,3 +55,44 @@ def test_prober_handles_overlapping_requests(qtbot, tools: media.Tools, video) -
         prober(video(name), answers.append, answers.append)
     qtbot.waitUntil(lambda: len(answers) == 2, timeout=30_000)
     assert all(not isinstance(a, probe.ProbeError) for a in answers)
+
+
+# ------------------------------------------------------------------------- keyframes
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_keyframe_prober_scans_in_the_background_then_uses_the_cache(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    src = video("mp4")
+    first = probe.KeyframeProber(tools.ffprobe, tmp_path / "cache")
+    ok, failed = ask(qtbot, first, src)
+    assert failed == []
+    assert list(ok[0]) == pytest.approx([0.0, 2.0, 4.0, 6.0, 8.0], abs=0.002)
+    assert first.scans_started == 1
+
+    second = probe.KeyframeProber(tools.ffprobe, tmp_path / "cache")  # e.g. after a restart
+    ok2, _ = ask(qtbot, second, src)
+    assert second.scans_started == 0
+    assert ok2[0] == ok[0]
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_a_new_keyframe_request_cancels_the_previous_one(qtbot, tools: media.Tools, video) -> None:
+    prober = probe.KeyframeProber(tools.ffprobe)
+    answers: list[tuple[str, Any]] = []
+    prober(video("mp4"), lambda k: answers.append(("mp4", k)), answers.append)
+    prober(video("mkv"), lambda k: answers.append(("mkv", k)), answers.append)
+    qtbot.waitUntil(lambda: bool(answers), timeout=30_000)
+    qtbot.wait(500)  # the cancelled scan must stay silent
+    assert [name for name, _ in answers] == ["mkv"]
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F13", "F18")
+def test_keyframe_prober_without_ffprobe_fails_asynchronously(qtbot, tmp_path: Path) -> None:
+    ok, failed = ask(qtbot, probe.KeyframeProber(None), tmp_path / "film.mp4")
+    assert ok == []
+    assert isinstance(failed[0], probe.ProbeError)

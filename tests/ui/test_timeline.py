@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import itertools
+
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QColor, QImage, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -139,3 +141,93 @@ def test_keyframes_and_effective_start_are_shown_in_fast_mode(harness) -> None:
     assert timeline.effective_start() == 4.0
     h.session.set_mode(session_mod.CutMode.ACCURATE)
     assert timeline.effective_start() is None
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18")
+def test_zoomed_view_follows_the_playhead(setup) -> None:
+    h, timeline = setup
+    timeline.set_zoom(10.0)  # 10 s visible, anchored at the playhead (0 s)
+    assert timeline.visible_range() == pytest.approx((0.0, 10.0))
+    h.player.move_to(55.0)  # playback or a seek leaves the view
+    lo, hi = timeline.visible_range()
+    assert lo <= 55.0 <= hi
+    assert hi - lo == pytest.approx(10.0)
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "F6")
+def test_handles_drag_precisely_when_zoomed(setup) -> None:
+    h, timeline = setup
+    h.session.set_range(45.0, 55.0)
+    h.player.move_to(50.0)
+    timeline.set_zoom(5.0)  # 20 s across 784 px
+    lo, hi = timeline.visible_range()
+    assert lo <= 45.0 and hi >= 55.0
+    for t in (lo, (lo + hi) / 2, hi):
+        assert timeline.time_for_x(timeline.x_for_time(t)) == pytest.approx(t, abs=20 / 784)
+    drag(timeline, 45.0, 42.0)
+    assert h.session.start == pytest.approx(42.0, abs=0.05)
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18")
+def test_opening_another_file_resets_zoom_and_thumbnails(harness) -> None:
+    h = harness()
+    h.load(100)
+    timeline = h.child("timeline")
+    timeline.set_zoom(4.0)
+    before = h.thumbnails.cancel_all_calls
+    h.load(50, name="drugi film.mp4")
+    assert timeline.zoom() == 1.0
+    assert timeline.visible_range() == pytest.approx((0.0, 50.0))
+    assert h.thumbnails.cancel_all_calls == before + 1
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18")
+def test_visible_tiles_are_requested_and_drawn(setup) -> None:
+    h, timeline = setup
+    timeline.grab()  # paint once
+    requests = h.thumbnails.requests
+    assert requests, "the timeline asked for no thumbnails"
+    assert {path for path, _, _ in requests} == {h.session.source}
+    assert len({height for _, _, height in requests}) == 1
+    times = sorted(t for _, t, _ in requests)
+    assert times[0] == 0.0 and times[-1] < 100.0
+    steps = {round(b - a, 6) for a, b in itertools.pairwise(times)}
+    assert len(steps) == 1  # evenly spaced, so tiles are reused while scrolling
+
+    red = QImage(64, 48, QImage.Format.Format_RGB32)
+    red.fill(QColor("red"))
+    h.thumbnails.deliver(0.0, red)
+    image = timeline.grab().toImage()
+    x = round(timeline.x_for_time(times[1] / 2)) + 4  # inside the first tile, off the handle
+    pixel = image.pixelColor(x, timeline.height() // 2)
+    assert pixel.red() > 150 and pixel.green() < 100, pixel.name()
+
+    asked = len(requests)
+    pending_cancels = h.thumbnails.cancel_pending_calls
+    timeline.set_zoom(4.0)
+    timeline.grab()
+    assert h.thumbnails.cancel_pending_calls == pending_cancels + 1
+    lo, hi = timeline.visible_range()
+    assert all(lo - 25 <= t <= hi for _, t, _ in requests[asked:])
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A11")
+def test_start_handle_snaps_to_nearby_keyframes(harness) -> None:
+    h = harness()
+    h.load(10, keyframes=(0.0, 2.0, 4.0, 6.0, 8.0))
+    timeline = h.child("timeline")
+    timeline.resize(800, timeline.height())
+    timeline.set_snap_to_keyframes(True)
+    drag(timeline, 0.0, 4.05)  # about 4 px from the keyframe at 4 s
+    assert h.session.start == 4.0
+    drag(timeline, 4.0, 5.0)  # far from any keyframe
+    assert h.session.start == pytest.approx(5.0, abs=0.05)
+    timeline.grab()  # paints ticks and the effective-start marker without errors
+    h.session.set_mode(session_mod.CutMode.ACCURATE)
+    drag(timeline, 5.0, 6.05)  # no snapping when nothing would be predicted
+    assert h.session.start == pytest.approx(6.05, abs=0.05)

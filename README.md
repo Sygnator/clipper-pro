@@ -2,15 +2,16 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** MVP (phases 1–2 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md)). Thumbnails, keyframe ticks, the Explorer context menu, settings and an installer come in later phases.
+> **Status:** phases 1–3 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md) (MVP plus the visual timeline). The Explorer context menu, settings and an installer come in later phases.
 
 ## Features
 
 - Open a video with **Open video…**, drag and drop, or `python -m clipper <file>`. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
+- The timeline shows thumbnails and keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails are still slow on large (4K) videos. They will get an on/off setting, off by default, and faster loading; see `plans/README.md`.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
 - Choose a mode:
-  - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point.
+  - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point. The timeline marks that keyframe with a dashed line and the window names its time, and **Snap start to keyframes** makes the start handle jump to keyframes so the clip starts exactly where you see it.
   - **Accurate (re-encode):** starts exactly on your frame. Uses H.264/AAC, or VP9/Opus for `.webm`.
 - Progress bar and cancel. A cancelled or failed cut leaves no file behind and never damages an existing one.
 - Errors show FFmpeg's last 20 lines under **Show details**.

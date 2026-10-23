@@ -7,7 +7,14 @@ from typing import Any
 import pytest
 from PySide6.QtTest import QTest
 
-from tests.support.fakes import FakeDialogs, FakePlayer, FakeProber, FakeRunner
+from tests.support.fakes import (
+    FakeDialogs,
+    FakeKeyframer,
+    FakePlayer,
+    FakeProber,
+    FakeRunner,
+    FakeThumbnails,
+)
 
 
 @dataclass
@@ -20,6 +27,8 @@ class Harness:
     runner: FakeRunner
     prober: FakeProber
     dialogs: FakeDialogs
+    keyframer: FakeKeyframer
+    thumbnails: FakeThumbnails
     tmp: Path
     session_mod: Any = field(repr=False)
 
@@ -66,6 +75,7 @@ def harness(qtbot, tmp_path: Path):
     def build(tools_found: bool = True) -> Harness:
         session = session_mod.Session()
         player, runner, prober, dialogs = FakePlayer(), FakeRunner(), FakeProber(), FakeDialogs()
+        keyframer, thumbnails = FakeKeyframer(), FakeThumbnails()
         tools = (
             locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
             if tools_found
@@ -78,6 +88,8 @@ def harness(qtbot, tmp_path: Path):
             prober=prober,
             dialogs=dialogs,
             tools=tools,
+            keyframer=keyframer,
+            thumbnails=thumbnails,
         )
         qtbot.addWidget(window)
         window.resize(1000, 700)
@@ -86,6 +98,17 @@ def harness(qtbot, tmp_path: Path):
         # Shortcuts and focus-out commits only work in the active window.
         window.activateWindow()
         assert QTest.qWaitForWindowActive(window, 5_000), "MainWindow never became active"
-        return Harness(window, session, player, runner, prober, dialogs, tmp_path, session_mod)
+        return Harness(
+            window,
+            session,
+            player,
+            runner,
+            prober,
+            dialogs,
+            keyframer,
+            thumbnails,
+            tmp_path,
+            session_mod,
+        )
 
     return build

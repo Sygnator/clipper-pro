@@ -580,3 +580,78 @@ def test_external_open_during_a_cut_does_not_interrupt_it(harness) -> None:
     assert h.session.source == first
     assert h.runner.cancel_calls == 0
     assert h.child("statusLabel").text()  # tells the user why the file was not opened
+
+
+# ----------------------------------------------------------------------- phase 3
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A11")
+def test_keyframes_arrive_in_the_background_and_predict_the_fast_start(harness) -> None:
+    h = harness()
+    h.load(10)
+    assert h.keyframer.calls == [h.session.source]
+    timeline, label = h.child("timeline"), h.child("effectiveStartLabel")
+    commit(h.child("startEdit"), "5")
+    assert timeline.keyframes() == ()
+    assert label.text() == ""  # nothing is predicted before the scan ends
+    assert h.child("cutButton").isEnabled()  # and cutting doesn't wait for it
+
+    h.keyframer.succeed((0.0, 2.0, 4.0, 6.0, 8.0))
+    assert timeline.keyframes() == (0.0, 2.0, 4.0, 6.0, 8.0)
+    assert timeline.effective_start() == 4.0
+    assert "00:00:04.000" in label.text()
+    commit(h.child("startEdit"), "4")
+    assert label.text() == ""  # starting on a keyframe: nothing to warn about
+    commit(h.child("startEdit"), "5")
+    h.session.set_mode(CutMode.ACCURATE)
+    assert label.text() == ""
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18")
+def test_no_scan_when_the_probe_already_has_keyframes(harness) -> None:
+    h = harness()
+    h.load(10, keyframes=(0.0, 5.0))
+    assert h.keyframer.calls == []
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_late_keyframes_of_a_previous_file_are_ignored(harness) -> None:
+    h = harness()
+    h.load(10)
+    h.load(20, name="drugi film.mp4")
+    h.keyframer.succeed((0.0, 1.0))  # the first file's scan answers late
+    assert h.child("timeline").keyframes() == ()
+    h.keyframer.succeed((0.0, 5.0))
+    assert h.child("timeline").keyframes() == (0.0, 5.0)
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_a_failed_keyframe_scan_is_quiet(harness) -> None:
+    h = harness()
+    h.load(10)
+    h.keyframer.fail(probe.ProbeError("ffprobe failed", stderr="boom"))
+    assert h.dialogs.errors == []
+    assert h.child("cutButton").isEnabled()
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A11")
+def test_snap_toggle_needs_fast_mode_and_keyframes(harness) -> None:
+    h = harness()
+    h.load(10)
+    snap = h.child("snapCheck")
+    assert not snap.isEnabled()
+    h.keyframer.succeed((0.0, 2.0))
+    assert snap.isEnabled()
+    click(snap)
+    assert h.child("timeline").snap_to_keyframes()
+    h.session.set_mode(CutMode.ACCURATE)
+    assert not snap.isEnabled()
+    h.session.set_mode(CutMode.FAST_COPY)
+    click(h.child("cutButton"))
+    assert h.runner.is_running()
+    assert not snap.isEnabled()  # locked during a cut like the rest of the range controls

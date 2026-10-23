@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
@@ -171,6 +171,12 @@ class Session:
             end=float(media.duration),
             output=default_output_path(source),
         )
+
+    def set_keyframes(self, source: Path, keyframes: tuple[float, ...]) -> None:
+        """Attach keyframes found in the background. Ignored if ``source`` is no longer loaded."""
+        if self._media is None or source != self._source:
+            return
+        self._update(media=replace(self._media, keyframes=tuple(keyframes)))
 
     def set_start(self, seconds: float) -> None:
         self._update(start=self._clamp(seconds))

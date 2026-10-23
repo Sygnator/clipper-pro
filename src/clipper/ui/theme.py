@@ -23,4 +23,5 @@ def timeline_colors(palette: QPalette) -> dict[str, QColor]:
         "handle": highlight,
         "playhead": QColor("#ff5252") if dark else QColor("#d32f2f"),
         "keyframe": palette.color(QPalette.ColorRole.PlaceholderText),
+        "shade": QColor(0, 0, 0, 140 if dark else 100),  # over the part that isn't cut
     }

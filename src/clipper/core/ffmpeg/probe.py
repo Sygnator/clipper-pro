@@ -10,10 +10,12 @@ from typing import Any, cast
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from clipper.core.cache import DiskCache, digest, file_identity
 from clipper.core.ffmpeg.process import FfmpegProcess, run_sync
 from clipper.core.session import MediaInfo, StreamInfo
 
 PROBE_TIMEOUT_S = 30.0
+KEYFRAMES_TIMEOUT_S = 120.0
 
 
 class ProbeError(Exception):
@@ -143,45 +145,60 @@ def probe_sync(ffprobe: Path, source: Path, timeout_s: float = PROBE_TIMEOUT_S) 
         raise ProbeError(str(exc), stderr=stderr) from None
 
 
-def probe_keyframes_sync(ffprobe: Path, source: Path, timeout_s: float = 120) -> tuple[float, ...]:
+def probe_keyframes_sync(
+    ffprobe: Path, source: Path, timeout_s: float = KEYFRAMES_TIMEOUT_S
+) -> tuple[float, ...]:
     result = run_sync(keyframes_argv(ffprobe, source), timeout_s)
     if result.exit_code != 0:
         raise ProbeError("ffprobe failed", stderr=_decode(result.stderr))
     return parse_keyframes_csv(_decode(result.stdout))
 
 
-class ProbeJob(QObject):
-    """One asynchronous probe. Emits exactly one of ``succeeded`` or ``failed``.
+class FfprobeJob(QObject):
+    """One asynchronous ffprobe run whose stdout is turned into a result by ``parse``.
 
-    A probe that takes longer than ``timeout_s`` (a stalled network share) is killed
-    and reported as failed, so the window never waits forever.
+    Emits exactly one of ``succeeded`` or ``failed``, unless it is cancelled first, in
+    which case it emits neither. A run that takes longer than ``timeout_s`` (a stalled
+    network share) is killed and reported as failed, so the window never waits forever.
     """
 
-    succeeded = Signal(object)  # MediaInfo
+    succeeded = Signal(object)  # whatever ``parse`` returns
     failed = Signal(object)  # ProbeError
 
     def __init__(
         self,
-        ffprobe: Path,
-        source: Path,
+        argv: list[str],
+        parse: Callable[[str], object],
         parent: QObject | None = None,
         *,
-        timeout_s: float = PROBE_TIMEOUT_S,
+        timeout_s: float,
     ) -> None:
         super().__init__(parent)
+        self._parse = parse
         self._stdout = bytearray()
         self._stderr = bytearray()
-        self._process = FfmpegProcess(probe_argv(ffprobe, source), self)
+        self._process = FfmpegProcess(argv, self)
         self._process.stdout.connect(self._stdout.extend)
         self._process.stderr.connect(self._stderr.extend)
         self._process.finished.connect(self._on_finished)
         # Start from the event loop so callers can connect before any signal fires.
-        QTimer.singleShot(0, self._process.start)  # pyright: ignore[reportUnknownMemberType]
+        QTimer.singleShot(0, self._start)  # pyright: ignore[reportUnknownMemberType]
+        self._cancelled = False
         self._timed_out = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_timeout)
         self._timer.start(round(timeout_s * 1000))
+
+    def cancel(self) -> None:
+        """Stop the run; neither signal fires afterwards."""
+        self._cancelled = True
+        self._timer.stop()
+        self._process.kill()
+
+    def _start(self) -> None:
+        if not self._cancelled:
+            self._process.start()
 
     def _on_timeout(self) -> None:
         if self._process.is_running():
@@ -190,6 +207,8 @@ class ProbeJob(QObject):
 
     def _on_finished(self, exit_code: int | None) -> None:
         self._timer.stop()
+        if self._cancelled:
+            return
         stderr = _decode(bytes(self._stderr))
         if self._timed_out:
             self.failed.emit(ProbeError("ffprobe timed out", stderr=stderr))
@@ -200,11 +219,44 @@ class ProbeJob(QObject):
             self.failed.emit(ProbeError("ffprobe failed", stderr=stderr))
             return
         try:
-            media = parse_probe_json(_decode(bytes(self._stdout)))
+            result = self._parse(_decode(bytes(self._stdout)))
         except ProbeError as exc:
             self.failed.emit(ProbeError(str(exc), stderr=stderr))
             return
-        self.succeeded.emit(media)
+        self.succeeded.emit(result)
+
+
+class ProbeJob(FfprobeJob):
+    """Reads MediaInfo: ``succeeded(MediaInfo)`` or ``failed(ProbeError)``."""
+
+    def __init__(
+        self,
+        ffprobe: Path,
+        source: Path,
+        parent: QObject | None = None,
+        *,
+        timeout_s: float = PROBE_TIMEOUT_S,
+    ) -> None:
+        super().__init__(probe_argv(ffprobe, source), parse_probe_json, parent, timeout_s=timeout_s)
+
+
+class KeyframeJob(FfprobeJob):
+    """Lists keyframe times: ``succeeded(tuple[float, ...])`` or ``failed(ProbeError)``.
+
+    A packet scan reads the whole file, so on a large file it can take a while.
+    """
+
+    def __init__(
+        self,
+        ffprobe: Path,
+        source: Path,
+        parent: QObject | None = None,
+        *,
+        timeout_s: float = KEYFRAMES_TIMEOUT_S,
+    ) -> None:
+        super().__init__(
+            keyframes_argv(ffprobe, source), parse_keyframes_csv, parent, timeout_s=timeout_s
+        )
 
 
 def start_probe(
@@ -215,6 +267,16 @@ def start_probe(
     timeout_s: float = PROBE_TIMEOUT_S,
 ) -> ProbeJob:
     return ProbeJob(ffprobe, source, parent, timeout_s=timeout_s)
+
+
+def start_keyframes(
+    ffprobe: Path,
+    source: Path,
+    parent: QObject | None = None,
+    *,
+    timeout_s: float = KEYFRAMES_TIMEOUT_S,
+) -> KeyframeJob:
+    return KeyframeJob(ffprobe, source, parent, timeout_s=timeout_s)
 
 
 class Prober(QObject):
@@ -255,3 +317,86 @@ class Prober(QObject):
 
         job.succeeded.connect(succeeded)
         job.failed.connect(failed)
+
+
+class KeyframeProber(QObject):
+    """The ``keyframer(path, on_success, on_failure)`` callable MainWindow expects.
+
+    Only the latest request matters: a new one cancels the scan before it, whose
+    callbacks then never run. Results are kept in ``cache_dir`` (if given), keyed by the
+    file's path, size and modification time, so reopening a big file is instant.
+    """
+
+    def __init__(
+        self, ffprobe: Path | None, cache_dir: Path | None = None, parent: QObject | None = None
+    ) -> None:
+        super().__init__(parent)
+        self._ffprobe = ffprobe
+        self._cache = DiskCache(cache_dir) if cache_dir is not None else None
+        self._job: KeyframeJob | None = None
+        self._generation = 0
+        self.scans_started = 0
+
+    def __call__(
+        self,
+        source: Path,
+        on_success: Callable[[tuple[float, ...]], None],
+        on_failure: Callable[[ProbeError], None],
+    ) -> None:
+        self.cancel()
+        generation = self._generation
+
+        def later(callback: Callable[[], None]) -> None:
+            def run() -> None:
+                if generation == self._generation:
+                    callback()
+
+            QTimer.singleShot(0, run)  # pyright: ignore[reportUnknownMemberType]
+
+        if self._ffprobe is None:
+            error = ProbeError("ffprobe was not found")
+            later(lambda: on_failure(error))
+            return
+        identity = file_identity(source)
+        key = digest("keyframes", identity) if identity is not None else None
+        if self._cache is not None and key is not None:
+            cached = self._cache.read(key, ".txt")
+            if cached is not None:
+                keyframes = _parse_cached_keyframes(cached)
+                later(lambda: on_success(keyframes))
+                return
+
+        job = start_keyframes(self._ffprobe, source, self)
+        self._job = job
+        self.scans_started += 1
+
+        def succeeded(keyframes: tuple[float, ...]) -> None:
+            self._release(job)
+            if self._cache is not None and key is not None:
+                self._cache.write(key, ".txt", "\n".join(map(repr, keyframes)).encode())
+            on_success(keyframes)
+
+        def failed(error: ProbeError) -> None:
+            self._release(job)
+            on_failure(error)
+
+        job.succeeded.connect(succeeded)
+        job.failed.connect(failed)
+
+    def cancel(self) -> None:
+        """Forget the current request; its callbacks will not run."""
+        self._generation += 1
+        if self._job is not None:
+            self._job.cancel()
+            self._release(self._job)
+
+    def _release(self, job: KeyframeJob) -> None:
+        if self._job is job:
+            self._job = None
+        job.deleteLater()
+
+
+def _parse_cached_keyframes(data: bytes) -> tuple[float, ...]:
+    return tuple(
+        seconds for line in _decode(data).splitlines() if (seconds := _finite(line)) is not None
+    )

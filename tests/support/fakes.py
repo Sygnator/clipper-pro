@@ -1,4 +1,5 @@
-"""Test adapters for the seams in TEST_PLAN.md §4: Player, cut runner, prober, dialogs, registry.
+"""Test adapters for the seams in TEST_PLAN.md §4: Player, cut runner, prober, keyframer,
+thumbnails, dialogs, registry.
 
 Each fake implements the same interface as the production adapter and records what
 the code under test asked of it, so UI tests never launch processes or modal dialogs.
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QWidget
 
 
@@ -115,6 +117,38 @@ class FakeProber:
     def fail(self, error: Any) -> None:
         _, on_failure = self._pending.pop(0)
         on_failure(error)
+
+
+class FakeKeyframer(FakeProber):
+    """The ``keyframer(path, on_success, on_failure)`` seam. Answer with ``succeed(keyframes)``."""
+
+
+class FakeThumbnails(QObject):
+    """Records thumbnail requests; the test delivers images with ``deliver``."""
+
+    thumbnail_ready = Signal(float, QImage)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.requests: list[tuple[Path, float, int]] = []
+        self.cancel_pending_calls = 0
+        self.cancel_all_calls = 0
+
+    def request(self, source: Path, t: float, height: int) -> None:
+        self.requests.append((Path(source), t, height))
+
+    def cancel_pending(self) -> None:
+        self.cancel_pending_calls += 1
+
+    def cancel_all(self) -> None:
+        self.cancel_all_calls += 1
+
+    def deliver(self, t: float, image: QImage | None = None) -> None:
+        """Test helper: answer one request with ``image`` (a plain 4:3 tile by default)."""
+        if image is None:
+            image = QImage(64, 48, QImage.Format.Format_RGB32)
+            image.fill(0x336699)
+        self.thumbnail_ready.emit(t, image)
 
 
 class FakeDialogs:

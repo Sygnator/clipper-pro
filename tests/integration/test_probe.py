@@ -129,3 +129,23 @@ def test_keyframes_match_decoded_keyframes(qapp, tools: media.Tools, video, name
     found = probe.probe_keyframes_sync(tools.ffprobe, path)
     assert list(found) == pytest.approx(media.keyframes_by_decoding(tools, path), abs=0.002)
     assert len(found) == round(media.DURATION * media.FPS / media.GOP)
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_keyframe_job_is_asynchronous_and_cancellable(qtbot, tools: media.Tools, video) -> None:
+    results: list[object] = []
+    job = probe.start_keyframes(tools.ffprobe, video("webm"))
+    job.succeeded.connect(results.append)
+    job.failed.connect(results.append)
+    assert results == []  # nothing delivered synchronously
+    qtbot.waitUntil(lambda: bool(results), timeout=30_000)
+    assert results[0] == pytest.approx((0.0, 2.0, 4.0, 6.0, 8.0), abs=0.002)
+
+    cancelled: list[object] = []
+    job = probe.start_keyframes(tools.ffprobe, video("webm"))
+    job.succeeded.connect(cancelled.append)
+    job.failed.connect(cancelled.append)
+    job.cancel()
+    qtbot.wait(1_000)
+    assert cancelled == []

@@ -355,3 +355,32 @@ def test_effective_start_is_exact_in_accurate_mode_or_without_keyframes(source: 
     s.load(source, media(10, keyframes=None))
     s.set_start(3.0)
     assert s.effective_start == 3.0
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("A11", "F18", "N2")
+def test_keyframes_found_later_are_attached_with_one_notification(source: Path) -> None:
+    s = Session()
+    s.load(source, media(10))
+    s.set_start(5.0)
+    calls: list[int] = []
+    s.subscribe(lambda: calls.append(1))
+    assert s.effective_start == 5.0  # unknown keyframes: no prediction
+    s.set_keyframes(source, (0.0, 2.0, 4.0, 6.0))
+    assert calls == [1]
+    assert s.media is not None and s.media.keyframes == (0.0, 2.0, 4.0, 6.0)
+    assert (s.start, s.end) == (5.0, 10.0)  # the range is untouched
+    assert s.effective_start == 4.0
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18")
+def test_keyframes_for_another_file_are_ignored(source: Path, tmp_path: Path) -> None:
+    s = Session()
+    s.set_keyframes(source, (0.0,))  # nothing loaded: no error
+    s.load(source, media(10))
+    calls: list[int] = []
+    s.subscribe(lambda: calls.append(1))
+    s.set_keyframes(tmp_path / "other.mp4", (0.0, 2.0))
+    assert calls == []
+    assert s.media is not None and s.media.keyframes is None

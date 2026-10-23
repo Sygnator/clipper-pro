@@ -65,8 +65,11 @@ def plan_cut(
 
     temp = temp_path_for(final)
     duration = session.end - session.start
+    clip_duration = duration
     if session.mode is CutMode.FAST_COPY:
         codec = ["-c", "copy", "-avoid_negative_ts", "make_zero"]
+        # The copy starts at the keyframe before start, so the clip runs that much longer.
+        clip_duration = session.end - session.effective_start
     else:
         codec = _accurate_codec_args(final.suffix.lower(), options or CutOptions())
     argv = (
@@ -77,4 +80,4 @@ def plan_cut(
         "-progress", "pipe:1", "-nostats",
         str(temp),
     )  # fmt: skip
-    return CutJob(argv, source, final, temp, duration, session.mode)
+    return CutJob(argv, source, final, temp, clip_duration, session.mode)

@@ -6,6 +6,7 @@ runner, prober, dialogs), which is what lets the UI tests drive it with fakes.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
@@ -13,6 +14,7 @@ from typing import Any, Protocol
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
@@ -38,7 +40,9 @@ from clipper.core.ffmpeg.runner import CutResult, CutStatus
 from clipper.core.session import CutMode, MediaInfo, Problem, Session
 from clipper.core.timecode import TimecodeError, format_time, parse_time
 from clipper.player.base import Player, SignalAttr
-from clipper.ui.timeline import TimelineWidget
+from clipper.ui.timeline import ThumbnailSource, TimelineWidget
+
+log = logging.getLogger(__name__)
 
 PROGRESS_STEPS = 1000
 
@@ -49,7 +53,7 @@ QLineEdit[invalid="true"] { border: 1px solid #d32f2f; background: rgba(211, 47,
 #dropHint { border: 2px dashed palette(mid); border-radius: 8px; color: palette(placeholder-text);
             font-size: 15px; }
 #problemLabel { color: #d32f2f; }
-#mediaInfoLabel { color: palette(placeholder-text); }
+#mediaInfoLabel, #effectiveStartLabel { color: palette(placeholder-text); }
 """
 
 
@@ -79,6 +83,9 @@ class Dialogs(Protocol):
 
 
 Prober = Callable[[Path, Callable[[MediaInfo], None], Callable[[ProbeError], None]], None]
+Keyframer = Callable[
+    [Path, Callable[[tuple[float, ...]], None], Callable[[ProbeError], None]], None
+]
 
 
 def named[W: QWidget](widget: W, name: str) -> W:
@@ -97,6 +104,8 @@ class MainWindow(QMainWindow):
         prober: Prober,
         dialogs: Dialogs,
         tools: FfmpegTools | None,
+        keyframer: Keyframer | None = None,
+        thumbnails: ThumbnailSource | None = None,
     ) -> None:
         super().__init__()
         self.session = session
@@ -105,6 +114,8 @@ class MainWindow(QMainWindow):
         self.prober = prober
         self.dialogs = dialogs
         self.tools = tools
+        self.keyframer = keyframer
+        self.thumbnails = thumbnails
         self._probe_token = 0
         self._probing = False
         self._close_when_idle = False
@@ -192,7 +203,7 @@ class MainWindow(QMainWindow):
         transport.addStretch(1)
         root.addLayout(transport)
 
-        self.timeline = TimelineWidget(self.session, self.player)
+        self.timeline = TimelineWidget(self.session, self.player, thumbnails=self.thumbnails)
         root.addWidget(self.timeline)
 
         # --- range
@@ -204,6 +215,13 @@ class MainWindow(QMainWindow):
         set_end = named(QPushButton(self.tr("Set to playhead (O)")), "setEndButton")
         set_end.clicked.connect(self._set_end_at_playhead)
         self.length_label = named(QLabel(), "lengthLabel")
+        self.effective_start_label = named(QLabel(), "effectiveStartLabel")
+        self.effective_start_label.setToolTip(
+            self.tr(
+                "A lossless copy can only start at a keyframe, so the clip will begin "
+                "a little before the start point. Use Accurate mode to start exactly."
+            )
+        )
         range_grid.addWidget(QLabel(self.tr("Start:")), 0, 0)
         range_grid.addWidget(self.start_edit, 0, 1)
         range_grid.addWidget(set_start, 0, 2)
@@ -211,7 +229,8 @@ class MainWindow(QMainWindow):
         range_grid.addWidget(self.end_edit, 0, 4)
         range_grid.addWidget(set_end, 0, 5)
         range_grid.addWidget(self.length_label, 0, 6)
-        range_grid.setColumnStretch(7, 1)
+        range_grid.addWidget(self.effective_start_label, 0, 7)
+        range_grid.setColumnStretch(8, 1)
         root.addLayout(range_grid)
         self.set_buttons = (set_start, set_end)
 
@@ -239,12 +258,21 @@ class MainWindow(QMainWindow):
             Qt.ItemDataRole.ToolTipRole,
         )
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
+        self.snap_check = named(QCheckBox(self.tr("Snap start to keyframes")), "snapCheck")
+        self.snap_check.setToolTip(
+            self.tr(
+                "While dragging, the start handle jumps to nearby keyframes, "
+                "so a fast cut starts exactly where you see it."
+            )
+        )
+        self.snap_check.toggled.connect(self.timeline.set_snap_to_keyframes)
         output_row.addWidget(QLabel(self.tr("Output file:")))
         output_row.addWidget(self.output_edit, 1)
         output_row.addWidget(self.save_as_button)
         output_row.addSpacing(12)
         output_row.addWidget(QLabel(self.tr("Mode:")))
         output_row.addWidget(self.mode_combo)
+        output_row.addWidget(self.snap_check)
         root.addLayout(output_row)
 
         self.problem_label = named(QLabel(), "problemLabel")
@@ -343,6 +371,8 @@ class MainWindow(QMainWindow):
             self.preview.setCurrentIndex(1)
             self.status.setText(self.tr("Loaded {name}.").format(name=path.name))
             self._refresh()
+            if media.keyframes is None:
+                self._find_keyframes(path, token)
 
         def failed(error: ProbeError) -> None:
             if token != self._probe_token:
@@ -359,6 +389,20 @@ class MainWindow(QMainWindow):
             self._refresh()
 
         self.prober(path, succeeded, failed)
+
+    def _find_keyframes(self, path: Path, token: int) -> None:
+        """Scan for keyframes in the background; the timeline shows them when they arrive."""
+        if self.keyframer is None:
+            return
+
+        def succeeded(keyframes: tuple[float, ...]) -> None:
+            if token == self._probe_token:
+                self.session.set_keyframes(path, keyframes)
+
+        def failed(error: ProbeError) -> None:
+            log.warning("keyframe scan failed for %s: %s\n%s", path, error, error.stderr)
+
+        self.keyframer(path, succeeded, failed)
 
     def open_external(self, paths: Sequence[str]) -> None:
         """Files from the command line or a second launch: the last one wins."""
@@ -615,7 +659,14 @@ class MainWindow(QMainWindow):
                 self.tr("Length: {length}").format(length=format_time(max(0.0, s.end - s.start)))
             )
             self._on_player_position(self.player.position)
+        self.effective_start_label.setText(self._effective_start_text())
         self._refresh_actions()
+
+    def _effective_start_text(self) -> str:
+        effective = self.timeline.effective_start()
+        if effective is None or self.session.start - effective < 0.001:
+            return ""
+        return self.tr("Fast cut starts at {time} (keyframe)").format(time=format_time(effective))
 
     def _media_summary(self) -> str:
         media = self.session.media
@@ -665,6 +716,7 @@ class MainWindow(QMainWindow):
         self.open_button.setEnabled(not running)
         for widget in (self.output_edit, self.save_as_button, self.mode_combo):
             widget.setEnabled(loaded and not running)
+        self.snap_check.setEnabled(not running and self.timeline.effective_start() is not None)
         for widget in (
             self.start_edit,
             self.end_edit,

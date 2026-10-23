@@ -26,6 +26,8 @@ from clipper.platform.paths import data_dirs, resolve_app_dir
 
 log = logging.getLogger("clipper")
 
+THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
+
 
 def app_dir() -> Path:
     return resolve_app_dir(
@@ -80,8 +82,10 @@ def run_gui(file: Path | None) -> int:
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from clipper.core.ffmpeg.probe import Prober
+    from clipper.core.cache import DiskCache
+    from clipper.core.ffmpeg.probe import KeyframeProber, Prober
     from clipper.core.ffmpeg.runner import CutRunner
+    from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.session import Session
     from clipper.platform.logs import ErrorReporter, setup_logging
     from clipper.player.qt_player import QtPlayer
@@ -111,6 +115,7 @@ def run_gui(file: Path | None) -> int:
 
     tools, notes = _usable_tools(find_ffmpeg())
     dialogs = QtDialogs()
+    thumbnail_dir = dirs.cache_dir / "thumbnails"
     window = MainWindow(
         session=Session(),
         player=QtPlayer(app),
@@ -118,6 +123,10 @@ def run_gui(file: Path | None) -> int:
         prober=Prober(tools.ffprobe if tools else None, app),
         dialogs=dialogs,
         tools=tools,
+        keyframer=KeyframeProber(tools.ffprobe, dirs.cache_dir / "keyframes", app)
+        if tools
+        else None,
+        thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app) if tools else None,
     )
     dialogs.parent_widget = window
     window.set_ffmpeg_search_report(notes)
@@ -131,6 +140,10 @@ def run_gui(file: Path | None) -> int:
     sys.excepthook = ErrorReporter(show_error)
 
     window.show()
+    # Trim the thumbnail cache once the window is up, not before.
+    QTimer.singleShot(  # pyright: ignore[reportUnknownMemberType]
+        10_000, lambda: DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
+    )
     if file is not None:
         QTimer.singleShot(0, lambda: window.open_file(file))
     return app.exec()

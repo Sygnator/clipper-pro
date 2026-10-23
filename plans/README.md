@@ -62,6 +62,36 @@ uv run python -m clipper --self-test        # self-test OK
 - **Synchronous `ffmpeg -version` at start-up, and ffprobe isn't version-checked:** bounded (15 s worst case, normally under 100 ms). Revisit in Phase 4 when measuring frozen-app start-up.
 - **One unexplained interpreter crash (exit 3) during `pytest --cov`, seen once and not reproduced in six runs:** not planned; watch for recurrence. If it repeats, run the suite with `-p faulthandler` output captured and file an investigation plan.
 
+## Follow-ups after Phase 3 (2026-10-23)
+
+The priority is a working MVP. These are deferred on purpose and need a plan before they're picked up.
+
+- **Thumbnails load far too slowly and need rework before the next release.**
+  - **Observed by the user:** on a 4K video only 7 s long, the timeline thumbnails took a very long time to appear. Thumbnails are not essential to the MVP.
+  - **Likely causes:**
+    - one `ffmpeg` process per tile (process start-up plus demuxer probing each time);
+    - each tile decodes a full 4K frame from the previous keyframe, up to a whole GOP;
+    - on a short clip, many tiles share one GOP, so the same frames are decoded over and over;
+    - at most 3 processes run at once (`ThumbnailService`, `src/clipper/core/ffmpeg/thumbnails.py`).
+  - **Planned changes:**
+    - **A setting to turn thumbnails on or off, off by default** (Phase 5 settings dialog). Until then, `main.py` could pass `thumbnails=None`; the timeline works without them.
+    - **Faster loading.** Options to measure:
+      - `-skip_frame nokey` so only keyframes are decoded, with tiles snapped to keyframe times (they're already known);
+      - one ffmpeg process emitting all tiles (`select`/`fps` filter + `image2pipe`) instead of one per tile;
+      - `-threads 1` per process and `scale` with `-sws_flags fast_bilinear`;
+      - optional `-hwaccel auto`;
+      - never requesting more tiles than there are keyframes in the view.
+  - **Test to add:** a budget, e.g. the first visible strip of a 4K fixture within N seconds.
+- **The intermittent interpreter crash (exit 3, "Fatal Python error: Aborted") is not new and is now narrowed down.**
+  - **Frequency:** it also happens on `5b0e398` (2 of 30 runs of `test_probe.py` + `test_prober.py`). Both times it was in pytest-qt's `processEvents` right after a `Prober` test whose `Prober` (with no Qt parent) is garbage-collected as soon as `ask()` returns.
+  - **Reproduced without pytest:** under an offscreen `QApplication`, a loop that destroys a `Prober` synchronously right after its answer aborts in about 4 of 6 runs of 1500 iterations.
+  - **Narrowed down:**
+    - It never aborts when the `Prober` is destroyed with `deleteLater()`, nor when `ProbeJob.deleteLater` is stubbed out (0 of 4).
+    - Keeping the finished `QProcess` alive did *not* help.
+    - So the trigger is a parent destroying a job synchronously while that job's own `deleteLater()` (called from Python inside its signal) is still pending.
+  - **Impact today:** tests only. In the app, `Prober`, `KeyframeProber` and `ThumbnailService` are parented to the application and live until exit.
+  - **Fix to plan:** release jobs without a pending `deleteLater` racing a parent delete. For example, reparent the job to `QCoreApplication.instance()` before `deleteLater()`, or keep finished jobs until the owner's next request. Also give the test probers a parent or a `deleteLater()` teardown. Verify with the stress loop and 30 runs of the two test files.
+
 ## Direction (not planned yet)
 
 Start **Phase 3** with asynchronous keyframe loading and the effective-start marker on the timeline, before thumbnails:
