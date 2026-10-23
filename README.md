@@ -7,7 +7,7 @@ A desktop app for trimming one video at a time with FFmpeg. Open or drop a video
 ## Features
 
 - Open a video with **Open video…**, drag and drop, `ClipperPro.exe <file>`, or **Open in Clipper Pro** in the Explorer menu. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
-- One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the last one is opened. A running cut is never interrupted.
+- One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the one you right-clicked is opened. A running cut is never interrupted.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
 - The timeline shows thumbnails and keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails are still slow on large (4K) videos. They will get an on/off setting, off by default, and faster loading; see `plans/README.md`.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.

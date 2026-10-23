@@ -152,8 +152,10 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.session import Session
     from clipper.platform.logs import ErrorReporter, setup_logging
     from clipper.platform.single_instance import (
+        LaunchChooser,
         SingleInstance,
         allow_foreground_switch,
+        process_start_time,
         server_name,
     )
     from clipper.player.qt_player import QtPlayer
@@ -226,15 +228,20 @@ def run_gui(files: list[Path]) -> int:
         10_000, lambda: DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
     )
 
-    def on_files_received(received: list[str]) -> None:
+    # Several files selected in Explorer: show the right-clicked one, which Explorer
+    # launched first, not whichever launch reached the window last.
+    chooser = LaunchChooser()
+
+    def on_launch_received(received: list[str], launched_at: float) -> None:
         if window.isMinimized():
             window.showNormal()
         window.raise_()
         window.activateWindow()
-        window.open_external(received)
+        if received and chooser.accept(launched_at):
+            window.open_external(received)
 
-    instance.files_received.connect(on_files_received)
-    if paths:
+    instance.launch_received.connect(on_launch_received)
+    if paths and chooser.accept(process_start_time()):
         QTimer.singleShot(0, lambda: window.open_external(paths))
     try:
         return app.exec()

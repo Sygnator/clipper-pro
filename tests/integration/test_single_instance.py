@@ -143,3 +143,21 @@ def test_a_launch_takes_over_from_a_primary_that_is_closing(name: str) -> None:
             launch.close()
     finally:
         closing.wait(timeout=30)
+
+
+@pytest.mark.req("F19")
+def test_a_forwarded_launch_carries_its_start_time(qtbot, name: str) -> None:
+    """The window picks the right-clicked file by launch time, not by arrival order."""
+    import time
+
+    primary = single.SingleInstance(name)
+    try:
+        assert primary.try_become_primary()
+        before = time.time()
+        with qtbot.waitSignal(primary.launch_received, timeout=30_000) as blocker:
+            assert second_launch(qtbot, name, ["video3.mp4"]) == 0
+        paths, launched_at = blocker.args
+        assert paths == ["video3.mp4"]
+        assert before - 1 <= launched_at <= time.time()  # the process start, not "now"
+    finally:
+        primary.close()

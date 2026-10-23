@@ -211,7 +211,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`server_name(user)`:** returns `ClipperPro-<hash>`.
   - **`SingleInstance(name)`:** has a `files_received(list)` signal and the methods `try_become_primary()`, `send_to_primary(paths, timeout_ms=2000) -> bool` and `close()`.
   - **Arbitration:** a lock file in the temp folder decides the primary, because Windows lets two servers listen on one pipe name. A lock left by a dead process is taken over.
-  - **Protocol:** one JSON line `{"open": [paths]}`, answered with one byte. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
+  - **Protocol:** one JSON line `{"open": [paths], "launched": t}`, answered with one byte. `t` is the sender's process start time (`process_start_time()`, from the OS), and the primary emits `launch_received(paths, t)` next to `files_received(paths)`.
+  - **`LaunchChooser(burst_seconds=1.0).accept(t) -> bool`:** whether a launch replaces the file on screen. Explorer starts one launch per selected file, the right-clicked one first, and they reach the window in any order. Within a burst the earliest launch wins; a launch more than `burst_seconds` after the shown one starts a new burst. The window uses it for its own file and for every forwarded launch. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
   - **`forward_or_become_primary(paths, timeout_ms)`** is what a launch uses: like `send_to_primary`, but while it waits it keeps trying the lock. A primary that is closing (still locked, no longer listening) is taken over: it returns `False` with `is_primary` set. The app waits up to 20 s, because the primary only answers once its start-up has finished.
 
 ### 5.5 `clipper.ui.*`

@@ -30,7 +30,7 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] **No console window flashes** while a video is probed, while keyframes and thumbnails load, or during Fast and Accurate cuts. (A8)
 - [ ] The installer runs without an admin prompt, adds a Start menu entry and, with the Explorer task ticked, adds "Open in Clipper Pro" for .mp4 .mov .mkv .avi .webm .m4v. On Windows 11 the entry is under "Show more options". (N3)
 - [ ] "Open with" lists Clipper Pro for those types, without becoming the default player.
-- [ ] Selecting 3 videos and choosing "Open in Clipper Pro" opens exactly **one** window, which shows the last of them. (F19)
+- [ ] Selecting 3 videos and choosing "Open in Clipper Pro" opens exactly **one** window, which shows the file you right-clicked. Try right-clicking the first, middle and last of them. (F19)
 - [ ] Opening a video from Explorer while a cut is running doesn't interrupt the cut; the status line says why the file wasn't opened.
 - [ ] Starting the app again from the Start menu brings the open window to the front instead of opening a second one.
 - [ ] The portable ZIP runs from a folder with spaces in its name, keeps settings, cache and logs next to the exe, and `ClipperPro.exe --register-explorer` / `--unregister-explorer` add and remove the menu entries.

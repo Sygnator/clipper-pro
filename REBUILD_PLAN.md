@@ -313,7 +313,7 @@ Each phase ends with a working, tested app on `master`. The work happens on feat
   - a second launch sends `{"open": path}` as JSON and exits,
   - stale sockets are removed on Linux,
   - the receiver loads the file when idle and shows a status message (without loading) while a cut is running,
-  - when several files arrive (multi-select), the last one wins.
+  - when several files arrive (multi-select), the right-clicked one wins: Explorer launches it first, so the earliest process start time in a burst decides, not the order of arrival.
 - `shell_integration_win.py`: per-user keys from §7.5 for each supported extension, plus the "Open with" registration, then `SHChangeNotify(SHCNE_ASSOCCHANGED)`. It offers register/unregister/status from Settings using the current exe path, so the portable build works too.
 - `scripts/build_windows.py`:
   - Nuitka `--standalone --enable-plugin=pyside6 --include-qt-plugins=multimedia --windows-console-mode=disable` with a version and icon,
