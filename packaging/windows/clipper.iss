@@ -40,6 +40,7 @@ LicenseFile={#SourceDir}\licenses\README.txt
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=auto
 CloseApplications=yes
 
 [Languages]
