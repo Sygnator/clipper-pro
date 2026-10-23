@@ -44,6 +44,19 @@ class QtDialogs(QObject):
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes
 
+    def confirm_quit_during_cut(self) -> bool:
+        box = self._box(
+            QMessageBox.Icon.Question,
+            self.tr("Stop the cut?"),
+            self.tr(
+                "A cut is still running. Stop it and close the app?\n"
+                "The unfinished clip will be deleted."
+            ),
+        )
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
     def choose_source(self) -> Path | None:
         patterns = " ".join(f"*{ext}" for ext in VIDEO_EXTENSIONS)
         filters = ";;".join(

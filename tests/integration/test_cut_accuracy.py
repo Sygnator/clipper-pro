@@ -64,6 +64,16 @@ def test_accurate_cut_has_the_requested_length(qtbot, tools, video, tmp_path, na
     assert abs(media.count_video_frames(tools, out) - 4.0 * media.FPS) <= 1
 
 
+@pytest.mark.req("F15")
+def test_accurate_cut_of_odd_sized_video(qtbot, tools, video, tmp_path) -> None:
+    src = video("odd")
+    source_stream = media.video_stream(tools, src)
+    assert (source_stream["width"], source_stream["height"]) == (161, 121)
+    out = cut(qtbot, tools, src, 1.0, 2.0, session_mod.CutMode.ACCURATE, tmp_path / "odd.mp4")
+    stream = media.video_stream(tools, out)
+    assert (stream["width"], stream["height"]) == (160, 120)
+
+
 @pytest.mark.req("F9", "A11")
 @pytest.mark.parametrize("name", ["mp4", "mkv", "webm", "avi"])
 def test_fast_cut_starts_on_the_keyframe_at_or_before_the_in_point(

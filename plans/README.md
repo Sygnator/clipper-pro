@@ -10,16 +10,27 @@ Execute the plans in the order below unless the dependencies say otherwise. Each
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
-| [001](001-protect-source-from-temp-collision.md) | A failed cut can never delete the source video | P1 | S | — | TODO |
-| [002](002-runner-reports-asynchronously.md) | `CutRunner` never emits `finished` from inside `start()` | P1 | S | — | TODO |
-| [003](003-close-during-cut.md) | Closing the window during a cut asks first and leaves no partial file | P1 | S–M | 002 | TODO |
-| [004](004-output-path-validation.md) | Output paths are resolved next to the source and validated | P1 | S | 001 | TODO |
-| [005](005-accurate-odd-dimensions.md) | Accurate mode works on videos with odd width or height | P2 | S | — | TODO |
-| [006](006-lock-range-during-cut.md) | The range is locked while a cut runs; fields always show the Session | P2 | S | 003 | TODO |
-| [007](007-excepthook-one-dialog.md) | Unhandled exceptions show at most one dialog at a time | P2 | S | — | TODO |
-| [008](008-probe-timeout.md) | The async probe gives up after a timeout | P3 | S | — | TODO |
+| [001](001-protect-source-from-temp-collision.md) | A failed cut can never delete the source video | P1 | S | — | DONE |
+| [002](002-runner-reports-asynchronously.md) | `CutRunner` never emits `finished` from inside `start()` | P1 | S | — | DONE |
+| [003](003-close-during-cut.md) | Closing the window during a cut asks first and leaves no partial file | P1 | S–M | 002 | DONE |
+| [004](004-output-path-validation.md) | Output paths are resolved next to the source and validated | P1 | S | 001 | DONE |
+| [005](005-accurate-odd-dimensions.md) | Accurate mode works on videos with odd width or height | P2 | S | — | DONE |
+| [006](006-lock-range-during-cut.md) | The range is locked while a cut runs; fields always show the Session | P2 | S | 003 | DONE |
+| [007](007-excepthook-one-dialog.md) | Unhandled exceptions show at most one dialog at a time | P2 | S | — | DONE |
+| [008](008-probe-timeout.md) | The async probe gives up after a timeout | P3 | S | — | DONE |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with a one-line reason) | REJECTED (with a one-line rationale)
+
+## Execution notes (2026-10-23)
+
+All eight plans were executed in order in one session. Deviations from the plan text:
+- **Tooling:** `pyproject.toml` gained `extend-exclude = ["plans"]` under `[tool.ruff]`. Ruff now formats Python blocks inside Markdown, and the plans quote code verbatim, so `ruff format --check .` failed on them.
+- **003:** `closeEvent` also accepts the close if the cut ended while the question was open; otherwise the window would never close. The test checks that a second close request while waiting neither asks again nor closes.
+- **003/004:** `scripts/translations.py update` rewrote both `.ts` files in lupdate's own layout (indentation, `<location …/>`, line numbers). That is a one-off churn; no translation was lost (64 → 68 entries, all finished).
+- **005:** `testsrc2` silently rounds odd sizes down, so the planned recipe produced 160×120 and the test proved nothing. The `odd` recipe now generates 162×122 and applies `format=yuv444p,crop=161:121`; the test asserts the source really is 161×121. Without the fix it fails with libx264's "width not divisible by 2".
+- **006:** the lock test also checks O, Home/End and that Esc still cancels.
+- **007:** an extra test checks that an exception inside the dialog itself doesn't disable later dialogs.
+- **008:** `_on_timeout` only marks a timeout if ffprobe is still running, so a probe that finishes just as the timer fires isn't misreported. Besides the POSIX-only fake-ffprobe test, a cross-platform test runs the real ffprobe with a 1 ms timeout.
 
 ## Dependency notes
 

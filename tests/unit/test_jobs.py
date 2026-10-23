@@ -164,6 +164,21 @@ def test_accurate_h264_defaults_and_options(src: Path) -> None:
     assert contains_run(custom.argv, ["-preset", "veryfast"])
 
 
+@pytest.mark.req("F15")
+@pytest.mark.parametrize("ext", [".mp4", ".mkv", ".avi", ".mov"])
+def test_accurate_h264_crops_to_even_size(tmp_path: Path, src: Path, ext: str) -> None:
+    job = plan(make_session(src, mode=CutMode.ACCURATE, output=tmp_path / f"out{ext}"))
+    assert contains_run(job.argv, ["-vf", jobs.EVEN_SIZE_FILTER])
+
+
+@pytest.mark.req("F15", "F9")
+def test_webm_and_fast_mode_have_no_crop(tmp_path: Path, src: Path) -> None:
+    webm = plan(make_session(src, mode=CutMode.ACCURATE, output=tmp_path / "out.webm"))
+    fast = plan(make_session(src, output=tmp_path / "out.mp4"))
+    assert "-vf" not in webm.argv
+    assert "-vf" not in fast.argv
+
+
 # -------------------------------------------------------------------------- problems
 
 

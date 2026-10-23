@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QKeySequence, QShortcut
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -71,6 +71,8 @@ class Dialogs(Protocol):
 
     def confirm_overwrite(self, path: Path) -> bool: ...
 
+    def confirm_quit_during_cut(self) -> bool: ...
+
     def choose_source(self) -> Path | None: ...
 
     def choose_output(self, suggested: Path) -> Path | None: ...
@@ -105,6 +107,8 @@ class MainWindow(QMainWindow):
         self.tools = tools
         self._probe_token = 0
         self._probing = False
+        self._close_when_idle = False
+        self._running_mode: CutMode | None = None
 
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
@@ -299,8 +303,8 @@ class MainWindow(QMainWindow):
             ("Shift+Left", lambda: self._seek_by(-1.0)),
             (QKeySequence(Qt.Key.Key_I), self._set_start_at_playhead),
             (QKeySequence(Qt.Key.Key_O), self._set_end_at_playhead),
-            (QKeySequence(Qt.Key.Key_Home), lambda: self._seek_to(self.session.start)),
-            (QKeySequence(Qt.Key.Key_End), lambda: self._seek_to(self.session.end)),
+            (QKeySequence(Qt.Key.Key_Home), lambda: self._seek_to_bound(self.session.start)),
+            (QKeySequence(Qt.Key.Key_End), lambda: self._seek_to_bound(self.session.end)),
             (QKeySequence(Qt.Key.Key_Escape), self._cancel),
             (QKeySequence.StandardKey.Open, self._choose_source),
             ("Ctrl+Return", self.start_cut),
@@ -423,7 +427,10 @@ class MainWindow(QMainWindow):
             return
         self.output_edit.setModified(False)
         text = self.output_edit.text().strip().strip('"')
-        self.session.set_output(Path(text).expanduser() if text else None)
+        path = Path(text).expanduser() if text else None
+        if path is not None and not path.is_absolute() and self.session.source is not None:
+            path = self.session.source.parent / path  # relative to the video, not the process
+        self.session.set_output(path)
         self._refresh()
 
     def _choose_output(self) -> None:
@@ -441,7 +448,7 @@ class MainWindow(QMainWindow):
 
     # ================================================================== player
     def _toggle_play(self) -> None:
-        if self.session.source is None:
+        if self.session.source is None or self.runner.is_running():
             return
         if self.player.playing:
             self.player.pause()
@@ -455,17 +462,25 @@ class MainWindow(QMainWindow):
         if self.session.source is not None:
             self.player.seek(min(max(seconds, 0.0), self.session.duration))
 
+    def _seek_to_bound(self, seconds: float) -> None:
+        if not self.runner.is_running():
+            self._seek_to(seconds)
+
     def _set_start_at_playhead(self) -> None:
-        if self.session.source is not None:
-            self._set_invalid(self.start_edit, False)
-            self.start_edit.setModified(False)
-            self.session.set_start(self.player.position)
+        if self.session.source is None or self.runner.is_running():
+            return
+        self._set_invalid(self.start_edit, False)
+        self.start_edit.setModified(False)
+        self.session.set_start(self.player.position)
+        self._refresh()  # show the normalised text even if the value didn't change
 
     def _set_end_at_playhead(self) -> None:
-        if self.session.source is not None:
-            self._set_invalid(self.end_edit, False)
-            self.end_edit.setModified(False)
-            self.session.set_end(self.player.position)
+        if self.session.source is None or self.runner.is_running():
+            return
+        self._set_invalid(self.end_edit, False)
+        self.end_edit.setModified(False)
+        self.session.set_end(self.player.position)
+        self._refresh()  # show the normalised text even if the value didn't change
 
     def _on_player_position(self, seconds: float) -> None:
         self.position_label.setText(
@@ -523,8 +538,9 @@ class MainWindow(QMainWindow):
             return
         self.player.pause()
         self.progress.setValue(0)
-        self.runner.start(job)
         self.status.setText(self.tr("Cutting…"))
+        self._running_mode = job.mode
+        self.runner.start(job)
         self._refresh_actions()
 
     def _cancel(self) -> None:
@@ -537,6 +553,9 @@ class MainWindow(QMainWindow):
         self.status.setText(self.tr("Cutting… {percent}%").format(percent=round(fraction * 100)))
 
     def _on_finished(self, result: CutResult) -> None:
+        if self._close_when_idle:
+            self.close()
+            return
         if result.status is CutStatus.SUCCEEDED:
             self.progress.setValue(PROGRESS_STEPS)
             self.status.setText(self.tr("Saved {path}").format(path=result.output))
@@ -550,7 +569,7 @@ class MainWindow(QMainWindow):
             self.progress.setValue(0)
             self.status.setText(self.tr("Cutting failed."))
             hint = ""
-            if self.session.mode is CutMode.FAST_COPY:
+            if self._running_mode is CutMode.FAST_COPY:
                 hint = "\n\n" + self.tr(
                     "If the format doesn't support a lossless copy, try Accurate mode."
                 )
@@ -560,6 +579,21 @@ class MainWindow(QMainWindow):
                 result.stderr_tail,
             )
         self._refresh_actions()
+
+    # ================================================================== closing
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Closing during a cut asks first, then cancels so the temp file is removed (ADR 0005)."""
+        if not self.runner.is_running():
+            event.accept()
+            return
+        event.ignore()
+        if self._close_when_idle or not self.dialogs.confirm_quit_during_cut():
+            return
+        if not self.runner.is_running():  # the cut ended while the question was open
+            event.accept()
+            return
+        self._close_when_idle = True
+        self._cancel()  # the window closes when the runner reports back
 
     # ================================================================== views
     def _refresh(self) -> None:
@@ -612,6 +646,12 @@ class MainWindow(QMainWindow):
             Problem.NO_SOURCE: self.tr("Open a video first."),
             Problem.EMPTY_RANGE: self.tr("The end must be after the start."),
             Problem.NO_OUTPUT: self.tr("Choose where to save the clip."),
+            Problem.OUTPUT_IS_FOLDER: self.tr(
+                "The output is a folder. Add a file name, such as clip.mp4."
+            ),
+            Problem.OUTPUT_HAS_NO_EXTENSION: self.tr(
+                "Add a file extension to the output, such as .mp4."
+            ),
             Problem.OUTPUT_IS_SOURCE: self.tr("The clip can't overwrite the source video."),
         }[problem]
 
@@ -632,6 +672,7 @@ class MainWindow(QMainWindow):
             self.back_button,
             self.play_button,
             self.forward_button,
+            self.timeline,
         ):
             widget.setEnabled(loaded and not running)
         show_problem = loaded and not running and reason is not None and self.tools is not None

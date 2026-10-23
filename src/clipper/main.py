@@ -10,10 +10,8 @@ import argparse
 import logging
 import os
 import sys
-import traceback
 from collections.abc import Sequence
 from pathlib import Path
-from types import TracebackType
 
 from clipper import APP_NAME, __version__
 from clipper.core.ffmpeg.locate import (
@@ -85,7 +83,7 @@ def run_gui(file: Path | None) -> int:
     from clipper.core.ffmpeg.probe import Prober
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.session import Session
-    from clipper.platform.logs import setup_logging
+    from clipper.platform.logs import ErrorReporter, setup_logging
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
     from clipper.ui.dialogs import QtDialogs
@@ -124,17 +122,13 @@ def run_gui(file: Path | None) -> int:
     dialogs.parent_widget = window
     window.set_ffmpeg_search_report(notes)
 
-    def excepthook(
-        kind: type[BaseException], value: BaseException, tb: TracebackType | None
-    ) -> None:
-        details = "".join(traceback.format_exception(kind, value, tb))
-        log.error("unhandled exception\n%s", details)
-        box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, str(value) or kind.__name__)
+    def show_error(message: str, details: str) -> None:
+        box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, message)
         box.setInformativeText(f"Details were written to {log_file}." if log_file else "")
         box.setDetailedText(details)
         box.exec()
 
-    sys.excepthook = excepthook
+    sys.excepthook = ErrorReporter(show_error)
 
     window.show()
     if file is not None:

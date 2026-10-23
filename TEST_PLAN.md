@@ -120,17 +120,18 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - `VIDEO_EXTENSIONS` = .mp4 .mov .mkv .avi .webm .m4v.
   - `MIN_CLIP_SECONDS = 0.001`.
   - `CutMode.{FAST_COPY, ACCURATE}`.
-  - `Problem.{NO_SOURCE, EMPTY_RANGE, NO_OUTPUT, OUTPUT_IS_SOURCE}`.
+  - `Problem.{NO_SOURCE, EMPTY_RANGE, NO_OUTPUT, OUTPUT_IS_FOLDER, OUTPUT_HAS_NO_EXTENSION, OUTPUT_IS_SOURCE}`.
 - **`StreamInfo(kind, codec, width=None, height=None, fps=None, duration=None)`.**
 - **`MediaInfo(duration, container, streams=(), keyframes=None)`.** Its `.video` property returns the first video stream, or `None`.
 - **`default_output_path(src) = src.with_name("clip_" + src.name)`.**
+- **`temp_path_for(p)`** (moved here from `jobs`, still re-exported there).
 - **`is_same_file(a, b)`.** Compares paths after `resolve()` + `normcase`, and uses `samefile` when both exist, so hard links count as the same file.
 - **`Session()`:**
   - **Read-only properties:** `source`, `media`, `duration`, `start`, `end`, `output`, `mode`. A new session has mode `FAST_COPY`.
   - **`load(src, media)`:** sets the range to [0, duration] and the output to the default. The mode is kept. A duration ≤ 0 raises `ValueError`.
   - **`set_start`, `set_end`, `set_range`:** clamp to [0, duration] only, **never to the other bound**. `set_range` sends one notification.
   - **`set_output(Path | None)`, `set_mode`.**
-  - **`problems()`:** returns `[NO_SOURCE]` alone when nothing is loaded. Otherwise it returns any of `EMPTY_RANGE` (end − start < 1 ms), `NO_OUTPUT` and `OUTPUT_IS_SOURCE`, in that order.
+  - **`problems()`:** returns `[NO_SOURCE]` alone when nothing is loaded. Otherwise it returns `EMPTY_RANGE` (end − start < 1 ms) if it applies, then at most one of `NO_OUTPUT`, `OUTPUT_IS_FOLDER`, `OUTPUT_HAS_NO_EXTENSION` (any non-empty extension is allowed) and `OUTPUT_IS_SOURCE`, checked in that order. `OUTPUT_IS_SOURCE` also covers an output whose temp file (`temp_path_for(output)`) would be the source.
   - **`subscribe(cb) -> unsubscribe`:** `cb()` runs once per call that changes the state and never for a no-op. Unsubscribing is idempotent.
   - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise it's `start`.
 
@@ -152,7 +153,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`probe_argv`:** `-v error -print_format json -show_format -show_streams`.
   - **`parse_probe_json`:** uses the format duration, falls back to the longest stream, and raises if neither works.
   - **`probe_sync(ffprobe, src, timeout_s=30)`.**
-  - **`start_probe(ffprobe, src) -> ProbeJob`:** a `ProbeJob` has `succeeded(MediaInfo)` and `failed(ProbeError)` signals. Neither fires synchronously.
+  - **`start_probe(ffprobe, src) -> ProbeJob`:** a `ProbeJob` has `succeeded(MediaInfo)` and `failed(ProbeError)` signals. Neither fires synchronously. It takes `timeout_s` (default 30). On timeout it kills ffprobe and emits `failed(ProbeError("ffprobe timed out"))`.
   - **`Prober(ffprobe | None)`** (Phase 2): the `prober(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously, and with no ffprobe it fails with a `ProbeError`.
   - **Phase 3:** `keyframes_argv` (a packet scan), `parse_keyframes_csv -> tuple` (sorted, unique) and `probe_keyframes_sync`.
 - **`locate`:**
@@ -171,8 +172,9 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`CutRunner(QObject)`:**
     - It has `progress(float)` and `finished(CutResult)` signals and the methods `start(job)`, `cancel()` and `is_running()`.
     - It creates the output folder.
-    - On success it replaces the target with `os.replace`. Otherwise it deletes the temp file.
+    - On success it replaces the target with `os.replace`. Otherwise it deletes the temp file. It never deletes a temp path that is the job's source.
     - `finished` fires **exactly once**. A failed start gives `FAILED` with `exit_code=None`.
+    - `finished` is never emitted from inside `start()`; even a failed start or an immediate cancel is reported from the event loop.
     - Calling `start` while busy raises `RuntimeError`, and calling `cancel` while idle does nothing.
 - **`thumbnails`** (Phase 3):
   - **`thumbnail_argv(ffmpeg, src, t, height)`.**
@@ -201,13 +203,14 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 ### 5.5 `clipper.ui.*`
 - **`main_window.MainWindow(*, session, player, runner, prober, dialogs, tools)`.** It takes no other dependencies, and every modal or slow collaborator is injected:
   - **`prober(path, on_success, on_failure)`:** asynchronous.
-  - **`dialogs`:** has `error(title, text, details="")`, `info(title, text)`, `confirm_overwrite(path) -> bool`, `choose_source() -> Path | None` and `choose_output(suggested) -> Path | None`.
+  - **`dialogs`:** has `error(title, text, details="")`, `info(title, text)`, `confirm_overwrite(path) -> bool`, `confirm_quit_during_cut() -> bool`, `choose_source() -> Path | None` and `choose_output(suggested) -> Path | None`.
   - **`player`:** implements the `Player` protocol (`widget`, `load`, `play`, `pause`, `seek`, `step_frame` plus their signals).
   - **`tools`:** `FfmpegTools | None`.
 - **Methods:** `open_file(path)`, and `open_external(paths)` from Phase 4.
 - **Child `objectName`s:** `openButton`, `startEdit`, `endEdit`, `outputEdit`, `saveAsButton`, `modeCombo` (with `CutMode` item data), `cutButton`, `cancelButton`, `progressBar`, `statusLabel`, `timeline`, `ffmpegMissingBanner`.
-- **Field state:** time fields carry an `invalid` bool property.
+- **Field state:** time fields carry an `invalid` bool property. A relative output path is resolved against the source folder.
 - **Shortcuts:** Space, ←/→, I/O, Home/End and Esc (as in `REBUILD_PLAN.md` §5.3). They act on the window, but not while a text field has focus.
+- **Closing:** closing the window during a cut asks first; on Yes the cut is cancelled and the window closes after `finished`.
 - **`timeline` widget:** has `range()`, `playhead()`, `x_for_time(t)` and `time_for_x(x)`. It reads the in/out handles and the playhead from the session.
   - Dragging a handle can't cross the other one.
   - Clicking the track seeks the player.
@@ -264,6 +267,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | N1 | Architecture rules: pure core, QProcess only, no Tk, no threads, layering | RP §3.2 | 0 | auto |
 | N2 | One state model: every view reflects `Session` changes | BP §7.6 | 1 | auto |
 | N3 | HiDPI (150%) rendering, Windows 11 "Show more options" entry, network-share files, 4K HEVC playback, antivirus scan | RP §7 | 4 | manual |
+| N4 | Unhandled exceptions are logged; at most one error dialog is open at a time | RP §5 | 2 | auto |
 
 Sources: BP = `BLUEPRINT.md`, RP = `REBUILD_PLAN.md`.
 

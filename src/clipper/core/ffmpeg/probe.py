@@ -13,6 +13,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from clipper.core.ffmpeg.process import FfmpegProcess, run_sync
 from clipper.core.session import MediaInfo, StreamInfo
 
+PROBE_TIMEOUT_S = 30.0
+
 
 class ProbeError(Exception):
     """ffprobe failed or its output was unusable. ``stderr`` is shown as details (A9)."""
@@ -129,7 +131,7 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def probe_sync(ffprobe: Path, source: Path, timeout_s: float = 30) -> MediaInfo:
+def probe_sync(ffprobe: Path, source: Path, timeout_s: float = PROBE_TIMEOUT_S) -> MediaInfo:
     """Blocking probe for the CLI. The UI uses ``start_probe``."""
     result = run_sync(probe_argv(ffprobe, source), timeout_s)
     stderr = _decode(result.stderr)
@@ -149,12 +151,23 @@ def probe_keyframes_sync(ffprobe: Path, source: Path, timeout_s: float = 120) ->
 
 
 class ProbeJob(QObject):
-    """One asynchronous probe. Emits exactly one of ``succeeded`` or ``failed``."""
+    """One asynchronous probe. Emits exactly one of ``succeeded`` or ``failed``.
+
+    A probe that takes longer than ``timeout_s`` (a stalled network share) is killed
+    and reported as failed, so the window never waits forever.
+    """
 
     succeeded = Signal(object)  # MediaInfo
     failed = Signal(object)  # ProbeError
 
-    def __init__(self, ffprobe: Path, source: Path, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        ffprobe: Path,
+        source: Path,
+        parent: QObject | None = None,
+        *,
+        timeout_s: float = PROBE_TIMEOUT_S,
+    ) -> None:
         super().__init__(parent)
         self._stdout = bytearray()
         self._stderr = bytearray()
@@ -164,9 +177,23 @@ class ProbeJob(QObject):
         self._process.finished.connect(self._on_finished)
         # Start from the event loop so callers can connect before any signal fires.
         QTimer.singleShot(0, self._process.start)  # pyright: ignore[reportUnknownMemberType]
+        self._timed_out = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._on_timeout)
+        self._timer.start(round(timeout_s * 1000))
+
+    def _on_timeout(self) -> None:
+        if self._process.is_running():
+            self._timed_out = True
+            self._process.kill()  # finished(None) follows and reports the failure
 
     def _on_finished(self, exit_code: int | None) -> None:
+        self._timer.stop()
         stderr = _decode(bytes(self._stderr))
+        if self._timed_out:
+            self.failed.emit(ProbeError("ffprobe timed out", stderr=stderr))
+            return
         if exit_code is None and not stderr:
             stderr = self._process.error_string()
         if exit_code != 0:
@@ -180,8 +207,14 @@ class ProbeJob(QObject):
         self.succeeded.emit(media)
 
 
-def start_probe(ffprobe: Path, source: Path, parent: QObject | None = None) -> ProbeJob:
-    return ProbeJob(ffprobe, source, parent)
+def start_probe(
+    ffprobe: Path,
+    source: Path,
+    parent: QObject | None = None,
+    *,
+    timeout_s: float = PROBE_TIMEOUT_S,
+) -> ProbeJob:
+    return ProbeJob(ffprobe, source, parent, timeout_s=timeout_s)
 
 
 class Prober(QObject):

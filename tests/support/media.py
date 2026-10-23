@@ -135,6 +135,15 @@ RECIPES: dict[str, Recipe] = {
         ("-c:v", "mpeg4", "-g", str(GOP), "-q:v", "4", "-c:a", "libmp3lame"),
         ("mpeg4", "libmp3lame"),
     ),
+    # 161x121, which yuv420p H.264 can't encode without the even-size crop. testsrc2
+    # rounds odd sizes down, so crop after switching to a format without chroma subsampling.
+    "odd": Recipe(
+        "odd", "mkv", "ffv1",
+        ("-vf", "format=yuv444p,crop=161:121", "-c:v", "ffv1", *_KEYINT, "-c:a", "aac"),
+        ("ffv1", "aac"),
+        duration=4.0,
+        size=(162, 122),
+    ),
     # Long enough that an Accurate cut with a slow preset is still running when cancelled.
     "long": Recipe(
         "long", "mp4", "h264",

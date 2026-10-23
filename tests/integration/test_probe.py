@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from tests.support import media
@@ -81,6 +83,42 @@ def test_start_probe_with_missing_binary_fails_by_signal(qtbot, tmp_path, video)
     job = probe.start_probe(tmp_path / "nope" / "ffprobe.exe", video("mp4"))
     with qtbot.waitSignal(job.failed, timeout=10_000):
         pass
+
+
+@pytest.mark.req("A9")
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX shell script as a fake ffprobe")
+def test_start_probe_times_out(qtbot, tmp_path) -> None:
+    fake = tmp_path / "ffprobe"
+    fake.write_text("#!/bin/sh\nexec sleep 30\n")  # exec: the kill reaches sleep itself
+    fake.chmod(0o755)
+    ok: list[object] = []
+    failed: list[object] = []
+    job = probe.start_probe(fake, tmp_path / "x.mp4", timeout_s=0.5)
+    job.succeeded.connect(ok.append)
+    job.failed.connect(failed.append)
+    qtbot.waitUntil(lambda: bool(failed or ok), timeout=10_000)
+    qtbot.wait(100)  # catch a second signal
+    assert ok == []
+    assert len(failed) == 1
+    assert isinstance(failed[0], probe.ProbeError)
+    assert "timed out" in str(failed[0])
+
+
+@pytest.mark.req("A9")
+def test_start_probe_kills_a_probe_that_outlives_its_timeout(
+    qtbot, tools: media.Tools, video
+) -> None:
+    """Runs everywhere: a real ffprobe can't answer within 1 ms of being started."""
+    ok: list[object] = []
+    failed: list[object] = []
+    job = probe.start_probe(tools.ffprobe, video("mp4"), timeout_s=0.001)
+    job.succeeded.connect(ok.append)
+    job.failed.connect(failed.append)
+    qtbot.waitUntil(lambda: bool(failed or ok), timeout=10_000)
+    qtbot.wait(100)  # catch a second signal
+    assert ok == []
+    assert len(failed) == 1
+    assert "timed out" in str(failed[0])
 
 
 @pytest.mark.phase(3)

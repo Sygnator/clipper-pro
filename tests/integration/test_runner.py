@@ -163,7 +163,76 @@ def test_missing_ffmpeg_fails_cleanly(qtbot, video, tmp_path: Path) -> None:
     assert not job.final_output.exists()
 
 
+@pytest.mark.req("A2", "A5")
+def test_failed_run_never_deletes_the_source(qtbot, tools: media.Tools, video) -> None:
+    """A job whose temp file is the source (plan_cut refuses it) must not delete it on failure."""
+    source = video("mp4", filename="movie.clipper-part.mp4")
+    final = source.with_name("movie.mp4")
+    temp = jobs.temp_path_for(final)
+    assert temp == source
+    planned = make_job(tools.ffmpeg, source, 1.0, 3.0, output=source.with_name("other.mp4"))
+    job = jobs.CutJob(
+        (*planned.argv[:-1], str(temp)), source, final, temp, planned.clip_duration, planned.mode
+    )
+    result = Run(qtbot, job).result
+    assert result.status is CutStatus.FAILED
+    assert source.exists()
+    assert not final.exists()
+
+
+def start_and_collect(job) -> tuple[Any, list[Any]]:
+    """Start ``job`` without waiting, so a test can check that nothing arrived synchronously."""
+    runner = runner_mod.CutRunner()
+    results: list[Any] = []
+    runner.finished.connect(results.append)
+    runner.start(job)
+    return runner, results
+
+
+def wait_for_one(qtbot, results: list[Any]) -> Any:
+    qtbot.waitUntil(lambda: len(results) == 1, timeout=10_000)
+    qtbot.wait(100)  # catch duplicate signals
+    assert len(results) == 1
+    return results[0]
+
+
+@pytest.mark.req("F13", "F12")
+def test_failed_start_is_reported_asynchronously(qtbot, video, tmp_path: Path) -> None:
+    job = make_job(tmp_path / "no" / "ffmpeg.exe", video("mp4"), 1.0, 3.0)
+    _runner, results = start_and_collect(job)
+    assert results == []
+    result = wait_for_one(qtbot, results)
+    assert result.status is CutStatus.FAILED
+    assert result.exit_code is None
+
+
+@pytest.mark.req("F8", "A2")
+def test_uncreatable_output_folder_fails_asynchronously(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_bytes(b"a file, not a folder")
+    job = make_job(tools.ffmpeg, video("mp4"), 1.0, 3.0, output=blocker / "sub" / "out.mp4")
+    _runner, results = start_and_collect(job)
+    assert results == []
+    result = wait_for_one(qtbot, results)
+    assert result.status is CutStatus.FAILED
+    assert "Cannot create the output folder" in result.stderr_tail
+
+
 # ---------------------------------------------------------------------------- cancel
+
+
+@pytest.mark.req("A1", "A2")
+def test_cancel_before_launch_reports_cancelled(qtbot, tools: media.Tools, video) -> None:
+    job = make_job(tools.ffmpeg, video("mp4"), 1.0, 3.0)
+    runner, results = start_and_collect(job)
+    runner.cancel()
+    result = wait_for_one(qtbot, results)
+    assert result.status is CutStatus.CANCELLED
+    assert result.exit_code is None
+    assert not job.temp_output.exists()
+    assert not job.final_output.exists()
 
 
 @pytest.mark.slow

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from clipper.core.session import CutMode, Problem, Session
+from clipper.core.session import CutMode, Problem, Session, temp_path_for
 from clipper.core.timecode import ffmpeg_seconds
 
 
@@ -27,12 +27,8 @@ class CutJob:
     mode: CutMode
 
 
-def temp_path_for(final: Path) -> Path:
-    """Where FFmpeg writes before the result is committed (ADR 0005).
-
-    The real extension stays last so FFmpeg still picks the right muxer.
-    """
-    return final.with_name(f"{final.stem}.clipper-part{final.suffix}")
+# yuv420p needs even dimensions; trims at most one pixel column/row, never rescales.
+EVEN_SIZE_FILTER = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
 
 def _accurate_codec_args(extension: str, options: CutOptions) -> list[str]:
@@ -43,7 +39,7 @@ def _accurate_codec_args(extension: str, options: CutOptions) -> list[str]:
         ]  # fmt: skip
     video = [
         "-c:v", "libx264", "-preset", options.x264_preset, "-crf", str(options.x264_crf),
-        "-pix_fmt", "yuv420p",
+        "-pix_fmt", "yuv420p", "-vf", EVEN_SIZE_FILTER,
     ]  # fmt: skip
     if extension == ".avi":
         return [*video, "-c:a", "libmp3lame", "-b:a", "192k"]

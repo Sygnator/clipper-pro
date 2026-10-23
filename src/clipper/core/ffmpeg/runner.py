@@ -14,11 +14,12 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from clipper.core.ffmpeg.jobs import CutJob
 from clipper.core.ffmpeg.process import FfmpegProcess
 from clipper.core.ffmpeg.progress import ProgressParser, StderrTail
+from clipper.core.session import is_same_file
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +61,7 @@ class CutRunner(QObject):
         return self._run is not None
 
     def start(self, job: CutJob) -> None:
+        """Queue ``job``. ``finished`` is always emitted later, never from inside start()."""
         if self._run is not None:
             raise RuntimeError("a cut is already running")
         process = FfmpegProcess(job.argv, self)
@@ -67,13 +69,22 @@ class CutRunner(QObject):
         process.stdout.connect(self._on_stdout)
         process.stderr.connect(run.stderr.feed)
         process.finished.connect(self._on_finished)
+        QTimer.singleShot(0, self._launch)  # pyright: ignore[reportUnknownMemberType]
+
+    def _launch(self) -> None:
+        run = self._run
+        if run is None:
+            return
+        if run.cancelled:
+            self._finish(CutStatus.CANCELLED, None)
+            return
         try:
-            job.final_output.parent.mkdir(parents=True, exist_ok=True)
+            run.job.final_output.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             run.stderr.feed(f"Cannot create the output folder: {exc}\n".encode())
             self._finish(CutStatus.FAILED, None)
             return
-        process.start()
+        run.process.start()
 
     def cancel(self) -> None:
         """Stop the running cut; ``finished`` then reports CANCELLED. No-op when idle."""
@@ -112,7 +123,8 @@ class CutRunner(QObject):
             except OSError as exc:
                 run.stderr.feed(f"\nCannot save {job.final_output}: {exc}\n".encode())
                 status = CutStatus.FAILED
-        if status is not CutStatus.SUCCEEDED:
+        # Never delete the source, even if a job was planned without problems() (ADR 0005).
+        if status is not CutStatus.SUCCEEDED and not is_same_file(job.temp_output, job.source):
             with contextlib.suppress(OSError):
                 job.temp_output.unlink(missing_ok=True)
         run.process.deleteLater()

@@ -28,6 +28,8 @@ class Problem(Enum):
     NO_SOURCE = "no_source"
     EMPTY_RANGE = "empty_range"
     NO_OUTPUT = "no_output"
+    OUTPUT_IS_FOLDER = "output_is_folder"
+    OUTPUT_HAS_NO_EXTENSION = "output_has_no_extension"
     OUTPUT_IS_SOURCE = "output_is_source"
 
 
@@ -55,6 +57,14 @@ class MediaInfo:
 
 def default_output_path(source: Path) -> Path:
     return source.with_name(f"clip_{source.name}")
+
+
+def temp_path_for(final: Path) -> Path:
+    """Where FFmpeg writes before the result is committed (ADR 0005).
+
+    The real extension stays last so FFmpeg still picks the right muxer.
+    """
+    return final.with_name(f"{final.stem}.clipper-part{final.suffix}")
 
 
 def is_same_file(a: Path, b: Path) -> bool:
@@ -129,7 +139,13 @@ class Session:
             found.append(Problem.EMPTY_RANGE)
         if self._output is None or not str(self._output).strip():
             found.append(Problem.NO_OUTPUT)
-        elif is_same_file(self._output, self._source):
+        elif self._output.is_dir():
+            found.append(Problem.OUTPUT_IS_FOLDER)
+        elif not self._output.suffix:
+            found.append(Problem.OUTPUT_HAS_NO_EXTENSION)
+        elif is_same_file(self._output, self._source) or is_same_file(
+            temp_path_for(self._output), self._source
+        ):
             found.append(Problem.OUTPUT_IS_SOURCE)
         return found
 

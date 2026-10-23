@@ -291,6 +291,24 @@ def test_typed_output_path(harness) -> None:
     assert not h.child("cutButton").isEnabled()
 
 
+@pytest.mark.req("F8")
+def test_relative_output_is_next_to_the_source(harness) -> None:
+    h = harness()
+    src = h.load()
+    commit(h.child("outputEdit"), "klip.mp4")
+    assert h.session.output == src.parent / "klip.mp4"
+    assert h.child("outputEdit").text() == str(src.parent / "klip.mp4")
+
+
+@pytest.mark.req("F8")
+def test_output_folder_disables_cut_with_a_reason(harness) -> None:
+    h = harness()
+    h.load()
+    commit(h.child("outputEdit"), str(h.tmp))
+    assert not h.child("cutButton").isEnabled()
+    assert h.child("problemLabel").text() != ""
+
+
 @pytest.mark.req("A5")
 def test_output_equal_to_source_disables_cut(harness) -> None:
     h = harness()
@@ -398,6 +416,16 @@ def test_failure_shows_the_stderr_tail(harness) -> None:
     assert h.child("cutButton").isEnabled()
 
 
+@pytest.mark.req("F12")
+def test_failure_hint_follows_the_job_mode(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))  # the default Fast mode
+    h.session.set_mode(CutMode.ACCURATE)  # the combo is disabled while cutting
+    h.runner.finish(result(CutStatus.FAILED, tail="x", code=1))
+    assert "try Accurate mode" in h.dialogs.errors[-1][1]
+
+
 @pytest.mark.req("F11")
 def test_escape_cancels_a_running_cut(harness) -> None:
     h = harness()
@@ -405,6 +433,47 @@ def test_escape_cancels_a_running_cut(harness) -> None:
     click(h.child("cutButton"))
     QTest.keyClick(h.window, Qt.Key.Key_Escape)
     assert h.runner.cancel_calls == 1
+
+
+@pytest.mark.req("A2", "F11")
+def test_closing_while_idle_does_not_ask(harness) -> None:
+    h = harness()
+    h.load()
+    h.window.show()
+    h.window.close()
+    assert h.dialogs.quit_prompts == 0
+    assert not h.window.isVisible()
+
+
+@pytest.mark.req("A2", "F11")
+def test_closing_during_a_cut_can_be_refused(harness) -> None:
+    h = harness()
+    h.dialogs.quit_answer = False
+    h.load()
+    click(h.child("cutButton"))
+    h.window.show()
+    h.window.close()
+    assert h.dialogs.quit_prompts == 1
+    assert h.runner.cancel_calls == 0
+    assert h.window.isVisible()
+
+
+@pytest.mark.req("A2", "F11")
+def test_closing_during_a_cut_cancels_then_closes(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    h.window.show()
+    h.window.close()
+    assert h.runner.cancel_calls == 1
+    assert h.window.isVisible()  # waits for the runner to clean up
+    h.window.close()  # a second request while waiting neither asks nor closes
+    assert h.dialogs.quit_prompts == 1
+    assert h.window.isVisible()
+    h.runner.finish(result(CutStatus.CANCELLED, code=None))
+    assert not h.window.isVisible()
+    assert h.dialogs.errors == []
+    assert h.dialogs.infos == []
 
 
 # ---------------------------------------------------------------- player + shortcuts
@@ -433,6 +502,39 @@ def test_shortcuts_drive_the_player_and_range(harness) -> None:
     assert h.player.seeks[-1] == 12.0
     QTest.keyClick(timeline, Qt.Key.Key_End)
     assert h.player.seeks[-1] == 30.0
+
+
+@pytest.mark.req("F17", "F18", "N2")
+def test_range_is_locked_during_a_cut(harness) -> None:
+    h = harness()
+    h.load(100)
+    click(h.child("cutButton"))
+    assert not h.child("timeline").isEnabled()
+    h.player.move_to(12.0)
+    QTest.keyClick(h.window, Qt.Key.Key_I)
+    QTest.keyClick(h.window, Qt.Key.Key_O)
+    assert (h.session.start, h.session.end) == (0.0, 100.0)
+    seeks = list(h.player.seeks)
+    QTest.keyClick(h.window, Qt.Key.Key_Home)
+    QTest.keyClick(h.window, Qt.Key.Key_End)
+    assert h.player.seeks == seeks
+    QTest.keyClick(h.window, Qt.Key.Key_Space)
+    assert not h.player.playing
+    QTest.keyClick(h.window, Qt.Key.Key_Escape)  # cancelling still works
+    assert h.runner.cancel_calls == 1
+
+
+@pytest.mark.req("A4", "F6")
+def test_set_to_playhead_replaces_invalid_text(harness) -> None:
+    h = harness()
+    h.load(100)
+    commit(h.child("startEdit"), "abc")
+    assert h.child("startEdit").property("invalid") is True
+    h.player.move_to(0.0)
+    click(h.child("setStartButton"))
+    assert h.child("startEdit").text() == "00:00:00.000"
+    assert h.child("startEdit").property("invalid") is False
+    assert h.child("cutButton").isEnabled()
 
 
 @pytest.mark.req("F17", "F7")

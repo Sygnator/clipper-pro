@@ -123,6 +123,8 @@ class FakeDialogs:
         self.infos: list[tuple[str, str]] = []
         self.overwrite_prompts: list[Path] = []
         self.overwrite_answer = True
+        self.quit_prompts = 0
+        self.quit_answer = True
         self.next_source: Path | None = None
         self.next_output: Path | None = None
         self.output_suggestions: list[Path] = []
@@ -136,6 +138,10 @@ class FakeDialogs:
     def confirm_overwrite(self, path: Path) -> bool:
         self.overwrite_prompts.append(Path(path))
         return self.overwrite_answer
+
+    def confirm_quit_during_cut(self) -> bool:
+        self.quit_prompts += 1
+        return self.quit_answer
 
     def choose_source(self) -> Path | None:
         return self.next_source

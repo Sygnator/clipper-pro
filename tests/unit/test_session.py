@@ -173,6 +173,24 @@ def test_missing_output_is_a_problem(loaded: Session) -> None:
     assert loaded.problems() == [Problem.NO_OUTPUT]
 
 
+@pytest.mark.req("F8")
+def test_output_folder_is_a_problem(loaded: Session, source: Path) -> None:
+    loaded.set_output(source.parent)
+    assert loaded.problems() == [Problem.OUTPUT_IS_FOLDER]
+
+
+@pytest.mark.req("F8")
+def test_output_without_extension_is_a_problem(loaded: Session, source: Path) -> None:
+    loaded.set_output(source.parent / "clip")
+    assert loaded.problems() == [Problem.OUTPUT_HAS_NO_EXTENSION]
+
+
+@pytest.mark.req("F8")
+def test_unknown_extension_is_allowed(loaded: Session, source: Path) -> None:
+    loaded.set_output(source.parent / "clip.ts")
+    assert loaded.problems() == []
+
+
 @pytest.mark.req("A5")
 def test_output_equal_to_source_is_a_problem(loaded: Session, source: Path) -> None:
     loaded.set_output(source)
@@ -201,6 +219,21 @@ def test_output_hard_link_to_source_is_a_problem(loaded: Session, source: Path) 
         pytest.skip(f"hard links unsupported: {exc}")
     loaded.set_output(link)
     assert Problem.OUTPUT_IS_SOURCE in loaded.problems()
+
+
+@pytest.mark.req("A5")
+def test_output_whose_temp_file_is_the_source_is_a_problem(tmp_path: Path) -> None:
+    source = tmp_path / "movie.clipper-part.mp4"
+    source.write_bytes(b"not really a video")
+    s = Session()
+    s.load(source, media())
+    s.set_output(tmp_path / "movie.mp4")
+    assert s.problems() == [Problem.OUTPUT_IS_SOURCE]
+
+
+@pytest.mark.req("A5")
+def test_unrelated_output_has_no_temp_collision(loaded: Session) -> None:
+    assert loaded.problems() == []
 
 
 @pytest.mark.req("A5")
