@@ -206,9 +206,13 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Functions:** `register(registry, exe, label)`, `unregister(registry)`, `status(...) -> IntegrationStatus.{NOT_REGISTERED, REGISTERED, STALE}`.
   - **Registry protocol:** `get_value(key, name)`, `set_value(key, name, value)`, `delete_tree(key)`. Keys are relative to HKCU, and the name `""` is the default value.
   - **Real adapter:** `WinRegistry(prefix="")`.
+  - **`register` rewrites everything** for the given exe (so it repairs a moved exe), and `unregister` removes only Clipper Pro's keys. `notify_shell()` tells Explorer that associations changed.
 - **`single_instance`** (Phase 4):
   - **`server_name(user)`:** returns `ClipperPro-<hash>`.
   - **`SingleInstance(name)`:** has a `files_received(list)` signal and the methods `try_become_primary()`, `send_to_primary(paths, timeout_ms=2000) -> bool` and `close()`.
+  - **Arbitration:** a lock file in the temp folder decides the primary, because Windows lets two servers listen on one pipe name. A lock left by a dead process is taken over.
+  - **Protocol:** one JSON line `{"open": [paths]}`, answered with one byte. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
+  - **`forward_or_become_primary(paths, timeout_ms)`** is what a launch uses: like `send_to_primary`, but while it waits it keeps trying the lock. A primary that is closing (still locked, no longer listening) is taken over: it returns `False` with `is_primary` set. The app waits up to 20 s, because the primary only answers once its start-up has finished.
 
 ### 5.5 `clipper.ui.*`
 - **`main_window.MainWindow(*, session, player, runner, prober, dialogs, tools)`.** It takes no other dependencies, and every modal or slow collaborator is injected:
@@ -235,6 +239,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 - **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always uses Fusion, and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
 - **`settings_dialog.SettingsDialog(settings, registry, exe)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `explorerIntegrationCheck`, which is hidden when `registry` is `None`. After `accept()`, `restart_required` is set.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
+  - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
+  - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.
 
 ## 6. Requirement catalogue
 

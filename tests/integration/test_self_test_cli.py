@@ -31,3 +31,33 @@ def test_self_test_passes_with_working_ffmpeg(tools: media.Tools, tmp_path: Path
     output = proc.stdout.decode("utf-8", "replace") + proc.stderr.decode("utf-8", "replace")
     assert proc.returncode == 0, output
     assert list(tmp_path.iterdir()) == []  # self-test cleans up after itself
+
+
+@pytest.mark.phase(4)
+@pytest.mark.req("F24")
+def test_self_test_checks_library_isolation(tools: media.Tools, tmp_path: Path) -> None:
+    """Qt Multimedia's LGPL FFmpeg and the bundled GPL one never share a process."""
+    env = {
+        **os.environ,
+        "CLIPPER_FFMPEG_DIR": str(tools.directory),
+        "PYTHONPATH": os.pathsep.join([str(SRC), os.environ.get("PYTHONPATH", "")]),
+        "QT_QPA_PLATFORM": "offscreen",
+    }
+    proc = subprocess.run(
+        [sys.executable, "-m", "clipper", "--self-test"],
+        capture_output=True, env=env, cwd=tmp_path, timeout=180, stdin=subprocess.DEVNULL,
+    )  # fmt: skip
+    output = proc.stdout.decode("utf-8", "replace")
+    assert proc.returncode == 0, output
+    assert "library isolation: OK" in output
+
+
+@pytest.mark.phase(4)
+@pytest.mark.req("F24")
+def test_loaded_libraries_are_listed() -> None:
+    from clipper import selftest
+
+    libraries = selftest.loaded_libraries()
+    if libraries is None:
+        pytest.skip("listing loaded libraries isn't supported on this OS")
+    assert any("python" in p.lower() for p in libraries)

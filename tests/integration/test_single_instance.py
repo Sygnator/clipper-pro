@@ -107,3 +107,39 @@ def test_next_launch_becomes_primary_after_close(qtbot, name: str) -> None:
         assert second.try_become_primary()
     finally:
         second.close()
+
+
+CLOSING_PRIMARY = """
+import sys, time
+from PySide6.QtCore import QCoreApplication
+from clipper.platform.single_instance import SingleInstance
+app = QCoreApplication([])
+instance = SingleInstance(sys.argv[1])
+assert instance.try_become_primary()
+instance._server.close()  # shutting down: no longer listening, the lock not yet released
+print("ready", flush=True)
+time.sleep(1.5)
+"""
+
+
+@pytest.mark.req("F19")
+def test_a_launch_takes_over_from_a_primary_that_is_closing(name: str) -> None:
+    """Closing the app and opening a file from Explorer right after must not hang."""
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join([str(SRC), os.environ.get("PYTHONPATH", "")]),
+    }
+    closing = subprocess.Popen(
+        [sys.executable, "-c", CLOSING_PRIMARY, name], env=env, stdout=subprocess.PIPE
+    )
+    try:
+        assert closing.stdout is not None and closing.stdout.readline().strip() == b"ready"
+        launch = single.SingleInstance(name)
+        try:
+            assert not launch.try_become_primary()
+            assert not launch.forward_or_become_primary(["x.mp4"], timeout_ms=15_000)
+            assert launch.is_primary
+        finally:
+            launch.close()
+    finally:
+        closing.wait(timeout=30)

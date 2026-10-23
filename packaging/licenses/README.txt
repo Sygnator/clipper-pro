@@ -1,0 +1,22 @@
+Clipper Pro: third-party software and licences
+==============================================
+
+Clipper Pro ships these programs and libraries alongside its own code.
+
+FFmpeg (folder "ffmpeg")
+  ffmpeg.exe, ffprobe.exe and their DLLs, built by BtbN (https://github.com/BtbN/FFmpeg-Builds)
+  with GPL components (libx264 and others). Licence: GNU GPL version 3, see GPL-3.0.txt and
+  FFmpeg-LICENSE.txt. The exact build is named in FFmpeg-BUILD.txt. Clipper Pro starts FFmpeg
+  as a separate program and never links to it. How to get the source: FFmpeg-source-offer.txt.
+
+Qt and PySide6 (qt6*.dll, pyside6.abi3.dll, shiboken6.abi3.dll, the PySide6 and shiboken6
+folders, including the Qt plugins in PySide6\qt-plugins)
+  Licence: GNU LGPL version 3, see LGPL-3.0.txt (which adds to GPL-3.0.txt), and
+  Qt-PySide6-NOTICE.txt for where to get the source and how to replace these libraries.
+
+Python (python312.dll, the *.pyd modules and the standard library compiled into the exe)
+  Licence: Python Software Foundation License, see Python-LICENSE.txt.
+
+Nuitka runtime (the C runtime compiled into ClipperPro.exe)
+  Licence: Nuitka-LICENSE.txt with the Nuitka Runtime Library Exception in
+  Nuitka-LICENSE-RUNTIME.txt, which allows programs of any licence. See also Nuitka-NOTICE.txt.

@@ -92,6 +92,14 @@ The priority is a working MVP. These are deferred on purpose and need a plan bef
   - **Impact today:** tests only. In the app, `Prober`, `KeyframeProber` and `ThumbnailService` are parented to the application and live until exit.
   - **Fix to plan:** release jobs without a pending `deleteLater` racing a parent delete. For example, reparent the job to `QCoreApplication.instance()` before `deleteLater()`, or keep finished jobs until the owner's next request. Also give the test probers a parent or a `deleteLater()` teardown. Verify with the stress loop and 30 runs of the two test files.
 
+## Follow-ups after Phase 4 (2026-10-23)
+
+- **Installer not built locally yet.** Inno Setup 6 isn't installed on the development machine, so `packaging/windows/clipper.iss` hasn't been compiled or run. The build script skips it with a hint, and `release.yml` installs it on the runner. Still to check by hand, from `docs/release-checklist.md`: install and uninstall without admin rights, the Explorer task, and no `ClipperPro` keys left behind.
+- **Start-up takes about 2.6 s to the first window** in the built app (`window shown … s` in the log). Measure where it goes before optimising; likely candidates are the Qt Multimedia backend and the synchronous `ffmpeg -version`. It matters because a launch from Explorer waits for the primary's start-up (`FORWARD_TIMEOUT_MS = 20 s` in `main.py`).
+- **No console flash (A8)** relies on Qt's default: `QProcess` passes `CREATE_NO_WINDOW` when the parent has no console. Confirm by hand on the built app (probe, thumbnails, both cut modes). If a window ever flashes, set the flag through `setCreateProcessArgumentsModifier` and add the unit test `TEST_PLAN.md` §7 describes.
+- **Short (8.3) paths in the built app's logs.** `sys.executable` in a Nuitka build is `…\CLIPPE~1\…\python.exe` (a file that doesn't exist), so `app_dir()` and the FFmpeg paths are logged in short form. They work, but they read badly. Registration already uses `running_executable()`; `app_dir()` could use it too.
+- **GPL source offer:** `packaging/licenses/FFmpeg-source-offer.txt` needs a real contact address before the first public release.
+
 ## Direction (not planned yet)
 
 Start **Phase 3** with asynchronous keyframe loading and the effective-start marker on the timeline, before thumbnails:

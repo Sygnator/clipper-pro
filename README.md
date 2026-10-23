@@ -2,11 +2,12 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** phases 1–3 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md) (MVP plus the visual timeline). The Explorer context menu, settings and an installer come in later phases.
+> **Status:** phases 1–4 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration and the Windows build. Settings, themes and Linux packages come in later phases.
 
 ## Features
 
-- Open a video with **Open video…**, drag and drop, or `python -m clipper <file>`. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
+- Open a video with **Open video…**, drag and drop, `ClipperPro.exe <file>`, or **Open in Clipper Pro** in the Explorer menu. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
+- One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the last one is opened. A running cut is never interrupted.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
 - The timeline shows thumbnails and keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails are still slow on large (4K) videos. They will get an on/off setting, off by default, and faster loading; see `plans/README.md`.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
@@ -47,6 +48,17 @@ To check the FFmpeg pipeline without a window:
 uv run python -m clipper --self-test
 ```
 
+### Explorer menu (Windows)
+
+The installer adds **Open in Clipper Pro** for video files if its Explorer task is ticked, and removes it on uninstall. The portable build adds or removes it with:
+
+```sh
+ClipperPro.exe --register-explorer
+ClipperPro.exe --unregister-explorer
+```
+
+The entries are per user (`HKCU\Software\Classes`), need no admin rights and point at the exe they were registered from. Register again after moving the folder. On Windows 11 the entry is under **Show more options**.
+
 FFmpeg is looked up in `CLIPPER_FFMPEG_DIR`, then `ffmpeg/` next to the app, then `vendor/ffmpeg/bin`, then `PATH`. It must be version 6 or newer. Logs are written to `%LOCALAPPDATA%\ClipperPro\logs` on Windows and `~/.local/state/ClipperPro/logs` on Linux.
 
 ## Development
@@ -57,10 +69,11 @@ uv run ruff check . && uv run ruff format --check .
 uv run pyright
 ```
 
+- **Windows release:** `uv run python scripts/build_windows.py` compiles the app with Nuitka (MSVC needed) into `dist/ClipperPro/`, bundles FFmpeg and the licences, runs the built app's `--self-test`, and writes `dist/ClipperPro-<version>-win64-portable.zip`. With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed it also writes `dist/ClipperPro-<version>-win64-setup.exe`. A `v*` tag runs the same build in `.github/workflows/release.yml` and publishes both files. Before a release, go through [`docs/release-checklist.md`](docs/release-checklist.md).
 - **Phases:** the test suite is the contract for every phase. [`TEST_PLAN.md`](TEST_PLAN.md) describes it. Tests for later phases are skipped until `clipper_phase` in `pyproject.toml` is raised.
 - **Translations:** after changing UI strings, run `uv run python scripts/translations.py update`, then translate the new entries in `src/clipper/i18n/clipper_pl.ts`, using Qt Linguist (`uv run pyside6-linguist`) or a text editor.
 - **Design docs:** the decisions behind the design are in [`docs/adr/`](docs/adr), and the domain terms are in [`GLOSSARY.md`](GLOSSARY.md).
 
 ## Licences
 
-Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL.
+Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)); fill in the contact address in `FFmpeg-source-offer.txt` before the first public release.

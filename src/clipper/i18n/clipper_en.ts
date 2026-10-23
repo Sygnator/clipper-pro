@@ -2,6 +2,14 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
 <context>
+    <name>Explorer</name>
+    <message>
+        <location filename="../main.py" line="103"/>
+        <source>Open in Clipper Pro</source>
+        <translation>Open in Clipper Pro</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
         <location filename="../ui/main_window.py" line="155"/>

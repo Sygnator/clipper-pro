@@ -1,12 +1,16 @@
 """``python -m clipper --self-test``: a headless end-to-end check of the FFmpeg pipeline.
 
 It locates FFmpeg, generates a 2-second clip in a temp folder, probes it, cuts it in
-both modes and checks the results. CI and the release workflow run it on the built app.
+both modes and checks the results. It also checks that Qt Multimedia's FFmpeg libraries
+and the bundled ones never load into the same process (REBUILD_PLAN §8.5). CI and the
+release workflow run it on the built app.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -39,6 +43,7 @@ def run(located: Located, report: Report = print) -> int:
     work = Path(tempfile.mkdtemp(prefix="clipper-selftest-"))
     try:
         _check(located.tools, work, report)
+        _check_library_isolation(located.tools, report)
     except SelfTestFailure as exc:
         report(f"FAIL: {exc}")
         return 1
@@ -85,6 +90,61 @@ def _check(tools: FfmpegTools, work: Path, report: Report) -> None:
         if not 0.9 <= clip.duration <= longest:
             raise SelfTestFailure(f"{mode.value} cut lasts {clip.duration:.2f} s, expected ~1 s")
         report(f"{mode.value} cut: {clip.duration:.2f} s")
+
+
+def _check_library_isolation(tools: FfmpegTools, report: Report) -> None:
+    """Load Qt's media backend, then make sure no library came from our FFmpeg folder."""
+    from PySide6.QtMultimedia import QMediaFormat
+
+    QMediaFormat().supportedFileFormats(QMediaFormat.ConversionMode.Decode)
+    libraries = loaded_libraries()
+    if libraries is None:
+        report("library isolation: skipped (can't list loaded libraries here)")
+        return
+    folder = tools.ffmpeg.resolve().parent
+    if folder.name.lower() == "bin":  # shared builds keep their libraries in ../lib on Linux
+        folder = folder.parent
+    root = os.path.normcase(str(folder)) + os.sep
+    clash = [p for p in libraries if os.path.normcase(p).startswith(root)]
+    if clash:
+        raise SelfTestFailure("libraries from the bundled FFmpeg were loaded: " + ", ".join(clash))
+    report(f"library isolation: OK, nothing loaded from {folder}")
+
+
+def loaded_libraries() -> list[str] | None:
+    """Paths of the shared libraries loaded into this process, or None if unknown."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        psapi, kernel32 = ctypes.WinDLL("psapi"), ctypes.WinDLL("kernel32")
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.GetModuleFileNameW.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+        psapi.EnumProcessModules.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.HMODULE),
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        modules = (wintypes.HMODULE * 4096)()
+        needed = wintypes.DWORD()
+        process = kernel32.GetCurrentProcess()
+        if not psapi.EnumProcessModules(
+            process, modules, ctypes.sizeof(modules), ctypes.byref(needed)
+        ):
+            return None
+        count = min(len(modules), needed.value // ctypes.sizeof(wintypes.HMODULE))
+        name = ctypes.create_unicode_buffer(32768)
+        paths: list[str] = []
+        for module in modules[:count]:
+            if kernel32.GetModuleFileNameW(module, name, len(name)):
+                paths.append(name.value)
+        return paths
+    try:
+        with open("/proc/self/maps", encoding="utf-8", errors="replace") as maps:
+            return sorted({line.split(None, 5)[5].strip() for line in maps if "/" in line})
+    except (OSError, IndexError):
+        return None
 
 
 def _run_job(job: jobs.CutJob) -> CutResult:

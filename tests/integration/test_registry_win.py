@@ -48,3 +48,12 @@ def test_round_trip_through_the_real_registry(sandbox) -> None:
     assert sandbox.get_value(shell.context_menu_key(".mkv") + r"\command", "") == f'"{exe}" "%1"'
     shell.unregister(sandbox)
     assert shell.status(sandbox, exe) is shell.IntegrationStatus.NOT_REGISTERED
+
+
+@pytest.mark.req("F20")
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_running_executable_is_the_real_program() -> None:
+    """In a Nuitka build sys.executable names a python.exe that doesn't exist."""
+    exe = shell.running_executable()
+    assert exe.is_file()
+    assert exe.suffix.lower() == ".exe"

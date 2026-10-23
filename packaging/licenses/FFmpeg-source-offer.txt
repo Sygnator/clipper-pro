@@ -1,0 +1,20 @@
+FFmpeg: where to get the source code
+====================================
+
+Clipper Pro includes FFmpeg executables and libraries licensed under the GNU General Public
+License version 3 (GPL-3.0.txt). The build used is named in FFmpeg-BUILD.txt, for example
+"autobuild-2026-10-22-13-06/ffmpeg-n8.1.3-23-g5c4f5744cd-win64-gpl-shared-8.1.zip".
+
+The corresponding source code is available:
+
+1. From the builder: https://github.com/BtbN/FFmpeg-Builds/releases, the release with the tag
+   in FFmpeg-BUILD.txt, together with the build scripts in that repository at the same tag.
+   FFmpeg itself: https://git.ffmpeg.org/ffmpeg.git, at the commit named in the file name
+   (for example "g5c4f5744cd" means commit 5c4f5744cd).
+
+2. On request, for at least three years after we last distributed this version, for no more
+   than the cost of physically performing the distribution, by writing to:
+
+   [CONTACT ADDRESS: fill in before the first public release]
+
+   Please name the Clipper Pro version and the FFmpeg build from FFmpeg-BUILD.txt.

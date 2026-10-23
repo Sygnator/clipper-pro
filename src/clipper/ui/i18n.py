@@ -28,9 +28,18 @@ def load_translator(language: str, directory: Path | None = None) -> QTranslator
 
 
 def load_qt_translator(language: str) -> QTranslator | None:
-    """Qt's own strings (Yes/No, file dialog labels) in ``language``."""
+    """Qt's own strings (Yes/No, file dialog labels) in ``language``.
+
+    Looks where Qt says its translations are, then in PySide6's package folder, which is
+    where the built app keeps the few catalogues it ships.
+    """
+    import PySide6
+
     translator = QTranslator()
-    path = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-    if translator.load(f"qtbase_{language}", path):
-        return translator
+    for directory in (
+        QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath),
+        str(Path(PySide6.__file__).parent / "translations"),
+    ):
+        if translator.load(f"qtbase_{language}", directory):
+            return translator
     return None

@@ -7,9 +7,11 @@ interfaces they are given.
 from __future__ import annotations
 
 import argparse
+import getpass
 import logging
 import os
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -27,11 +29,19 @@ from clipper.platform.paths import data_dirs, resolve_app_dir
 log = logging.getLogger("clipper")
 
 THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
+# The primary answers from its event loop, so a forwarded launch waits out its start-up too:
+# Explorer starts every selected file's launch at once, and a cold start takes seconds.
+FORWARD_TIMEOUT_MS = 20_000
+
+
+def is_frozen() -> bool:
+    """True in the built app (Nuitka sets ``__compiled__``, PyInstaller ``sys.frozen``)."""
+    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
 
 
 def app_dir() -> Path:
     return resolve_app_dir(
-        frozen=bool(getattr(sys, "frozen", False)) or "__compiled__" in globals(),
+        frozen=is_frozen(),
         executable=Path(sys.executable),
         package_dir=Path(__file__).resolve().parent,
     )
@@ -43,9 +53,20 @@ def find_ffmpeg() -> Located:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="clipper", description=f"{APP_NAME}: trim videos.")
-    parser.add_argument("file", nargs="?", help="video to open")
+    parser.add_argument("files", nargs="*", help="video to open (the last one wins)")
     parser.add_argument(
         "--self-test", action="store_true", help="check the FFmpeg pipeline headlessly and exit"
+    )
+    explorer = parser.add_mutually_exclusive_group()
+    explorer.add_argument(
+        "--register-explorer",
+        action="store_true",
+        help='add "Open in Clipper Pro" to the Explorer menu for this user (Windows) and exit',
+    )
+    explorer.add_argument(
+        "--unregister-explorer",
+        action="store_true",
+        help="remove the Explorer menu entries again (Windows) and exit",
     )
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     return parser.parse_args(argv)
@@ -57,7 +78,48 @@ def main(argv: Sequence[str] | None = None) -> int:
         from clipper import selftest
 
         return selftest.run(find_ffmpeg())
-    return run_gui(Path(args.file) if args.file else None)
+    if args.register_explorer or args.unregister_explorer:
+        return explorer_integration(register=args.register_explorer)
+    return run_gui([Path(f) for f in args.files])
+
+
+def explorer_integration(*, register: bool) -> int:
+    """Headless ``--register-explorer`` / ``--unregister-explorer``, used by the installer."""
+    if sys.platform != "win32":
+        print("Explorer integration is only available on Windows.", file=sys.stderr)
+        return 2
+    if register and not is_frozen():
+        print("Register the built ClipperPro.exe, not the Python interpreter.", file=sys.stderr)
+        return 2
+    from PySide6.QtCore import QCoreApplication
+
+    from clipper.platform import shell_integration_win as shell
+    from clipper.ui import i18n
+
+    app = QCoreApplication(sys.argv[:1])
+    translator = i18n.load_translator(i18n.system_language())
+    if translator is not None:
+        app.installTranslator(translator)
+    registry = shell.WinRegistry()
+    try:
+        if register:
+            label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
+            shell.register(registry, shell.running_executable(), label)
+        else:
+            shell.unregister(registry)
+    except OSError as exc:
+        print(f"Could not change the registry: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        shell.notify_shell()
+    return 0
+
+
+def user_name() -> str:
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):  # no login name in this environment
+        return str(Path.home())
 
 
 def _usable_tools(located: Located) -> tuple[FfmpegTools | None, list[str]]:
@@ -78,7 +140,8 @@ def _usable_tools(located: Located) -> tuple[FfmpegTools | None, list[str]]:
     return located.tools, []
 
 
-def run_gui(file: Path | None) -> int:
+def run_gui(files: list[Path]) -> int:
+    started = time.monotonic()
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -88,6 +151,11 @@ def run_gui(file: Path | None) -> int:
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.session import Session
     from clipper.platform.logs import ErrorReporter, setup_logging
+    from clipper.platform.single_instance import (
+        SingleInstance,
+        allow_foreground_switch,
+        server_name,
+    )
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
     from clipper.ui.dialogs import QtDialogs
@@ -98,6 +166,17 @@ def run_gui(file: Path | None) -> int:
     app.setOrganizationName("ClipperPro")
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
+
+    # A second launch (Explorer starts one per selected file) hands its files to the
+    # window that is already open, before doing any slow start-up work.
+    instance = SingleInstance(server_name(user_name()), app)
+    paths = [str(f.expanduser().resolve()) for f in files]
+    if not instance.try_become_primary():
+        allow_foreground_switch()
+        if instance.forward_or_become_primary(paths, timeout_ms=FORWARD_TIMEOUT_MS):
+            return 0
+        # This launch took over from a primary that was closing, or the primary didn't
+        # answer at all: either way, open a window here.
 
     dirs = data_dirs(app_dir(), platform=sys.platform, env=os.environ, home=Path.home())
     log_file = setup_logging(dirs.log_dir)
@@ -112,6 +191,7 @@ def run_gui(file: Path | None) -> int:
     ]
     for translator in translators:
         app.installTranslator(translator)
+    log.info("language %s, %d translation catalogue(s) loaded", language, len(translators))
 
     tools, notes = _usable_tools(find_ffmpeg())
     dialogs = QtDialogs()
@@ -140,10 +220,23 @@ def run_gui(file: Path | None) -> int:
     sys.excepthook = ErrorReporter(show_error)
 
     window.show()
+    log.info("window shown %.2f s after start-up began", time.monotonic() - started)
     # Trim the thumbnail cache once the window is up, not before.
     QTimer.singleShot(  # pyright: ignore[reportUnknownMemberType]
         10_000, lambda: DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
     )
-    if file is not None:
-        QTimer.singleShot(0, lambda: window.open_file(file))
-    return app.exec()
+
+    def on_files_received(received: list[str]) -> None:
+        if window.isMinimized():
+            window.showNormal()
+        window.raise_()
+        window.activateWindow()
+        window.open_external(received)
+
+    instance.files_received.connect(on_files_received)
+    if paths:
+        QTimer.singleShot(0, lambda: window.open_external(paths))
+    try:
+        return app.exec()
+    finally:
+        instance.close()
