@@ -1,6 +1,6 @@
 [project]
 name = "clipper-pro"
-version = "1.1.0b1"
+version = "1.1.0b2"
 description = "Lossless video trimming desktop app built on the FFmpeg CLI"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -37,7 +37,7 @@ qt_api = "pyside6"
 # Delivery phase the suite enforces (see TEST_PLAN.md §3). Tests that belong to a
 # later phase are skipped; tests for this phase and earlier ones must pass.
 # Override with `--phase N`, `--phase all` or the CLIPPER_PHASE environment variable.
-clipper_phase = "4"
+clipper_phase = "5"
 markers = [
     "phase(n): test belongs to delivery phase n of REBUILD_PLAN.md",
     "req(*ids): requirement IDs from TEST_PLAN.md that the test verifies",

@@ -109,3 +109,57 @@ Start **Phase 3** with asynchronous keyframe loading and the effective-start mar
 - What's missing:
   - a `KeyframeJob` that mirrors `ProbeJob`, including plan 008's timeout pattern;
   - the timeline marker.
+
+## Phase 5 and the road to 1.1.0 (2026-10-24)
+
+Written by the `/improve` skill against commit `b35424a` (after 1.1.0-beta.1). Owner's decisions:
+- Windows only for 1.1.0: Phase 5 plus hardening, then 1.1.0-beta.2, then 1.1.0. Linux (Phase 6) is 1.2.0.
+- Thumbnails only get an on/off setting, off by default. There is no speed rework.
+- The project licence is decided later. It blocks the non-beta release (checklist, plan 016).
+
+Work on the branch `release/1.1.0`. Same rule as above: no commits by executors.
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|------|-------|----------|--------|------------|--------|
+| [009](009-english-release-notes.md) | Release notes in English only, guarded by a test | P1 | S | — | DONE |
+| [010](010-app-settings-store.md) | `AppSettings` INI store | P1 | S | — | DONE |
+| [011](011-themes.md) | Light, dark and system themes, live | P1 | M | — | DONE |
+| [012](012-settings-dialog.md) | Settings dialog, menu bar, wiring and restart | P1 | M | 010, 011 | DONE |
+| [013](013-about-dialog.md) | About dialog with version, FFmpeg build and licences | P1 | S–M | 012 | DONE |
+| [014](014-readable-exe-paths.md) | Long exe paths in the built app | P2 | S | 012 | DONE |
+| [015](015-release-probe-jobs-safely.md) | Release probe jobs without the `deleteLater` race | P2 | S | — | DONE |
+| [016](016-phase-5-gate-and-beta-2.md) | Phase 5 gate, docs, 1.1.0-beta.2 | P1 | S | 009–015 | IN PROGRESS (code done; the owner tags) |
+
+**Dependency notes**
+- 012 needs `AppSettings` (010) and `ThemeMode`/`apply_theme` (011).
+- 012, 013 and 014 all edit `main.py`. Apply them in that order.
+- 012 and 013 add UI strings. Run `scripts/translations.py update` in sequence, never in parallel worktrees.
+
+**Deferred past 1.1.0:**
+- Thumbnail speed: one process per strip, `-skip_frame nokey`.
+- The 2.6 s start-up: measure first.
+- The `CREATE_NO_WINDOW` fallback: only if the manual A8 check finds a flash.
+- Linux/AppImage.
+
+**Execution notes (2026-10-24)**
+- **No `uv` on this machine:** every command ran as `.venv\Scripts\python.exe -m …`, and pyright needed `--pythonpath .venv/Scripts/python.exe`. For the version bump, the `clipper-pro` entry in `uv.lock` was edited by hand (`1.1.0b2`). Run `uv lock` once `uv` is available; it should report no change.
+- **011:** the bevel palette roles (Light, Midlight, Dark, Shadow) are set too. Without them Fusion drew the window's separator line almost white on the dark palette.
+- **012:**
+  - The default cut mode is the mode the app *starts* in, because `Session.load` keeps the current mode.
+  - Ctrl+O moved from a `QShortcut` to the File menu's Open action.
+  - Settings is disabled during a cut, so "Restart now" never interrupts one.
+  - The Explorer check is ticked only when *this* exe is registered. Accepting without touching it leaves another install's entries alone (test `test_another_installs_entries_are_left_alone`).
+- **013:** the security pass found that the FFmpeg version and build line went into rich text unescaped (an `ffmpeg` on PATH controls that text). They're escaped now, with a test.
+- **014:** done together with 012, which needed `executable_path()` for the relaunch.
+- **015:** reproduced first. The stress script aborted after 5 iterations before the fix, and ran 6 × 1500 iterations clean after it. The test probers needed no change.
+- **016:** `/security-review` needs committed changes against `origin/HEAD`, so it was replaced by a manual pass over the diff (registry writes, `startDetached`, `QDesktopServices`, INI parsing, rich text).
+- **Fixed follow-ups from above:** thumbnails now have their setting (Phase 3); the interpreter crash (exit 3) is fixed by 015; short 8.3 paths are fixed by 014; the GPL source offer now points to GitHub Issues (Phase 4).
+- **Review (`/code-review medium`):** 9 findings, all fixed.
+  - A failed settings write is reported, and no restart is offered (`AppSettings.sync()` raises `OSError`).
+  - A STALE Explorer registration is explained in the dialog.
+  - Changing the default cut mode no longer overrides the mode of a clip that is already open.
+  - The Settings and About dialogs are deleted after `exec()`.
+  - About shows an unsupported FFmpeg as "… (unsupported)" instead of "not found".
+  - The invalid-field fill is a theme token.
+  - The theme mode lives on the `QApplication` (`MODE_PROPERTY`), not in a module global.
+  - The dead `hasattr` and the repeated `executable_path()` call are gone.

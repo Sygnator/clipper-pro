@@ -1,0 +1,77 @@
+"""User settings in an INI file (ADR 0008). Unknown or corrupt values read as defaults."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QSettings
+
+from clipper.core.session import CutMode
+
+LANGUAGES = ("system", "pl", "en")
+THEMES = ("system", "light", "dark")
+
+
+class AppSettings:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._qs = QSettings(str(path), QSettings.Format.IniFormat)
+
+    def _choice(self, key: str, allowed: tuple[str, ...]) -> str:
+        value = self._qs.value(key)
+        return value if isinstance(value, str) and value in allowed else allowed[0]
+
+    def _set_choice(self, key: str, value: str, allowed: tuple[str, ...]) -> None:
+        if value not in allowed:
+            raise ValueError(f"{key} must be one of {', '.join(allowed)}, not {value!r}")
+        self._qs.setValue(key, value)
+
+    @property
+    def language(self) -> str:
+        """A language code from ``LANGUAGES``; "system" follows the system locale."""
+        return self._choice("language", LANGUAGES)
+
+    @language.setter
+    def language(self, value: str) -> None:
+        self._set_choice("language", value, LANGUAGES)
+
+    @property
+    def theme(self) -> str:
+        """One of ``THEMES``, the values of ``clipper.ui.theme.ThemeMode``."""
+        return self._choice("theme", THEMES)
+
+    @theme.setter
+    def theme(self, value: str) -> None:
+        self._set_choice("theme", value, THEMES)
+
+    @property
+    def default_mode(self) -> CutMode:
+        """The cut mode the app starts in."""
+        try:
+            return CutMode(self._qs.value("default_mode"))
+        except ValueError:
+            return CutMode.FAST_COPY
+
+    @default_mode.setter
+    def default_mode(self, value: CutMode) -> None:
+        if not isinstance(value, CutMode):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise ValueError(f"default_mode must be a CutMode, not {value!r}")
+        self._qs.setValue("default_mode", value.value)
+
+    @property
+    def thumbnails(self) -> bool:
+        """Timeline thumbnails; off by default because they load slowly on 4K videos."""
+        value = self._qs.value("thumbnails")
+        if isinstance(value, bool):
+            return value
+        return isinstance(value, str) and value.lower() == "true"
+
+    @thumbnails.setter
+    def thumbnails(self, value: bool) -> None:
+        self._qs.setValue("thumbnails", "true" if value else "false")
+
+    def sync(self) -> None:
+        """Write the file now. Raises OSError if it can't be written (a read-only folder)."""
+        self._qs.sync()
+        if self._qs.status() is not QSettings.Status.NoError:
+            raise OSError(f"could not write {self.path} ({self._qs.status().name})")

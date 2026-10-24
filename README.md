@@ -2,21 +2,22 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** phases 1–4 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration and the Windows build. Settings, themes and Linux packages come in later phases.
+> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Linux packages come in 1.2.
 
 ## Features
 
 - Open a video with **Open video…**, drag and drop, `ClipperPro.exe <file>`, or **Open in Clipper Pro** in the Explorer menu. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
 - One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the one you right-clicked is opened. A running cut is never interrupted.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
-- The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are turned off for now (`THUMBNAILS_ENABLED` in `src/clipper/main.py`): they load too slowly on large (4K) videos. They'll come back with an on/off setting, off by default, and faster loading; see `plans/README.md`.
+- The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are off by default because they load slowly on large (4K) videos; turn them on in **File → Settings…**.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
 - Choose a mode:
   - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point. The timeline marks that keyframe with a dashed line and the window names its time, and **Snap start to keyframes** makes the start handle jump to keyframes so the clip starts exactly where you see it.
   - **Accurate (re-encode):** starts exactly on your frame. Uses H.264/AAC, or VP9/Opus for `.webm`.
 - Progress bar and cancel. A cancelled or failed cut leaves no file behind and never damages an existing one.
 - Errors show FFmpeg's last 20 lines under **Show details**.
-- Polish or English UI, following the system language.
+- Polish or English UI, following the system language or the one chosen in Settings.
+- Light, dark or system theme, switched live.
 
 ### Keyboard shortcuts
 
@@ -28,6 +29,7 @@ A desktop app for trimming one video at a time with FFmpeg. Open or drop a video
 | I / O | Set start / end at the playhead |
 | Home / End | Jump to the start / end |
 | Ctrl+O | Open a video |
+| Ctrl+, | Settings |
 | Ctrl+Enter | Cut |
 | Esc | Cancel the running cut |
 
@@ -47,6 +49,12 @@ To check the FFmpeg pipeline without a window:
 ```sh
 uv run python -m clipper --self-test
 ```
+
+### Settings
+
+**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. **Help → About** shows the version, the FFmpeg build and the bundled licences.
+
+Settings are saved in `%APPDATA%\ClipperPro\settings.ini` on Windows and `~/.config/ClipperPro/settings.ini` on Linux. **Portable mode:** if a `settings.ini` file sits next to the executable (the portable ZIP ships an empty one), settings, cache and logs all stay in that folder instead.
 
 ### Explorer menu (Windows)
 
@@ -76,4 +84,4 @@ uv run pyright
 
 ## Licences
 
-Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)); the contact in `FFmpeg-source-offer.txt` is the maintainer's e-mail for the test releases.
+Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)), and **Help → About** lists them. Requests for the FFmpeg source go through [GitHub Issues](https://github.com/Sygnator/clipper-pro/issues). The licence for Clipper Pro's own code hasn't been chosen yet; it will be before the 1.1.0 release.

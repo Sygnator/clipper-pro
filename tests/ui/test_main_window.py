@@ -655,3 +655,27 @@ def test_snap_toggle_needs_fast_mode_and_keyframes(harness) -> None:
     click(h.child("cutButton"))
     assert h.runner.is_running()
     assert not snap.isEnabled()  # locked during a cut like the rest of the range controls
+
+
+@pytest.mark.req("F23")
+def test_settings_menu_asks_for_settings_and_is_off_during_a_cut(harness, qtbot) -> None:
+    from PySide6.QtGui import QAction
+
+    h = harness()
+    action = h.window.findChild(QAction, "settingsAction")
+    assert action is not None
+    with qtbot.waitSignal(h.window.settings_requested, timeout=1000):
+        action.trigger()
+    h.load()
+    click(h.child("cutButton"))
+    assert not action.isEnabled()
+    h.runner.finish(result(CutStatus.CANCELLED, code=None))
+    assert action.isEnabled()
+
+
+@pytest.mark.req("F1")
+def test_ctrl_o_opens_the_file_dialog(harness) -> None:
+    h = harness()
+    h.dialogs.next_source = h.make_source()
+    QTest.keyClick(h.window, Qt.Key.Key_O, Qt.KeyboardModifier.ControlModifier)
+    assert len(h.prober.calls) == 1

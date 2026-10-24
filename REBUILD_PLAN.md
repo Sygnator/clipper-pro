@@ -338,7 +338,7 @@ Each phase ends with a working, tested app on `master`. The work happens on feat
   - The theme switch repaints the timeline (UI test).
   - Portable detection is covered by unit tests in tmp dirs.
 
-### Phase 6: Linux (M) (§7.7 step 6)
+### Phase 6: Linux (M) (§7.7 step 6) (target: 1.2.0)
 - Linux paths in `locate.py` and `paths.py`, which should already work from Phase 1. Socket cleanup in `single_instance.py`.
 - An AppImage built in CI on the oldest supported Ubuntu LTS runner, bundling BtbN `linux64-gpl-shared` FFmpeg and `clipper.desktop` with `MimeType=video/mp4;video/x-matroska;video/quicktime;video/x-msvideo;video/webm;`.
 - `release.yml` adds the Linux job, which also runs `--self-test` on the AppImage.

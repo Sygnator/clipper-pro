@@ -55,3 +55,40 @@ def test_invalid_assignment_is_rejected(tmp_path: Path) -> None:
         s.language = "de"
     with pytest.raises(ValueError):
         s.theme = "blue"
+
+
+@pytest.mark.req("F23")
+def test_thumbnails_are_off_by_default_and_persist(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    assert s.thumbnails is False
+    s.thumbnails = True
+    s.sync()
+    assert AppSettings(path).thumbnails is True
+
+
+@pytest.mark.req("F23")
+def test_unreadable_thumbnails_value_means_off(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text("[General]\nthumbnails=maybe\n", encoding="utf-8")
+    assert AppSettings(path).thumbnails is False
+
+
+@pytest.mark.req("F23")
+def test_sync_creates_missing_folders(tmp_path: Path) -> None:
+    path = tmp_path / "Roaming" / "ClipperPro" / "settings.ini"
+    s = AppSettings(path)
+    s.theme = "light"
+    s.sync()
+    assert path.is_file()
+    assert AppSettings(path).theme == "light"
+
+
+@pytest.mark.req("F23")
+def test_sync_reports_a_file_it_cannot_write(tmp_path: Path) -> None:
+    folder = tmp_path / "settings.ini"
+    folder.mkdir()  # a folder where the file should be: the write must fail
+    s = AppSettings(folder)
+    s.theme = "dark"
+    with pytest.raises(OSError):
+        s.sync()

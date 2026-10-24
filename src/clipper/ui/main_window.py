@@ -11,8 +11,15 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QCloseEvent,
+    QDragEnterEvent,
+    QDropEvent,
+    QKeySequence,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -40,20 +47,24 @@ from clipper.core.ffmpeg.runner import CutResult, CutStatus
 from clipper.core.session import CutMode, MediaInfo, Problem, Session
 from clipper.core.timecode import TimecodeError, format_time, parse_time
 from clipper.player.base import Player, SignalAttr
+from clipper.ui.theme import ThemeTokens, tokens_for
 from clipper.ui.timeline import ThumbnailSource, TimelineWidget
 
 log = logging.getLogger(__name__)
 
 PROGRESS_STEPS = 1000
 
-STYLE = """
-QLineEdit[invalid="true"] { border: 1px solid #d32f2f; background: rgba(211, 47, 47, 0.12); }
-#ffmpegMissingBanner { background: #fff3cd; color: #664d03; border: 1px solid #ffda6a;
-                       border-radius: 4px; padding: 8px; }
-#dropHint { border: 2px dashed palette(mid); border-radius: 8px; color: palette(placeholder-text);
-            font-size: 15px; }
-#problemLabel { color: #d32f2f; }
-#mediaInfoLabel, #effectiveStartLabel { color: palette(placeholder-text); }
+
+def window_style(tokens: ThemeTokens) -> str:
+    t = tokens
+    return f"""
+QLineEdit[invalid="true"] {{ border: 1px solid {t.error}; background: {t.error_bg}; }}
+#ffmpegMissingBanner {{ background: {t.banner_bg}; color: {t.banner_fg};
+                       border: 1px solid {t.banner_border}; border-radius: 4px; padding: 8px; }}
+#dropHint {{ border: 2px dashed palette(mid); border-radius: 8px; color: palette(placeholder-text);
+            font-size: 15px; }}
+#problemLabel {{ color: {t.error}; }}
+#mediaInfoLabel, #effectiveStartLabel {{ color: palette(placeholder-text); }}
 """
 
 
@@ -95,6 +106,11 @@ def named[W: QWidget](widget: W, name: str) -> W:
 
 
 class MainWindow(QMainWindow):
+    # Menu requests the window can't serve itself; main.py owns settings and the app.
+    settings_requested = Signal()
+    about_requested = Signal()
+    log_folder_requested = Signal()
+
     def __init__(
         self,
         *,
@@ -123,9 +139,10 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
-        self.setStyleSheet(STYLE)
+        self._apply_style()
         self.setMinimumSize(720, 560)
         self._build()
+        self._build_menus()
         self._install_shortcuts()
 
         session.subscribe(self._refresh)
@@ -305,6 +322,36 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self.resize(1000, 760)
 
+    def _build_menus(self) -> None:
+        def action(text: str, name: str, slot: Callable[[], object], shortcut: str = "") -> QAction:
+            act = QAction(text, self)
+            act.setObjectName(name)
+            if shortcut:
+                act.setShortcut(QKeySequence(shortcut))
+            act.triggered.connect(slot)
+            return act
+
+        file_menu = self.menuBar().addMenu(self.tr("&File"))
+        self.open_action = action(self.tr("&Open video…"), "openAction", self._choose_source)
+        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
+        self.settings_action = action(
+            self.tr("&Settings…"), "settingsAction", self.settings_requested.emit, "Ctrl+,"
+        )
+        file_menu.addAction(self.open_action)
+        file_menu.addAction(self.settings_action)
+        file_menu.addSeparator()
+        file_menu.addAction(action(self.tr("&Quit"), "quitAction", self.close, "Ctrl+Q"))
+
+        help_menu = self.menuBar().addMenu(self.tr("&Help"))
+        help_menu.addAction(
+            action(
+                self.tr("Open the &log folder"), "logFolderAction", self.log_folder_requested.emit
+            )
+        )
+        help_menu.addAction(
+            action(self.tr("&About Clipper Pro"), "aboutAction", self.about_requested.emit)
+        )
+
     def _tool_button(self, icon: Any, tip: str, slot: Callable[[], None], name: str) -> QToolButton:
         button = named(QToolButton(), name)
         button.setIcon(icon)
@@ -334,7 +381,6 @@ class MainWindow(QMainWindow):
             (QKeySequence(Qt.Key.Key_Home), lambda: self._seek_to_bound(self.session.start)),
             (QKeySequence(Qt.Key.Key_End), lambda: self._seek_to_bound(self.session.end)),
             (QKeySequence(Qt.Key.Key_Escape), self._cancel),
-            (QKeySequence.StandardKey.Open, self._choose_source),
             ("Ctrl+Return", self.start_cut),
             ("Ctrl+Enter", self.start_cut),
         ]
@@ -625,6 +671,16 @@ class MainWindow(QMainWindow):
         self._refresh_actions()
 
     # ================================================================== closing
+    def _apply_style(self) -> None:
+        sheet = window_style(tokens_for(self.palette()))
+        if sheet != self.styleSheet():  # setting it again would loop through changeEvent
+            self.setStyleSheet(sheet)
+
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            self._apply_style()
+        super().changeEvent(event)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         """Closing during a cut asks first, then cancels so the temp file is removed (ADR 0005)."""
         if not self.runner.is_running():
@@ -714,6 +770,8 @@ class MainWindow(QMainWindow):
         self.cut_button.setToolTip(reason or self.tr("Cut the clip (Ctrl+Enter)"))
         self.cancel_button.setEnabled(running)
         self.open_button.setEnabled(not running)
+        self.open_action.setEnabled(not running)
+        self.settings_action.setEnabled(not running)  # a restart must not interrupt a cut
         for widget in (self.output_edit, self.save_as_button, self.mode_combo):
             widget.setEnabled(loaded and not running)
         self.snap_check.setEnabled(not running and self.timeline.effective_start() is not None)

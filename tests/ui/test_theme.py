@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -59,3 +60,30 @@ def test_timeline_repaints_on_theme_change(app, harness, qtbot) -> None:
     qtbot.wait(50)
     light = timeline.grab().toImage()
     assert dark != light
+
+
+@pytest.mark.req("F22")
+def test_theme_values_match_the_settings() -> None:
+    assert [m.value for m in theme.ThemeMode] == ["system", "light", "dark"]
+    assert theme.ThemeMode("dark") is theme.ThemeMode.DARK
+
+
+@pytest.mark.req("F22", "N2")
+def test_window_colours_follow_the_theme(app, harness, qtbot) -> None:
+    h = harness(tools_found=False)  # shows the missing-FFmpeg banner
+    theme.apply_theme(app, theme.ThemeMode.DARK)
+    qtbot.wait(20)
+    assert theme.DARK_TOKENS.banner_bg in h.window.styleSheet()
+    theme.apply_theme(app, theme.ThemeMode.LIGHT)
+    qtbot.wait(20)
+    assert theme.LIGHT_TOKENS.banner_bg in h.window.styleSheet()
+
+
+@pytest.mark.req("F22")
+def test_system_after_an_explicit_theme_still_uses_fusion(app) -> None:
+    theme.apply_theme(app, theme.ThemeMode.DARK)
+    theme.apply_theme(app, theme.ThemeMode.SYSTEM)
+    assert app.style().name().lower() == "fusion"
+    assert app.styleHints().colorScheme() != Qt.ColorScheme.Dark or (
+        app.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    )
