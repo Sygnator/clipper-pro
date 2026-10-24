@@ -1,0 +1,60 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh auth status *)",
+      "Bash(gh repo view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue status *)",
+      "Bash(gh label list *)",
+      "Bash(gh project list *)",
+      "Bash(gh project view *)",
+      "Bash(gh project item-list *)",
+      "Bash(gh project field-list *)",
+      "Bash(gh api repos/Sygnator/clipper-pro/milestones)",
+      "PowerShell(gh auth status *)",
+      "PowerShell(gh repo view *)",
+      "PowerShell(gh issue list *)",
+      "PowerShell(gh issue view *)",
+      "PowerShell(gh issue status *)",
+      "PowerShell(gh label list *)",
+      "PowerShell(gh project list *)",
+      "PowerShell(gh project view *)",
+      "PowerShell(gh project item-list *)",
+      "PowerShell(gh project field-list *)",
+      "PowerShell(gh api repos/Sygnator/clipper-pro/milestones)"
+    ],
+    "ask": [
+      "Bash(gh issue create *)",
+      "Bash(gh issue edit *)",
+      "Bash(gh issue comment *)",
+      "Bash(gh issue close *)",
+      "Bash(gh issue reopen *)",
+      "Bash(gh label create *)",
+      "Bash(gh project item-add *)",
+      "Bash(gh project item-edit *)",
+      "Bash(gh project field-create *)",
+      "Bash(gh api graphql *)",
+      "PowerShell(gh issue create *)",
+      "PowerShell(gh issue edit *)",
+      "PowerShell(gh issue comment *)",
+      "PowerShell(gh issue close *)",
+      "PowerShell(gh issue reopen *)",
+      "PowerShell(gh label create *)",
+      "PowerShell(gh project item-add *)",
+      "PowerShell(gh project item-edit *)",
+      "PowerShell(gh project field-create *)",
+      "PowerShell(gh api graphql *)"
+    ],
+    "deny": [
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *--visibility*)",
+      "Bash(gh release delete *)",
+      "Bash(gh api *DELETE*)",
+      "PowerShell(gh repo delete *)",
+      "PowerShell(gh repo edit *--visibility*)",
+      "PowerShell(gh release delete *)",
+      "PowerShell(gh api *DELETE*)"
+    ]
+  }
+}

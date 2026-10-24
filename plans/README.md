@@ -183,4 +183,22 @@ Written against commit `29a5d5a`. Owner's decisions:
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
 | [017](017-project-licence.md) | GPL-3.0-or-later for Clipper Pro's code, with a name notice | P1 | S | — | DONE |
-| [018](018-release-1-1-0.md) | Version 1.1.0, release notes, build | P1 | S | 017 | IN PROGRESS (built and tested; the owner runs the checklist and tags) |
+| [018](018-release-1-1-0.md) | Version 1.1.0, release notes, build | P1 | S | 017 | DONE (tagged `v1.1.0`) |
+
+## Moved to GitHub Issues (2026-10-24)
+
+From 1.1.0 on, the backlog lives in GitHub Issues and its status on the [Clipper Pro board](https://github.com/users/Sygnator/projects/2). The workflow is described in `CLAUDE.md`. These deferred items from the sections above are now tracked there, not here:
+
+| Item | Issue |
+|------|-------|
+| Cut queue (BLUEPRINT.md §7.6) | #1 |
+| Audio waveform on the timeline | #2 |
+| Export presets | #3 |
+| MSIX / top-level Windows 11 context-menu entry | #4 |
+| Thumbnail speed (one process per strip, `-skip_frame nokey`) | #5 |
+| The 2.6 s start-up | #6 |
+| Linux/AppImage, milestone 1.2.0 | #7 |
+| Manual checks: A8 console flash, installer wizard look, `uv lock` | #8 |
+| The one unreproduced interpreter abort | #9 |
+
+Plan tables written from now on get an `Issue` column, and each plan's Status block names its issue (`- **Issue**: #N`).
