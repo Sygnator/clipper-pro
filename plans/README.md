@@ -128,7 +128,7 @@ Work on the branch `release/1.1.0`. Same rule as above: no commits by executors.
 | [013](013-about-dialog.md) | About dialog with version, FFmpeg build and licences | P1 | S–M | 012 | DONE |
 | [014](014-readable-exe-paths.md) | Long exe paths in the built app | P2 | S | 012 | DONE |
 | [015](015-release-probe-jobs-safely.md) | Release probe jobs without the `deleteLater` race | P2 | S | — | DONE |
-| [016](016-phase-5-gate-and-beta-2.md) | Phase 5 gate, docs, 1.1.0-beta.2 | P1 | S | 009–015 | IN PROGRESS (code done; the owner tags) |
+| [016](016-phase-5-gate-and-beta-2.md) | Phase 5 gate, docs, 1.1.0-beta.2 | P1 | S | 009–015 | DONE (tagged `v1.1.0-beta.2` at `579b0ab`) |
 
 **Dependency notes**
 - 012 needs `AppSettings` (010) and `ThemeMode`/`apply_theme` (011).
@@ -166,9 +166,21 @@ Work on the branch `release/1.1.0`. Same rule as above: no commits by executors.
 
 ## Follow-ups after 1.1.0-beta.2 (2026-10-24)
 
-- **Light-theme buttons were hard to see (tester report).** Two causes, both fixed in `src/clipper/ui/theme.py`:
+- **Light-theme buttons were hard to see (tester report).** DONE in `29a5d5a`. Two causes, both fixed in `src/clipper/ui/theme.py`:
   - the window and the buttons used the same grey;
   - Fusion fades the frame of disabled buttons, and most buttons are disabled until a video is loaded.
   
   Now buttons are near-white on a darker window, and `ClipperStyle` (a `QProxyStyle` over Fusion) draws disabled buttons with the enabled frame and no default-button glow; only the text greys out. `TEST_PLAN.md` §5.5 now says "draws with Fusion (Fusion itself or a proxy over it)", because a proxy's `name()` is empty. The theme tests check `baseStyle()` instead.
 - **One interpreter abort in a full `pytest` run while this was being built; not reproduced since.** After it, 6 full runs and 4 runs without FFmpeg were clean. The suspected cause (the proxy's base style being garbage-collected) was checked and ruled out: PySide hands the base style to Qt either way. If it happens again, run with `-X faulthandler` and keep the whole log.
+
+## 1.1.0 (2026-10-24)
+
+Written against commit `29a5d5a`. Owner's decisions:
+- Release 1.1.0 straight after beta 2; there's no beta 3.
+- Clipper Pro's own code is GPL-3.0-or-later, and the name "Clipper Pro" and its logo are reserved for this project.
+  - The owner asked about a no-sale clause. GPLv3 doesn't allow one: §4 permits charging for copies, and §7 and §10 let recipients drop further restrictions.
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|------|-------|----------|--------|------------|--------|
+| [017](017-project-licence.md) | GPL-3.0-or-later for Clipper Pro's code, with a name notice | P1 | S | — | DONE |
+| [018](018-release-1-1-0.md) | Version 1.1.0, release notes, build | P1 | S | 017 | IN PROGRESS (built and tested; the owner runs the checklist and tags) |
