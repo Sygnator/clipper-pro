@@ -1,7 +1,8 @@
 """Light, dark and system themes, and colours derived from the active palette, so
 custom painting follows the theme.
 
-Every theme uses Fusion, which draws the same on every platform and takes any palette.
+Every theme uses Fusion (``ClipperStyle``), which draws the same on every platform and takes
+any palette.
 The colours come from two ``ThemeTokens`` tables; widgets read them through the palette
 (``timeline_colors``) or ``tokens_for(palette)``, never as literals of their own.
 """
@@ -12,8 +13,15 @@ from dataclasses import dataclass
 from enum import Enum
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtWidgets import (
+    QApplication,
+    QProxyStyle,
+    QStyle,
+    QStyleOption,
+    QStyleOptionButton,
+    QWidget,
+)
 
 FALLBACK_ACCENT = QColor("#3d8bfd")
 MODE_PROPERTY = "clipperThemeMode"
@@ -48,15 +56,17 @@ class ThemeTokens:
     error_bg: str  # the fill of a field with an invalid value
 
 
+# Buttons must stand out from the window: Fusion draws them as a fill of ``button`` inside
+# an outline it derives from ``window`` (darker(140)), so equal colours make them vanish.
 LIGHT_TOKENS = ThemeTokens(
-    window="#efefef",
+    window="#e6e7ea",
     base="#ffffff",
-    alternate_base="#f5f5f5",
+    alternate_base="#f3f4f6",
     text="#1f1f1f",
-    button="#efefef",
-    mid="#a0a0a0",
-    placeholder="#6e6e6e",
-    disabled_text="#9e9e9e",
+    button="#fbfbfc",
+    mid="#8c8f94",
+    placeholder="#62656a",
+    disabled_text="#7c7f84",
     highlight="#3d8bfd",
     highlighted_text="#ffffff",
     link="#0b57d0",
@@ -125,6 +135,32 @@ def tokens_for(palette: QPalette) -> ThemeTokens:
     return DARK_TOKENS if dark else LIGHT_TOKENS
 
 
+class ClipperStyle(QProxyStyle):
+    """Fusion, except that a disabled push button keeps the frame and fill of an enabled
+    one; only its greyed text says it's disabled. Fusion also fades the frame, which made
+    the buttons below the timeline hard to see before a video was loaded."""
+
+    def __init__(self) -> None:
+        super().__init__("Fusion")  # Qt creates the base style and owns it
+
+    def drawPrimitive(
+        self,
+        element: QStyle.PrimitiveElement,
+        option: QStyleOption,
+        painter: QPainter,
+        widget: QWidget | None = None,
+    ) -> None:
+        # QStyleOption.state and .features are plain fields the PySide6 stubs leave out.
+        state: QStyle.StateFlag = option.state  # pyright: ignore[reportAttributeAccessIssue]
+        enabled = QStyle.StateFlag.State_Enabled
+        if element is QStyle.PrimitiveElement.PE_PanelButtonCommand and not state & enabled:
+            option = type(option)(option)  # a copy that keeps the button's own fields
+            option.state = state | enabled  # pyright: ignore[reportAttributeAccessIssue]
+            if isinstance(option, QStyleOptionButton):  # no default-button glow while disabled
+                option.features &= ~QStyleOptionButton.ButtonFeature.DefaultButton  # pyright: ignore[reportAttributeAccessIssue]
+        super().drawPrimitive(element, option, painter, widget)
+
+
 def apply_theme(app: QApplication, mode: ThemeMode) -> None:
     """Switch ``app`` to ``mode`` now. SYSTEM keeps following the OS while the app runs."""
     app.setProperty(MODE_PROPERTY, mode.value)  # set first: the scheme change below re-enters
@@ -154,8 +190,8 @@ def _follow_system(app: QApplication) -> None:
 
 
 def _apply(app: QApplication) -> None:
-    if app.style().name().lower() != "fusion":
-        app.setStyle("Fusion")
+    if not isinstance(app.style(), ClipperStyle):
+        app.setStyle(ClipperStyle())
     mode = current_mode(app)
     dark = mode is ThemeMode.DARK or (
         mode is ThemeMode.SYSTEM and app.styleHints().colorScheme() == Qt.ColorScheme.Dark

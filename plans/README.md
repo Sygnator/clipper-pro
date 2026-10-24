@@ -163,3 +163,12 @@ Work on the branch `release/1.1.0`. Same rule as above: no commits by executors.
   - The invalid-field fill is a theme token.
   - The theme mode lives on the `QApplication` (`MODE_PROPERTY`), not in a module global.
   - The dead `hasattr` and the repeated `executable_path()` call are gone.
+
+## Follow-ups after 1.1.0-beta.2 (2026-10-24)
+
+- **Light-theme buttons were hard to see (tester report).** Two causes, both fixed in `src/clipper/ui/theme.py`:
+  - the window and the buttons used the same grey;
+  - Fusion fades the frame of disabled buttons, and most buttons are disabled until a video is loaded.
+  
+  Now buttons are near-white on a darker window, and `ClipperStyle` (a `QProxyStyle` over Fusion) draws disabled buttons with the enabled frame and no default-button glow; only the text greys out. `TEST_PLAN.md` §5.5 now says "draws with Fusion (Fusion itself or a proxy over it)", because a proxy's `name()` is empty. The theme tests check `baseStyle()` instead.
+- **One interpreter abort in a full `pytest` run while this was being built; not reproduced since.** After it, 6 full runs and 4 runs without FFmpeg were clean. The suspected cause (the proxy's base style being garbage-collected) was checked and ruled out: PySide hands the base style to Qt either way. If it happens again, run with `-X faulthandler` and keep the whole log.
