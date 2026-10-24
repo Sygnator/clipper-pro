@@ -1,0 +1,23 @@
+Clipper Pro
+===========
+
+Copyright (C) 2026 Sygnator
+
+Clipper Pro is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version.
+
+Clipper Pro is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+the GNU General Public License for more details: GPL-3.0.txt in this folder.
+
+The source code is at https://github.com/Sygnator/clipper-pro.
+
+Name and logo
+-------------
+
+"Clipper Pro" and its logo identify this project and its official builds. The licence above
+covers the code, not the name: a modified version must use a different name and logo.
+
+Clipper Pro is free. If someone charged you for it, you can get the official version at no
+cost from https://github.com/Sygnator/clipper-pro/releases.

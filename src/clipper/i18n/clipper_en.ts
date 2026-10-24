@@ -34,12 +34,12 @@
         <translation>&lt;a href=&quot;{source}&quot;&gt;Source code&lt;/a&gt; · &lt;a href=&quot;{issues}&quot;&gt;Report a problem&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../ui/about_dialog.py" line="78"/>
-        <source>FFmpeg is licensed under the GNU GPL version 3 and runs as a separate program. Qt and PySide6 are licensed under the GNU LGPL version 3. The files below have the details and say how to get the source code.</source>
-        <translation>FFmpeg is licensed under the GNU GPL version 3 and runs as a separate program. Qt and PySide6 are licensed under the GNU LGPL version 3. The files below have the details and say how to get the source code.</translation>
+        <location filename="../ui/about_dialog.py" line="79"/>
+        <source>Clipper Pro is free software under the GNU GPL version 3 or later and comes with no warranty. FFmpeg is licensed under the GNU GPL version 3 and runs as a separate program. Qt and PySide6 are licensed under the GNU LGPL version 3. The files below have the details and say how to get the source code.</source>
+        <translation>Clipper Pro is free software under the GNU GPL version 3 or later and comes with no warranty. FFmpeg is licensed under the GNU GPL version 3 and runs as a separate program. Qt and PySide6 are licensed under the GNU LGPL version 3. The files below have the details and say how to get the source code.</translation>
     </message>
     <message>
-        <location filename="../ui/about_dialog.py" line="93"/>
+        <location filename="../ui/about_dialog.py" line="95"/>
         <source>Open the licences folder</source>
         <translation>Open the licences folder</translation>
     </message>

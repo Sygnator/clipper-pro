@@ -71,11 +71,13 @@ class AboutDialog(QDialog):
 
         notice = QLabel(
             self.tr(
-                "FFmpeg is licensed under the GNU GPL version 3 and runs as a separate "
-                "program. Qt and PySide6 are licensed under the GNU LGPL version 3. The files "
-                "below have the details and say how to get the source code."
+                "Clipper Pro is free software under the GNU GPL version 3 or later and comes "
+                "with no warranty. FFmpeg is licensed under the GNU GPL version 3 and runs as a "
+                "separate program. Qt and PySide6 are licensed under the GNU LGPL version 3. The "
+                "files below have the details and say how to get the source code."
             )
         )
+        notice.setObjectName("aboutLicenceNotice")
         notice.setWordWrap(True)
 
         self.license_list = QListWidget()

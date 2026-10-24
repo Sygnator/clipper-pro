@@ -40,6 +40,7 @@ def test_about_shows_the_versions_and_lists_the_licences(qtbot, licenses: Path) 
         "LGPL-3.0.txt",
     ]
     assert dialog.findChild(QPushButton, "openLicensesButton").isEnabled()
+    assert "GPL version 3 or later" in dialog.findChild(QLabel, "aboutLicenceNotice").text()
 
 
 @pytest.mark.req("F24")

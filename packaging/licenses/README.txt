@@ -1,5 +1,10 @@
-Clipper Pro: third-party software and licences
-==============================================
+Clipper Pro: licences
+=====================
+
+Clipper Pro itself
+  Free software under the GNU GPL version 3 or (at your option) any later version, see
+  ClipperPro-NOTICE.txt and GPL-3.0.txt. Source: https://github.com/Sygnator/clipper-pro.
+  Modified versions must use a different name and logo; ClipperPro-NOTICE.txt has the details.
 
 Clipper Pro ships these programs and libraries alongside its own code.
 

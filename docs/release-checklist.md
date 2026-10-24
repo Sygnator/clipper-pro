@@ -13,7 +13,7 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 
 ### Before the first non-beta release (blocking)
 
-- [ ] The licence for Clipper Pro's own code is chosen: a `LICENSE` file at the root, `license` in `pyproject.toml`, the build copies it into `licenses/`, and About names it. (`REBUILD_PLAN.md` §10, question 1)
+- [ ] Clipper Pro's own licence (GPL-3.0-or-later) is in place: `LICENSE` at the root, `license` in `pyproject.toml`, `licenses\ClipperPro-NOTICE.txt` in the built app, the installer's licence page starts with Clipper Pro, and About names it. (`REBUILD_PLAN.md` §10, question 1)
 - [ ] Someone qualified has reviewed the licence bundle (`REBUILD_PLAN.md` §8.4).
 
 ## Parity (`REBUILD_PLAN.md` Appendix B)

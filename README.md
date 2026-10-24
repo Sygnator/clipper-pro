@@ -84,4 +84,10 @@ uv run pyright
 
 ## Licences
 
-Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)), and **Help → About** lists them. Requests for the FFmpeg source go through [GitHub Issues](https://github.com/Sygnator/clipper-pro/issues). The licence for Clipper Pro's own code hasn't been chosen yet; it will be before the 1.1.0 release.
+Clipper Pro runs FFmpeg as a separate program. The fetched build is BtbN's GPL shared build, whose licence is in `vendor/ffmpeg/LICENSE.txt`. Qt / PySide6 are used under the LGPL. The built app carries every licence in its `licenses/` folder (source: [`packaging/licenses/`](packaging/licenses)), and **Help → About** lists them. Requests for the FFmpeg source go through [GitHub Issues](https://github.com/Sygnator/clipper-pro/issues).
+
+Clipper Pro's own code is free software under the [GNU GPL version 3 or later](LICENSE). Anyone may use it, including at work, and share or change it under the GPL's terms.
+
+### Name and logo
+
+"Clipper Pro" and its logo identify this project and its official builds. The GPL covers the code, not the name: a modified version must use a different name and logo. Clipper Pro is free; the official downloads are on [GitHub Releases](https://github.com/Sygnator/clipper-pro/releases).

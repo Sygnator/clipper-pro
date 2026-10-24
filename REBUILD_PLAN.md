@@ -415,7 +415,7 @@ Qt Multimedia ships its own LGPL FFmpeg DLLs next to the Qt libraries. Our GPL F
 
 ## 10. Open questions (non-blocking; defaults in brackets)
 
-1. What licence covers Clipper Pro's own code? [none chosen yet. It must allow aggregation with GPL FFmpeg; any licence does as long as FFmpeg runs as a separate program]
+1. What licence covers Clipper Pro's own code? **Answered (2026-10-24): GPL-3.0-or-later** (`LICENSE`), with the name and logo reserved for this project (`packaging/licenses/ClipperPro-NOTICE.txt`). FFmpeg still runs as a separate program.
 2. Is a code-signing certificate available (Azure Trusted Signing or OV)? [Phase 4 skips signing until it is]
 3. Should the minimum Windows version be 10 1809+ (Qt 6.8's floor)? [yes]
 4. What should Accurate mode's quality default be? [CRF 18 / `medium`; exposed in Settings later as presets]
