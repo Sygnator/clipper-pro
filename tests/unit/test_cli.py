@@ -25,3 +25,21 @@ def test_register_and_unregister_are_exclusive() -> None:
 def test_the_python_interpreter_is_never_registered() -> None:
     """From a source tree the exe would be python.exe, which can't open a video."""
     assert cli.main(["--register-explorer"]) == 2
+
+
+@pytest.mark.req("F14")
+def test_built_app_uses_the_real_exe_folder(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """In the Nuitka build sys.executable is an 8.3 path to a python.exe that doesn't exist."""
+    exe = tmp_path / "Clipper Pro" / "ClipperPro.exe"
+    monkeypatch.setattr(cli, "is_frozen", lambda: True)
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    monkeypatch.setattr(cli.sys, "executable", r"C:\PROGRA~1\CLIPPE~1\python.exe")
+    shell = require("clipper.platform.shell_integration_win", phase=4)
+    monkeypatch.setattr(shell, "running_executable", lambda: exe)
+    assert cli.app_dir() == exe.parent
+    assert cli.relaunch_command() == (str(exe), [])
+
+
+@pytest.mark.req("F23")
+def test_relaunch_from_source_runs_the_package() -> None:
+    assert cli.relaunch_command()[1] == ["-m", "clipper"]

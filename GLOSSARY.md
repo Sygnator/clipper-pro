@@ -48,6 +48,16 @@ _Avoid_: target, destination, result file
 A reason the current Session can't be cut, such as an empty Range or an Output that is the Source.
 _Avoid_: validation error, warning
 
+### Preferences
+
+**Default cut mode**:
+The Cut mode a new app start begins with. Opening another Source keeps whatever mode is selected.
+_Avoid_: preferred mode, startup mode
+
+**Theme**:
+The app's colours: *light*, *dark* or *system* (follows the operating system while the app runs). Switching applies at once.
+_Avoid_: skin, style, colour scheme
+
 ### Installation
 
 **Portable mode**:

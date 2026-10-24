@@ -29,9 +29,6 @@ from clipper.platform.paths import data_dirs, resolve_app_dir
 log = logging.getLogger("clipper")
 
 THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
-# Off until they load faster and Phase 5 adds a setting for them (plans/README.md):
-# on a short 4K video they took far too long to appear.
-THUMBNAILS_ENABLED = False
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
@@ -42,10 +39,25 @@ def is_frozen() -> bool:
     return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
 
 
+def executable_path() -> Path:
+    """The program that was started: ClipperPro.exe when built, else the interpreter."""
+    if is_frozen() and sys.platform == "win32":
+        from clipper.platform.shell_integration_win import running_executable
+
+        return running_executable()
+    return Path(sys.argv[0] if is_frozen() else sys.executable).resolve()
+
+
+def relaunch_command() -> tuple[str, list[str]]:
+    if is_frozen():
+        return str(executable_path()), []
+    return sys.executable, ["-m", "clipper"]
+
+
 def app_dir() -> Path:
     return resolve_app_dir(
         frozen=is_frozen(),
-        executable=Path(sys.executable),
+        executable=executable_path(),  # sys.executable is an 8.3 path to a missing file there
         package_dir=Path(__file__).resolve().parent,
     )
 
@@ -125,27 +137,33 @@ def user_name() -> str:
         return str(Path.home())
 
 
-def _usable_tools(located: Located) -> tuple[FfmpegTools | None, list[str]]:
-    """The located tools if their version is supported, plus notes for the banner."""
+def _usable_tools(located: Located) -> tuple[FfmpegTools | None, list[str], str | None]:
+    """The located tools if their version is supported, notes for the banner, and the
+    version as ``ffmpeg -version`` names it (for About)."""
     from clipper.core.ffmpeg.process import run_sync
 
     if located.tools is None:
-        return None, list(located.searched)
+        return None, list(located.searched), None
     result = run_sync([str(located.tools.ffmpeg), "-version"], timeout_s=15)
     if result.exit_code != 0:
         log.warning("ffmpeg -version failed: %s", result.stderr[-500:])
-        return None, [f"{located.tools.ffmpeg} (does not run)"]
-    version = parse_ffmpeg_version(result.stdout.decode("utf-8", "replace"))
+        return None, [f"{located.tools.ffmpeg} (does not run)"], None
+    output = result.stdout.decode("utf-8", "replace")
+    version = parse_ffmpeg_version(output)
+    words = output.split(maxsplit=3)  # "ffmpeg version n8.1.3-23-g5c4f5744cd Copyright …"
+    label = words[2] if len(words) > 2 else None
     if not is_supported_version(version):
         log.warning("unsupported FFmpeg version %s at %s", version, located.tools.ffmpeg)
-        return None, [f"{located.tools.ffmpeg} (version {version}, 6.0 or newer needed)"]
+        notes = [f"{located.tools.ffmpeg} (version {version}, 6.0 or newer needed)"]
+        return None, notes, f"{label} (unsupported)" if label else None
     log.info("ffmpeg %s at %s", version, located.tools.ffmpeg)
-    return located.tools, []
+    return located.tools, [], label
 
 
 def run_gui(files: list[Path]) -> int:
     started = time.monotonic()
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QCoreApplication, QProcess, QTimer, QUrl
+    from PySide6.QtGui import QDesktopServices
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from clipper.core.cache import DiskCache
@@ -153,7 +171,9 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.session import Session
+    from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
+    from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
         LaunchChooser,
         SingleInstance,
@@ -163,14 +183,16 @@ def run_gui(files: list[Path]) -> int:
     )
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
+    from clipper.ui.about_dialog import AboutDialog
     from clipper.ui.dialogs import QtDialogs
     from clipper.ui.main_window import MainWindow
+    from clipper.ui.settings_dialog import SettingsDialog
+    from clipper.ui.theme import ThemeMode, apply_theme
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("ClipperPro")
     app.setApplicationVersion(__version__)
-    app.setStyle("Fusion")
 
     # A second launch (Explorer starts one per selected file) hands its files to the
     # window that is already open, before doing any slow start-up work.
@@ -187,7 +209,9 @@ def run_gui(files: list[Path]) -> int:
     log_file = setup_logging(dirs.log_dir)
     log.info("%s %s starting; log at %s", APP_NAME, __version__, log_file)
 
-    language = i18n.system_language()
+    settings = AppSettings(dirs.settings_file)
+    apply_theme(app, ThemeMode(settings.theme))
+    language = settings.language if settings.language != "system" else i18n.system_language()
     # Keep references: Qt doesn't own installed translators, so they'd be collected.
     translators = [
         t
@@ -198,11 +222,13 @@ def run_gui(files: list[Path]) -> int:
         app.installTranslator(translator)
     log.info("language %s, %d translation catalogue(s) loaded", language, len(translators))
 
-    tools, notes = _usable_tools(find_ffmpeg())
+    tools, notes, ffmpeg_version = _usable_tools(find_ffmpeg())
     dialogs = QtDialogs()
     thumbnail_dir = dirs.cache_dir / "thumbnails"
+    session = Session()
+    session.set_mode(settings.default_mode)
     window = MainWindow(
-        session=Session(),
+        session=session,
         player=QtPlayer(app),
         runner=CutRunner(app),
         prober=Prober(tools.ffprobe if tools else None, app),
@@ -212,7 +238,7 @@ def run_gui(files: list[Path]) -> int:
         if tools
         else None,
         thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
-        if tools and THUMBNAILS_ENABLED
+        if tools and settings.thumbnails
         else None,
     )
     dialogs.parent_widget = window
@@ -225,6 +251,48 @@ def run_gui(files: list[Path]) -> int:
         box.exec()
 
     sys.excepthook = ErrorReporter(show_error)
+
+    # Registering the interpreter in dev would point Explorer at python.exe.
+    registry = shell.WinRegistry() if sys.platform == "win32" and is_frozen() else None
+    exe = executable_path()
+    restart = False
+
+    def open_settings() -> None:
+        nonlocal restart
+        dialog = SettingsDialog(settings, registry=registry, exe=exe, parent=window)
+        accepted = dialog.exec()
+        dialog.deleteLater()
+        if not accepted:
+            return
+        if dialog.theme_changed:
+            apply_theme(app, ThemeMode(settings.theme))
+        # The default is for the next start; a clip that is already open keeps its mode.
+        if dialog.mode_changed and session.source is None:
+            session.set_mode(settings.default_mode)
+        if dialog.restart_required:
+            answer = QMessageBox.question(
+                window,
+                APP_NAME,
+                QCoreApplication.translate(
+                    "Settings", "Restart Clipper Pro now to apply the changes?"
+                ),
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                restart = True
+                window.close()  # Settings is disabled during a cut, so this closes now
+
+    window.settings_requested.connect(open_settings)
+    licenses_dir = app_dir() / "licenses" if is_frozen() else app_dir() / "packaging" / "licenses"
+
+    def open_about() -> None:
+        dialog = AboutDialog(__version__, ffmpeg_version, licenses_dir, window)
+        dialog.exec()
+        dialog.deleteLater()
+
+    window.about_requested.connect(open_about)
+    window.log_folder_requested.connect(
+        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(dirs.log_dir)))
+    )
 
     window.show()
     log.info("window shown %.2f s after start-up began", time.monotonic() - started)
@@ -249,6 +317,11 @@ def run_gui(files: list[Path]) -> int:
     if paths and chooser.accept(process_start_time()):
         QTimer.singleShot(0, lambda: window.open_external(paths))
     try:
-        return app.exec()
+        code = app.exec()
     finally:
         instance.close()
+    if restart:  # after closing the server, so the new process becomes the primary
+        program, arguments = relaunch_command()
+        log.info("restarting: %s %s", program, arguments)
+        QProcess.startDetached(program, arguments)
+    return code

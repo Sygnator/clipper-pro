@@ -13,8 +13,8 @@ The corresponding source code is available:
    (for example "g5c4f5744cd" means commit 5c4f5744cd).
 
 2. On request, for at least three years after we last distributed this version, for no more
-   than the cost of physically performing the distribution, by writing to:
+   than the cost of physically performing the distribution, by opening an issue at:
 
-   mateusz@sygnator.com
+   https://github.com/Sygnator/clipper-pro/issues
 
    Please name the Clipper Pro version and the FFmpeg build from FFmpeg-BUILD.txt.

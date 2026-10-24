@@ -338,7 +338,7 @@ Each phase ends with a working, tested app on `master`. The work happens on feat
   - The theme switch repaints the timeline (UI test).
   - Portable detection is covered by unit tests in tmp dirs.
 
-### Phase 6: Linux (M) (§7.7 step 6)
+### Phase 6: Linux (M) (§7.7 step 6) (target: 1.2.0)
 - Linux paths in `locate.py` and `paths.py`, which should already work from Phase 1. Socket cleanup in `single_instance.py`.
 - An AppImage built in CI on the oldest supported Ubuntu LTS runner, bundling BtbN `linux64-gpl-shared` FFmpeg and `clipper.desktop` with `MimeType=video/mp4;video/x-matroska;video/quicktime;video/x-msvideo;video/webm;`.
 - `release.yml` adds the Linux job, which also runs `--self-test` on the AppImage.
@@ -415,7 +415,7 @@ Qt Multimedia ships its own LGPL FFmpeg DLLs next to the Qt libraries. Our GPL F
 
 ## 10. Open questions (non-blocking; defaults in brackets)
 
-1. What licence covers Clipper Pro's own code? [none chosen yet. It must allow aggregation with GPL FFmpeg; any licence does as long as FFmpeg runs as a separate program]
+1. What licence covers Clipper Pro's own code? **Answered (2026-10-24): GPL-3.0-or-later** (`LICENSE`), with the name and logo reserved for this project (`packaging/licenses/ClipperPro-NOTICE.txt`). FFmpeg still runs as a separate program.
 2. Is a code-signing certificate available (Azure Trusted Signing or OV)? [Phase 4 skips signing until it is]
 3. Should the minimum Windows version be 10 1809+ (Qt 6.8's floor)? [yes]
 4. What should Accurate mode's quality default be? [CRF 18 / `medium`; exposed in Settings later as presets]

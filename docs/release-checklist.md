@@ -7,9 +7,14 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] `uv run python scripts/build_windows.py` finishes, and the built `ClipperPro.exe --self-test` passes (the script runs it).
 - [ ] `CLIPPER_BUILT_APP=<full path>\dist\ClipperPro\ClipperPro.exe uv run pytest -m packaging` passes.
 - [ ] The tag matches `version` in `pyproject.toml` as a PEP 440 version (`v1.1.0-beta.1` = `1.1.0b1`), and `uv lock` has been run after changing it. A pre-release version is published as a GitHub pre-release.
-- [ ] `licenses/FFmpeg-source-offer.txt` has a working contact (GPL), and, before the first non-test release, someone qualified has reviewed the licence bundle (`REBUILD_PLAN.md` §8.4).
-- [ ] Release notes are in `docs/releases/<tag>.md` (the workflow publishes them; without the file GitHub generates notes).
+- [ ] `licenses/FFmpeg-source-offer.txt` has a working contact (GPL): the GitHub Issues page.
+- [ ] Release notes are in `docs/releases/<tag>.md`, in English (a test checks this; the workflow publishes them; without the file GitHub generates notes).
 - [ ] The ZIP and the installer pass an antivirus scan (for example VirusTotal). (N3)
+
+### Before the first non-beta release (blocking)
+
+- [ ] Clipper Pro's own licence (GPL-3.0-or-later) is in place: `LICENSE` at the root, `license` in `pyproject.toml`, `licenses\ClipperPro-NOTICE.txt` in the built app, the installer's licence page starts with Clipper Pro, and About names it. (`REBUILD_PLAN.md` §10, question 1)
+- [ ] Someone qualified has reviewed the licence bundle (`REBUILD_PLAN.md` §8.4).
 
 ## Parity (`REBUILD_PLAN.md` Appendix B)
 
@@ -42,4 +47,16 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] At 150% display scaling the window, timeline and icons are sharp.
 - [ ] A video on a network share opens, plays and cuts.
 - [ ] A 4K HEVC video plays and cuts.
-- [ ] The app follows the system's dark mode (from Phase 5).
+- [ ] With the theme on "System", the app follows the system's dark mode, also when it changes while the app runs.
+
+## Settings and About (Phase 5)
+
+- [ ] **File → Settings…** (Ctrl+,) opens. It is disabled while a cut runs.
+- [ ] Dark and Light apply at once, including the timeline and the missing-FFmpeg banner (rename the `ffmpeg` folder to see it).
+- [ ] Changing the language offers a restart; after **Yes**, one window opens in the new language.
+- [ ] Default cut mode Accurate: after a restart the mode list shows Accurate.
+- [ ] Thumbnails on: after the restart the timeline shows them.
+- [ ] The Explorer menu check in Settings adds and removes the entries (check with the `reg query` command above). It is ticked when this exe is registered.
+- [ ] The portable ZIP writes its choices to `settings.ini` next to the exe and creates nothing under `%APPDATA%\ClipperPro`.
+- [ ] **Help → About** shows the version, the FFmpeg version and build, and lists every file in `licenses\`; **Open the licences folder** and the links work.
+- [ ] **Help → Open the log folder** opens the folder with today's log.

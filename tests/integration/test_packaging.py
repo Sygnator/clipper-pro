@@ -41,4 +41,5 @@ def test_folder_build_layout(app: Path) -> None:
     assert any("gpl" in n for n in names), names
     assert any("lgpl" in n for n in names), names
     assert any("ffmpeg" in n for n in names), names
+    assert "clipperpro-notice.txt" in names, names
     assert not (root / "settings.ini").exists()  # only the portable ZIP ships the marker
