@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from clipper.core.ffmpeg.jobs import CutJob
-from clipper.core.ffmpeg.process import FfmpegProcess
+from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later
 from clipper.core.ffmpeg.progress import ProgressParser, StderrTail
 from clipper.core.session import is_same_file
 
@@ -127,6 +127,6 @@ class CutRunner(QObject):
         if status is not CutStatus.SUCCEEDED and not is_same_file(job.temp_output, job.source):
             with contextlib.suppress(OSError):
                 job.temp_output.unlink(missing_ok=True)
-        run.process.deleteLater()
+        dispose_later(run.process)
         log.info("cut %s: %s", status.value, job.final_output)
         self.finished.emit(CutResult(status, output, exit_code, run.stderr.text()))

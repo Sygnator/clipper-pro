@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -124,3 +125,22 @@ def test_a_time_past_the_end_fails_once_and_is_not_retried(
     qtbot.wait(300)
     assert got == []
     assert service.processes_started == 1
+
+
+@pytest.mark.req("F18")
+def test_a_service_dropped_right_after_delivery_is_freed_cleanly(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    """The finished process's deleteLater is still pending when the service goes away.
+
+    The service used to delete that process a second time, which killed the interpreter
+    (an abort on Windows, a segfault on Linux).
+    """
+    holder = [thumbnails.ThumbnailService(tools.ffmpeg, None)]
+    service = weakref.ref(holder[0])
+    got = collect(holder[0])
+    holder[0].thumbnail_ready.connect(lambda _t, _image: holder.clear())
+    holder[0].request(video("mp4"), 1.0, 32)
+    qtbot.waitUntil(lambda: service() is None or (bool(holder) and holder[0].idle), timeout=30_000)
+    assert got, "the thumbnail was not delivered"
+    assert service() is None

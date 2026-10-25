@@ -8,6 +8,7 @@ GOP. At most ``max_processes`` run at once; the rest wait in a queue.
 from __future__ import annotations
 
 import os
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,7 +17,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from clipper.core.cache import DiskCache, digest, file_identity
-from clipper.core.ffmpeg.process import FfmpegProcess
+from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later
 from clipper.core.timecode import ffmpeg_seconds
 
 THUMBNAIL_TIMEOUT_S = 20.0
@@ -159,9 +160,14 @@ class ThumbnailService(QObject):
         output = bytearray()
         generation = self._generation
         process.stdout.connect(output.extend)
-        process.finished.connect(
-            lambda exit_code: self._on_finished(request, process, output, exit_code, generation)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
-        )
+        # Weak, or the connection would keep the service alive for as long as the process.
+        owner = weakref.ref(self)
+
+        def on_finished(exit_code: int | None) -> None:
+            if (service := owner()) is not None:
+                service._on_finished(request, process, output, exit_code, generation)
+
+        process.finished.connect(on_finished)
         watchdog = QTimer(process)  # dies with the process
         watchdog.setSingleShot(True)
         watchdog.timeout.connect(process.kill)
@@ -182,7 +188,7 @@ class ThumbnailService(QObject):
         if self._running.get(request.key) is process:
             del self._running[request.key]
         self._stopping.discard(process)
-        process.deleteLater()
+        dispose_later(process)
         if generation == self._generation:
             image = QImage.fromData(bytes(output)) if exit_code == 0 else QImage()
             if image.isNull():

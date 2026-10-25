@@ -8,10 +8,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
-from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from clipper.core.cache import DiskCache, digest, file_identity
-from clipper.core.ffmpeg.process import FfmpegProcess, run_sync
+from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later, run_sync
 from clipper.core.session import MediaInfo, StreamInfo
 
 PROBE_TIMEOUT_S = 30.0
@@ -152,17 +152,6 @@ def probe_keyframes_sync(
     if result.exit_code != 0:
         raise ProbeError("ffprobe failed", stderr=_decode(result.stderr))
     return parse_keyframes_csv(_decode(result.stdout))
-
-
-def _dispose(job: QObject) -> None:
-    """Delete a finished job later, owned by the application rather than its requester.
-
-    If the requester were destroyed before the event loop runs (a parentless Prober going
-    out of scope), it would delete the job while that job's deleteLater is still pending,
-    which aborts the interpreter.
-    """
-    job.setParent(QCoreApplication.instance())
-    job.deleteLater()
 
 
 class FfprobeJob(QObject):
@@ -316,7 +305,7 @@ class Prober(QObject):
 
         def release() -> None:
             self._jobs.discard(job)
-            _dispose(job)
+            dispose_later(job)
 
         def succeeded(media: MediaInfo) -> None:
             release()
@@ -404,7 +393,7 @@ class KeyframeProber(QObject):
     def _release(self, job: KeyframeJob) -> None:
         if self._job is job:
             self._job = None
-        _dispose(job)
+        dispose_later(job)
 
 
 def _parse_cached_keyframes(data: bytes) -> tuple[float, ...]:

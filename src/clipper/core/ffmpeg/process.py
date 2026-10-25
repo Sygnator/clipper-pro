@@ -12,9 +12,21 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QCoreApplication, QObject, QProcess, Signal
 
 log = logging.getLogger(__name__)
+
+
+def dispose_later(obj: QObject) -> None:
+    """Delete a finished process or job later, owned by the application, not its parent.
+
+    A parent whose last reference is a callable connected to the child's own signal is
+    released while the child is being destroyed, and would then delete the child a
+    second time, which aborts the interpreter. Once the child belongs to the
+    application, its parent can go away at any moment.
+    """
+    obj.setParent(QCoreApplication.instance())
+    obj.deleteLater()
 
 
 class FfmpegProcess(QObject):
