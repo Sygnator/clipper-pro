@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Clipper Pro doesn't work as it should.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Clipper Pro version
+      description: Help → About shows it.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 23H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install type
+      options:
+        - Installer
+        - Portable
+        - Run from source
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a video (format, length, resolution if relevant)
+        2. Set the range to …
+        3. Cut in Fast / Accurate mode
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: >
+        Help → Open the log folder, then attach or paste the relevant part of
+        `clipper.log`. Paths in the log can contain your user name; remove
+        anything you don't want to share.
+      render: text

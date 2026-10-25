@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # A branch with an open PR is checked by the pull_request run, not a second push run.
   push:
+    branches: [master]
   pull_request:
 
 concurrency:
