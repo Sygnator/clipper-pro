@@ -138,6 +138,9 @@ def test_a_service_dropped_right_after_delivery_is_freed_cleanly(
     """
     holder = [thumbnails.ThumbnailService(tools.ffmpeg, None)]
     service = weakref.ref(holder[0])
+    got = collect(holder[0])
     holder[0].thumbnail_ready.connect(lambda _t, _image: holder.clear())
     holder[0].request(video("mp4"), 1.0, 32)
-    qtbot.waitUntil(lambda: service() is None, timeout=30_000)
+    qtbot.waitUntil(lambda: service() is None or (bool(holder) and holder[0].idle), timeout=30_000)
+    assert got, "the thumbnail was not delivered"
+    assert service() is None

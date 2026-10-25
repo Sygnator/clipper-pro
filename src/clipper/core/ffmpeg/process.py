@@ -20,10 +20,10 @@ log = logging.getLogger(__name__)
 def dispose_later(obj: QObject) -> None:
     """Delete a finished process or job later, owned by the application, not its parent.
 
-    The parent may be destroyed before the event loop runs the pending deleteLater: a
-    parentless service going out of scope, or one whose last reference is a lambda
-    connected to the child's own signal, released while the child is being destroyed.
-    It would then delete the child a second time, which aborts the interpreter.
+    A parent whose last reference is a callable connected to the child's own signal is
+    released while the child is being destroyed, and would then delete the child a
+    second time, which aborts the interpreter. Once the child belongs to the
+    application, its parent can go away at any moment.
     """
     obj.setParent(QCoreApplication.instance())
     obj.deleteLater()
