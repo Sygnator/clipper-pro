@@ -1,0 +1,12 @@
+# Groups the notes that `gh release create --generate-notes` writes when a tag
+# has no hand-written docs/releases/<tag>.md (see workflows/release.yml).
+changelog:
+  exclude:
+    labels: [chore, documentation]
+  categories:
+    - title: Features
+      labels: [enhancement]
+    - title: Fixes
+      labels: [bug]
+    - title: Other
+      labels: ["*"]
