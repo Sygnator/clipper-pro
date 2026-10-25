@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from clipper.core.cache import DiskCache, digest, file_identity
-from clipper.core.ffmpeg.process import FfmpegProcess
+from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later
 from clipper.core.timecode import ffmpeg_seconds
 
 THUMBNAIL_TIMEOUT_S = 20.0
@@ -182,7 +182,7 @@ class ThumbnailService(QObject):
         if self._running.get(request.key) is process:
             del self._running[request.key]
         self._stopping.discard(process)
-        process.deleteLater()
+        dispose_later(process)
         if generation == self._generation:
             image = QImage.fromData(bytes(output)) if exit_code == 0 else QImage()
             if image.isNull():
