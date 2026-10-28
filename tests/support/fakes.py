@@ -154,7 +154,6 @@ class FakeThumbnails(QObject):
 class FakeDialogs:
     def __init__(self) -> None:
         self.errors: list[tuple[str, str, str]] = []
-        self.infos: list[tuple[str, str]] = []
         self.overwrite_prompts: list[Path] = []
         self.overwrite_answer = True
         self.quit_prompts = 0
@@ -165,9 +164,6 @@ class FakeDialogs:
 
     def error(self, title: str, text: str, details: str = "") -> None:
         self.errors.append((title, text, details))
-
-    def info(self, title: str, text: str) -> None:
-        self.infos.append((title, text))
 
     def confirm_overwrite(self, path: Path) -> bool:
         self.overwrite_prompts.append(Path(path))

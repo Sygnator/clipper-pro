@@ -173,6 +173,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.session import Session
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
+    from clipper.platform.reveal import reveal_command
     from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
         LaunchChooser,
@@ -293,6 +294,15 @@ def run_gui(files: list[Path]) -> int:
     window.log_folder_requested.connect(
         lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(dirs.log_dir)))
     )
+
+    def show_in_folder(path: Path) -> None:
+        command = reveal_command(path) if path.exists() else None
+        if command is not None:
+            QProcess.startDetached(*command)
+        else:  # no file manager command here, or the clip was moved: open the folder
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    window.show_in_folder_requested.connect(show_in_folder)
 
     window.show()
     log.info("window shown %.2f s after start-up began", time.monotonic() - started)

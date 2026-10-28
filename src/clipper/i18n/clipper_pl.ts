@@ -56,342 +56,340 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../ui/main_window.py" line="172"/>
+        <location filename="../ui/main_window.py" line="174"/>
         <source>Open video…</source>
         <translation>Otwórz film…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="173"/>
+        <location filename="../ui/main_window.py" line="175"/>
         <source>Open a video file (Ctrl+O)</source>
         <translation>Otwórz plik wideo (Ctrl+O)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="175"/>
+        <location filename="../ui/main_window.py" line="177"/>
         <source>No video loaded</source>
         <translation>Nie wczytano filmu</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="186"/>
+        <location filename="../ui/main_window.py" line="188"/>
         <source>Drop a video file here
 or click “Open video…”</source>
         <translation>Upuść tutaj plik wideo
 albo kliknij „Otwórz film…”</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="199"/>
+        <location filename="../ui/main_window.py" line="201"/>
         <source>Previous frame (←)</source>
         <translation>Poprzednia klatka (←)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="205"/>
+        <location filename="../ui/main_window.py" line="207"/>
         <source>Play/pause (Space)</source>
         <translation>Odtwórz/wstrzymaj (spacja)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="211"/>
+        <location filename="../ui/main_window.py" line="213"/>
         <source>Next frame (→)</source>
         <translation>Następna klatka (→)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="230"/>
+        <location filename="../ui/main_window.py" line="232"/>
         <source>Set to playhead (I)</source>
         <translation>Ustaw na znaczniku (I)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="232"/>
+        <location filename="../ui/main_window.py" line="234"/>
         <source>Set to playhead (O)</source>
         <translation>Ustaw na znaczniku (O)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="241"/>
+        <location filename="../ui/main_window.py" line="243"/>
         <source>A lossless copy can only start at a keyframe, so the clip will begin a little before the start point. Use Accurate mode to start exactly.</source>
         <translation>Kopia bez strat może zacząć się tylko od klatki kluczowej, więc fragment zacznie się nieco przed punktem początkowym. Aby zacząć dokładnie, użyj trybu Dokładny.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="242"/>
+        <location filename="../ui/main_window.py" line="244"/>
         <source>Start:</source>
         <translation>Początek:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="245"/>
+        <location filename="../ui/main_window.py" line="247"/>
         <source>End:</source>
         <translation>Koniec:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="257"/>
+        <location filename="../ui/main_window.py" line="259"/>
         <source>Where to save the clip</source>
         <translation>Gdzie zapisać fragment</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="259"/>
+        <location filename="../ui/main_window.py" line="261"/>
         <source>Save as…</source>
         <translation>Zapisz jako…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="262"/>
+        <location filename="../ui/main_window.py" line="264"/>
         <source>Fast (lossless copy)</source>
         <translation>Szybki (kopia bez strat)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="263"/>
+        <location filename="../ui/main_window.py" line="265"/>
         <source>Accurate (re-encode)</source>
         <translation>Dokładny (ponowne kodowanie)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="269"/>
+        <location filename="../ui/main_window.py" line="271"/>
         <source>No quality loss and very fast, but the clip starts at the keyframe before the start point.</source>
         <translation>Bez utraty jakości i bardzo szybko, ale fragment zaczyna się od klatki kluczowej przed punktem początkowym.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="274"/>
+        <location filename="../ui/main_window.py" line="276"/>
         <source>Starts exactly at the start point, but re-encodes the video (slower).</source>
         <translation>Zaczyna się dokładnie w punkcie początkowym, ale koduje film ponownie (wolniej).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="278"/>
+        <location filename="../ui/main_window.py" line="280"/>
         <source>Snap start to keyframes</source>
         <translation>Przyciągaj początek do klatek kluczowych</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="284"/>
+        <location filename="../ui/main_window.py" line="286"/>
         <source>While dragging, the start handle jumps to nearby keyframes, so a fast cut starts exactly where you see it.</source>
         <translation>Podczas przeciągania uchwyt początku przeskakuje do pobliskich klatek kluczowych, dzięki czemu szybkie cięcie zaczyna się dokładnie tam, gdzie widać.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="286"/>
+        <location filename="../ui/main_window.py" line="288"/>
         <source>Output file:</source>
         <translation>Plik wyjściowy:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="290"/>
+        <location filename="../ui/main_window.py" line="292"/>
         <source>Mode:</source>
         <translation>Tryb:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="308"/>
+        <location filename="../ui/main_window.py" line="310"/>
         <source>Cut</source>
         <translation>Przytnij</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="311"/>
+        <location filename="../ui/main_window.py" line="313"/>
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="334"/>
+        <location filename="../ui/main_window.py" line="324"/>
+        <source>Show in folder</source>
+        <translation>Pokaż w folderze</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="326"/>
+        <source>Open the folder with the saved clip</source>
+        <translation>Otwórz folder z zapisanym klipem</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="345"/>
         <source>&amp;File</source>
         <translation>&amp;Plik</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="335"/>
+        <location filename="../ui/main_window.py" line="346"/>
         <source>&amp;Open video…</source>
         <translation>&amp;Otwórz film…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="338"/>
+        <location filename="../ui/main_window.py" line="349"/>
         <source>&amp;Settings…</source>
         <translation>&amp;Ustawienia…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="343"/>
+        <location filename="../ui/main_window.py" line="354"/>
         <source>&amp;Quit</source>
         <translation>&amp;Zakończ</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="345"/>
+        <location filename="../ui/main_window.py" line="356"/>
         <source>&amp;Help</source>
         <translation>Pomo&amp;c</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="348"/>
+        <location filename="../ui/main_window.py" line="359"/>
         <source>Open the &amp;log folder</source>
         <translation>Otwórz folder z &amp;logami</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="352"/>
+        <location filename="../ui/main_window.py" line="363"/>
         <source>&amp;About Clipper Pro</source>
         <translation>&amp;O programie Clipper Pro</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="366"/>
+        <location filename="../ui/main_window.py" line="377"/>
         <source>Seconds, MM:SS or HH:MM:SS, with . or , before fractions</source>
         <translation>Sekundy, MM:SS lub HH:MM:SS; ułamki po kropce lub przecinku</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="402"/>
-        <location filename="../ui/main_window.py" line="429"/>
+        <location filename="../ui/main_window.py" line="413"/>
+        <location filename="../ui/main_window.py" line="441"/>
         <source>Cannot open the video</source>
         <translation>Nie można otworzyć filmu</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="402"/>
+        <location filename="../ui/main_window.py" line="413"/>
         <source>The file does not exist.</source>
         <translation>Plik nie istnieje.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="408"/>
+        <location filename="../ui/main_window.py" line="419"/>
         <source>Reading {name}…</source>
         <translation>Odczytuję {name}…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="418"/>
+        <location filename="../ui/main_window.py" line="430"/>
         <source>Loaded {name}.</source>
         <translation>Wczytano {name}.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="427"/>
+        <location filename="../ui/main_window.py" line="439"/>
         <source>Could not read {name}.</source>
         <translation>Nie udało się odczytać {name}.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="432"/>
+        <location filename="../ui/main_window.py" line="444"/>
         <source>FFprobe could not read “{name}”. It may be damaged or not a video.</source>
         <translation>FFprobe nie mógł odczytać „{name}”. Plik może być uszkodzony albo nie jest filmem.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="460"/>
+        <location filename="../ui/main_window.py" line="472"/>
         <source>A cut is running. Open the file again when it has finished.</source>
         <translation>Trwa przycinanie. Otwórz plik ponownie, gdy się zakończy.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="474"/>
+        <location filename="../ui/main_window.py" line="486"/>
         <source>Wait for the cut to finish before opening another file.</source>
         <translation>Poczekaj na koniec przycinania, zanim otworzysz kolejny plik.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="483"/>
+        <location filename="../ui/main_window.py" line="495"/>
         <source>FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</source>
         <translation>Nie znaleziono FFmpeg, więc przycinanie jest wyłączone. Umieść ffmpeg i ffprobe w folderze „ffmpeg” obok aplikacji albo ustaw CLIPPER_FFMPEG_DIR.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="484"/>
+        <location filename="../ui/main_window.py" line="496"/>
         <source>Looked in: {places}</source>
         <translation>Szukano w: {places}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="588"/>
+        <location filename="../ui/main_window.py" line="600"/>
         <source>Preview unavailable ({message}). Cutting still works.</source>
         <translation>Podgląd niedostępny ({message}). Przycinanie nadal działa.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="617"/>
+        <location filename="../ui/main_window.py" line="629"/>
         <source>Fix the highlighted time before cutting.</source>
         <translation>Popraw zaznaczony czas przed przycięciem.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="631"/>
+        <location filename="../ui/main_window.py" line="643"/>
         <source>Cutting…</source>
         <translation>Przycinanie…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="638"/>
+        <location filename="../ui/main_window.py" line="651"/>
         <source>Cancelling…</source>
         <translation>Anulowanie…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="643"/>
+        <location filename="../ui/main_window.py" line="656"/>
         <source>Cutting… {percent}%</source>
         <translation>Przycinanie… {percent}%</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="651"/>
+        <location filename="../ui/main_window.py" line="673"/>
         <source>Saved {path}</source>
         <translation>Zapisano {path}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="653"/>
-        <source>Done</source>
-        <translation>Gotowe</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="653"/>
-        <source>The clip was saved:
-{path}</source>
-        <translation>Fragment zapisano:
-{path}</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="657"/>
+        <location filename="../ui/main_window.py" line="678"/>
         <source>Cancelled. No file was written.</source>
         <translation>Anulowano. Nie zapisano żadnego pliku.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="660"/>
+        <location filename="../ui/main_window.py" line="681"/>
         <source>Cutting failed.</source>
         <translation>Przycinanie nie powiodło się.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="666"/>
+        <location filename="../ui/main_window.py" line="687"/>
         <source>If the format doesn&apos;t support a lossless copy, try Accurate mode.</source>
         <translation>Jeśli format nie obsługuje kopii bez strat, spróbuj trybu Dokładny.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="667"/>
+        <location filename="../ui/main_window.py" line="688"/>
         <source>Cutting failed</source>
         <translation>Błąd przycinania</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="668"/>
+        <location filename="../ui/main_window.py" line="689"/>
         <source>FFmpeg could not create the clip.</source>
         <translation>FFmpeg nie mógł utworzyć fragmentu.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="715"/>
+        <location filename="../ui/main_window.py" line="736"/>
         <source>Length: {length}</source>
         <translation>Długość: {length}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="725"/>
+        <location filename="../ui/main_window.py" line="746"/>
         <source>Fast cut starts at {time} (keyframe)</source>
         <translation>Szybkie cięcie zacznie się od {time} (klatka kluczowa)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="744"/>
+        <location filename="../ui/main_window.py" line="765"/>
         <source>FFmpeg was not found.</source>
         <translation>Nie znaleziono FFmpeg.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="746"/>
+        <location filename="../ui/main_window.py" line="767"/>
         <source>Reading the video…</source>
         <translation>Odczytuję film…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="748"/>
+        <location filename="../ui/main_window.py" line="769"/>
         <source>Fix the highlighted time.</source>
         <translation>Popraw zaznaczony czas.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="753"/>
+        <location filename="../ui/main_window.py" line="774"/>
         <source>Open a video first.</source>
         <translation>Najpierw otwórz film.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="754"/>
+        <location filename="../ui/main_window.py" line="775"/>
         <source>The end must be after the start.</source>
         <translation>Koniec musi być później niż początek.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="755"/>
+        <location filename="../ui/main_window.py" line="776"/>
         <source>Choose where to save the clip.</source>
         <translation>Wybierz, gdzie zapisać fragment.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="758"/>
+        <location filename="../ui/main_window.py" line="779"/>
         <source>The output is a folder. Add a file name, such as clip.mp4.</source>
         <translation>Wskazano folder. Dopisz nazwę pliku, np. klip.mp4.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="761"/>
+        <location filename="../ui/main_window.py" line="782"/>
         <source>Add a file extension to the output, such as .mp4.</source>
         <translation>Dodaj rozszerzenie pliku, np. .mp4.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="762"/>
+        <location filename="../ui/main_window.py" line="783"/>
         <source>The clip can&apos;t overwrite the source video.</source>
         <translation>Fragment nie może nadpisać filmu źródłowego.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="770"/>
+        <location filename="../ui/main_window.py" line="791"/>
         <source>Cut the clip (Ctrl+Enter)</source>
         <translation>Przytnij fragment (Ctrl+Enter)</translation>
     </message>
@@ -399,67 +397,67 @@ albo kliknij „Otwórz film…”</translation>
 <context>
     <name>QtDialogs</name>
     <message>
-        <location filename="../ui/dialogs.py" line="40"/>
+        <location filename="../ui/dialogs.py" line="37"/>
         <source>File exists</source>
         <translation>Plik istnieje</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="41"/>
+        <location filename="../ui/dialogs.py" line="38"/>
         <source>{name} already exists.
 Do you want to replace it?</source>
         <translation>{name} już istnieje.
 Czy chcesz go zastąpić?</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="50"/>
+        <location filename="../ui/dialogs.py" line="47"/>
         <source>Stop the cut?</source>
         <translation>Przerwać przycinanie?</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="54"/>
+        <location filename="../ui/dialogs.py" line="51"/>
         <source>A cut is still running. Stop it and close the app?
 The unfinished clip will be deleted.</source>
         <translation>Przycinanie wciąż trwa. Przerwać je i zamknąć aplikację?
 Niedokończony klip zostanie usunięty.</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="64"/>
+        <location filename="../ui/dialogs.py" line="61"/>
         <source>Video files ({patterns})</source>
         <translation>Pliki wideo ({patterns})</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="65"/>
-        <location filename="../ui/dialogs.py" line="83"/>
+        <location filename="../ui/dialogs.py" line="62"/>
+        <location filename="../ui/dialogs.py" line="80"/>
         <source>All files (*)</source>
         <translation>Wszystkie pliki (*)</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="69"/>
+        <location filename="../ui/dialogs.py" line="66"/>
         <source>Open video</source>
         <translation>Otwórz film</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="79"/>
+        <location filename="../ui/dialogs.py" line="76"/>
         <source>MP4 video (*.mp4)</source>
         <translation>Film MP4 (*.mp4)</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="80"/>
+        <location filename="../ui/dialogs.py" line="77"/>
         <source>Matroska video (*.mkv)</source>
         <translation>Film Matroska (*.mkv)</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="81"/>
+        <location filename="../ui/dialogs.py" line="78"/>
         <source>QuickTime video (*.mov)</source>
         <translation>Film QuickTime (*.mov)</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="82"/>
+        <location filename="../ui/dialogs.py" line="79"/>
         <source>WebM video (*.webm)</source>
         <translation>Film WebM (*.webm)</translation>
     </message>
     <message>
-        <location filename="../ui/dialogs.py" line="91"/>
+        <location filename="../ui/dialogs.py" line="88"/>
         <source>Save clip as</source>
         <translation>Zapisz fragment jako</translation>
     </message>
@@ -467,7 +465,7 @@ Niedokończony klip zostanie usunięty.</translation>
 <context>
     <name>Settings</name>
     <message>
-        <location filename="../main.py" line="278"/>
+        <location filename="../main.py" line="279"/>
         <source>Restart Clipper Pro now to apply the changes?</source>
         <translation>Uruchomić Clipper Pro ponownie, aby zastosować zmiany?</translation>
     </message>

@@ -31,9 +31,6 @@ class QtDialogs(QObject):
             box.setDetailedText(details)
         box.exec()
 
-    def info(self, title: str, text: str) -> None:
-        self._box(QMessageBox.Icon.Information, title, text).exec()
-
     def confirm_overwrite(self, path: Path) -> bool:
         box = self._box(
             QMessageBox.Icon.Question,
