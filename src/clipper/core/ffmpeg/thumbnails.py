@@ -8,7 +8,6 @@ GOP. At most ``max_processes`` run at once; the rest wait in a queue.
 from __future__ import annotations
 
 import os
-import weakref
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +16,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from clipper.core.cache import DiskCache, digest, file_identity
-from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later
+from clipper.core.ffmpeg.process import FfmpegProcess, Outcome
 from clipper.core.timecode import ffmpeg_seconds
 
 THUMBNAIL_TIMEOUT_S = 20.0
@@ -113,7 +112,7 @@ class ThumbnailService(QObject):
         self._identities.clear()
         for process in self._running.values():
             self._stopping.add(process)
-            process.kill()
+            process.cancel()
         self._running.clear()
 
     # ------------------------------------------------------------------ cache
@@ -155,23 +154,16 @@ class ThumbnailService(QObject):
 
     def _launch(self, request: _Request) -> None:
         process = FfmpegProcess(
-            thumbnail_argv(self._ffmpeg, request.source, request.t, request.height), self
+            thumbnail_argv(self._ffmpeg, request.source, request.t, request.height),
+            self,
+            timeout_s=THUMBNAIL_TIMEOUT_S,
         )
-        output = bytearray()
         generation = self._generation
-        process.stdout.connect(output.extend)
-        # Weak, or the connection would keep the service alive for as long as the process.
-        owner = weakref.ref(self)
 
-        def on_finished(exit_code: int | None) -> None:
-            if (service := owner()) is not None:
-                service._on_finished(request, process, output, exit_code, generation)
+        def on_finished(outcome: Outcome) -> None:
+            self._on_finished(request, process, outcome, generation)
 
         process.finished.connect(on_finished)
-        watchdog = QTimer(process)  # dies with the process
-        watchdog.setSingleShot(True)
-        watchdog.timeout.connect(process.kill)
-        watchdog.start(round(THUMBNAIL_TIMEOUT_S * 1000))
         self._running[request.key] = process
         self.processes_started += 1
         self.max_concurrent_seen = max(self.max_concurrent_seen, self._busy())
@@ -181,32 +173,19 @@ class ThumbnailService(QObject):
         self,
         request: _Request,
         process: FfmpegProcess,
-        output: bytearray,
-        exit_code: int | None,
+        outcome: Outcome,
         generation: int,
     ) -> None:
         if self._running.get(request.key) is process:
             del self._running[request.key]
         self._stopping.discard(process)
-        dispose_later(process)
         if generation == self._generation:
-            image = QImage.fromData(bytes(output)) if exit_code == 0 else QImage()
+            image = QImage.fromData(outcome.stdout) if outcome.succeeded else QImage()
             if image.isNull():
                 self._failed.add(request.key)
             else:
                 self._remember(request.key, image)
                 if self._disk is not None:
-                    self._disk.write(request.key, ".png", bytes(output))
+                    self._disk.write(request.key, ".png", outcome.stdout)
                 self.thumbnail_ready.emit(request.t, image)
-        self._pump_later()
-
-    def _pump_later(self) -> None:
-        """Launch the next tiles from the event loop. A start that fails reports back
-        inside ``start()``, so pumping from here would recurse once per queued tile."""
-        owner = weakref.ref(self)
-
-        def pump() -> None:
-            if (service := owner()) is not None:
-                service._pump()
-
-        QTimer.singleShot(0, pump)  # pyright: ignore[reportUnknownMemberType]
+        self._pump()

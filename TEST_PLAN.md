@@ -174,6 +174,12 @@ These are the parts of the application the tests rely on. Names and behaviour mu
     - **It never searches the current directory.**
   - **`parse_ffmpeg_version`:** returns `(major, minor)`, or `None` for git builds.
   - **`is_supported_version`:** requires major ≥ 6, and `None` passes.
+- **`process`:**
+  - **`FfmpegProcess(argv, parent=None, *, timeout_s=None)`** has the signals `stdout(bytes)` and `finished(Outcome)`, and the methods `start()` and `cancel()`.
+  - **`Outcome(ending, exit_code, stdout, stderr)`:** `Ending` is `EXITED`, `FAILED_TO_START`, `CANCELLED` or `TIMED_OUT`. `exit_code` is set only for `EXITED`. `stderr` is the last 20 lines, decoded as UTF-8.
+  - **`finished` fires exactly once, always from the event loop**, never inside `start()` or `cancel()`. `cancel()` works before, during and after a run. `start()` twice raises `RuntimeError`.
+  - **After its outcome the object deletes itself**; its parent can go away at any moment.
+  - **`run_sync(argv, timeout_s=30) -> Completed`** blocks, and is for the CLI and start-up checks only.
 - **`runner`:**
   - **`CutStatus.{SUCCEEDED, FAILED, CANCELLED}`.**
   - **`CutResult(status, output, exit_code, stderr_tail)`.**
