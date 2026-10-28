@@ -55,7 +55,7 @@ uv run python -m clipper --self-test        # self-test OK
 - **Single-letter window shortcuts (Space, I, O, ←/→) while typing in a field:** QLineEdit takes them over via ShortcutOverride; covered by `test_letters_typed_in_a_field_are_not_shortcuts`.
 - **`is_supported_version(None)` accepts git builds:** documented decision (TEST_PLAN §5.3).
 - **`ffmpeg.exe`/`ffprobe.exe` in the repo root:** gitignored, and the locator never searches the current directory.
-- **Info dialog after every successful cut:** parity with the legacy app.
+- **Info dialog after every successful cut:** parity with the legacy app. *Reversed by #16 (tester feedback), plan 019.*
 - **`Session._update` assigns fields via `setattr` with string names:** small, fully covered by tests; not worth the churn.
 - **Fast-mode progress ignores the preroll before the keyframe:** cosmetic. Fix it in Phase 3 with `clip_duration = end − effective_start` once keyframes are loaded.
 - **`is_same_file` (disk stats) runs on every Session change, including handle drags:** microseconds on local disks. Revisit with a cache in `set_output`/`load` only if network-share users report stutter.
@@ -202,3 +202,13 @@ From 1.1.0 on, the backlog lives in GitHub Issues and its status on the [Clipper
 | The one unreproduced interpreter abort | #9 |
 
 Plan tables written from now on get an `Issue` column, and each plan's Status block names its issue (`- **Issue**: #N`).
+
+## From GitHub Issues (2026-10-28)
+
+Plans for issues on the board. The issue owns the status; this table keeps the history.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | TODO |
+
+- **019:** the owner decided there is no setting to bring the success dialog back.
