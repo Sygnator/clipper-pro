@@ -69,7 +69,7 @@ def plan_cut(
     if session.mode is CutMode.FAST_COPY:
         codec = ["-c", "copy", "-avoid_negative_ts", "make_zero"]
         # The copy starts at the keyframe before start, so the clip runs that much longer.
-        clip_duration = session.end - session.effective_start
+        clip_duration = duration + session.keyframe_lead
     else:
         codec = _accurate_codec_args(final.suffix.lower(), options or CutOptions())
     argv = (

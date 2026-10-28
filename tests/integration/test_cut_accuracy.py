@@ -105,6 +105,7 @@ def test_effective_start_shown_matches_the_fast_cut_output(
     s.load(src, session_mod.MediaInfo(info.duration, info.container, info.streams, keyframes))
     s.set_range(5.0, 8.0)
     predicted = s.effective_start
+    assert predicted is not None
     out = cut(qtbot, tools, src, 5.0, 8.0, session_mod.CutMode.FAST_COPY, tmp_path / f"eff.{name}")
     assert media.matching_source_time(tools, out, src, around=predicted) == pytest.approx(
         predicted, abs=ONE_FRAME

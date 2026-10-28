@@ -132,15 +132,10 @@ def test_plain_wheel_scrolls_when_zoomed(setup) -> None:
 
 @pytest.mark.phase(3)
 @pytest.mark.req("F18", "A11")
-def test_keyframes_and_effective_start_are_shown_in_fast_mode(harness) -> None:
+def test_keyframes_are_shown(harness) -> None:
     h = harness()
     h.load(10, keyframes=(0.0, 2.0, 4.0, 6.0, 8.0))
-    timeline = h.child("timeline")
-    assert timeline.keyframes() == (0.0, 2.0, 4.0, 6.0, 8.0)
-    h.session.set_start(5.0)
-    assert timeline.effective_start() == 4.0
-    h.session.set_mode(session_mod.CutMode.ACCURATE)
-    assert timeline.effective_start() is None
+    assert h.child("timeline").keyframes() == (0.0, 2.0, 4.0, 6.0, 8.0)
 
 
 @pytest.mark.phase(3)

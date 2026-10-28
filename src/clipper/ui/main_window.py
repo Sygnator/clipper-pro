@@ -867,10 +867,11 @@ class MainWindow(QMainWindow):
         self._refresh_actions()
 
     def _effective_start_text(self) -> str:
-        effective = self.timeline.effective_start()
-        if effective is None or self.session.start - effective < 0.001:
+        lead = self.session.keyframe_lead
+        if not lead:
             return ""
-        return self.tr("Fast cut starts at {time} (keyframe)").format(time=format_time(effective))
+        effective = format_time(self.session.start - lead)
+        return self.tr("Fast cut starts at {time} (keyframe)").format(time=effective)
 
     def _media_summary(self) -> str:
         media = self.session.media
@@ -922,7 +923,7 @@ class MainWindow(QMainWindow):
         self.settings_action.setEnabled(not running)  # a restart must not interrupt a cut
         for widget in (self.output_edit, self.save_as_button, self.mode_combo):
             widget.setEnabled(loaded and not running)
-        self.snap_check.setEnabled(not running and self.timeline.effective_start() is not None)
+        self.snap_check.setEnabled(not running and self.session.effective_start is not None)
         for widget in (
             self.start_edit,
             self.end_edit,

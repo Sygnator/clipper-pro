@@ -27,8 +27,12 @@ A frame that decodes without reference to earlier frames. Fast cuts can start on
 _Avoid_: I-frame, sync point
 
 **Effective start**:
-Where a Fast cut actually begins: the last Keyframe at or before the in-point.
+Where a Fast cut actually begins: the last Keyframe at or before the in-point. It is unknown until the Keyframes are found, and an Accurate cut has none, because it begins at the in-point.
 _Avoid_: real start, snapped start
+
+**Keyframe lead**:
+How much earlier than the in-point a Fast cut begins (in-point minus Effective start). Below 1 ms it counts as none.
+_Avoid_: preroll, offset
 
 ### Cutting
 

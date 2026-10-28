@@ -645,7 +645,6 @@ def test_keyframes_arrive_in_the_background_and_predict_the_fast_start(harness) 
 
     h.keyframer.succeed((0.0, 2.0, 4.0, 6.0, 8.0))
     assert timeline.keyframes() == (0.0, 2.0, 4.0, 6.0, 8.0)
-    assert timeline.effective_start() == 4.0
     assert "00:00:04.000" in label.text()
     commit(h.child("startEdit"), "4")
     assert label.text() == ""  # starting on a keyframe: nothing to warn about
