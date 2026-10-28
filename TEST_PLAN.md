@@ -282,7 +282,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | A5 | Output can't be the source file, under any spelling | RP App. A | 1 | auto |
 | A6 | Timestamps never show `60` in a field; FFmpeg gets plain seconds | RP App. A | 1 | auto |
 | A7 | FFmpeg output decoded as UTF-8; no reader threads that can die and stall the pipe | RP App. A | 1 | auto |
-| A8 | No console window flashes from FFmpeg or ffprobe in the windowed build | RP App. A | 4 | manual |
+| A8 | No console window flashes from FFmpeg or ffprobe in the windowed build | RP App. A | 4 | manual (scripted) |
 | A9 | Probe never blocks the UI; probe errors include stderr | RP App. A | 1 | auto |
 | A10 | Platform-correct executable names; the warning lists the real search locations | RP App. A | 1 | auto |
 | A11 | Keyframe snapping in Fast mode is predicted and shown before cutting | RP App. A | 3 | auto |
@@ -297,7 +297,7 @@ Sources: BP = `BLUEPRINT.md`, RP = `REBUILD_PLAN.md`.
 
 ## 7. What the suite does **not** automate
 
-- **A8 (console windows):** the flash is visible only in the frozen, windowed build on a real desktop. It's checked by hand on every release candidate. If it ever appears, the fix is `CREATE_NO_WINDOW` through `QProcess.setCreateProcessArgumentsModifier`. At that point, add a unit test that asserts the flag is set.
+- **A8 (console windows):** the flash is visible only in the frozen, windowed build on a real desktop. It's scripted, and run by hand on every release candidate: `scripts/check_console_flash.py` watches for new console windows while a control run (which must be caught), the built app's `--self-test` and its GUI opening a video with thumbnails on run. It needs a real desktop session, so it isn't part of CI. If a flash ever appears, the fix is `CREATE_NO_WINDOW` through `QProcess.setCreateProcessArgumentsModifier`. At that point, add a unit test that asserts the flag is set.
 - **N3:** visual and environment checks from `REBUILD_PLAN.md` §7, run with `docs/release-checklist.md`.
 - **Playback quality of `QtPlayer`:** UI tests use `FakePlayer`. The real adapter's seek and frame-step accuracy is measured in Phase 2 (`REBUILD_PLAN.md` §9). If it misses by more than one frame, a libmpv adapter replaces it behind the same protocol.
 

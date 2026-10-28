@@ -33,7 +33,7 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 
 ## Desktop integration (Phase 4)
 
-- [ ] **No console window flashes** while a video is probed, while keyframes and thumbnails load, or during Fast and Accurate cuts. (A8)
+- [ ] **No console window flashes** while a video is probed, while keyframes and thumbnails load, or during Fast and Accurate cuts. (A8) Run `uv run python scripts/check_console_flash.py` (it checks `dist\ClipperPro`; pass another build folder as an argument) with every Clipper Pro window closed, and don't touch the desktop while it runs. The app window opens for about 12 seconds. It must end with `A8: PASS`: the control run must catch a console window, and the `--self-test` and GUI runs must show none. If the script can't run, check by eye instead: open a video with thumbnails on, then make a Fast and an Accurate cut, and watch for a black window.
 - [ ] The installer runs without an admin prompt, adds a Start menu entry and, with the Explorer task ticked, adds "Open in Clipper Pro" for .mp4 .mov .mkv .avi .webm .m4v. On Windows 11 the entry is under "Show more options". (N3)
 - [ ] "Open with" lists Clipper Pro for those types, without becoming the default player.
 - [ ] Selecting 3 videos and choosing "Open in Clipper Pro" opens exactly **one** window, which shows the file you right-clicked. Try right-clicking the first, middle and last of them. (F19)
