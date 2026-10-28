@@ -211,6 +211,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 |------|-------|-------|----------|--------|------------|--------|
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
+| [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | TODO |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -232,3 +233,10 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py` and `test_runner.py` passed every time (46 passed each), with no interpreter abort.
   - `test_runner.py`, `test_probe.py` and `test_prober.py` are unchanged.
   - **Plan errata:** the done criterion `git grep "QTimer.singleShot|weakref|_pump_later"` can't come back empty. `ThumbnailService._deliver_later` (thumbnails.py:144) still uses `QTimer.singleShot`, and Step 5 keeps it on purpose. `weakref` and `_pump_later` are gone.
+- **021 (planned 2026-10-28 against `1a89677`):** it combines #26 (follow-ups from the code-quality review of PR #25) with the cache-key half of candidate 04 from the architecture review behind #23. The design was decided while planning, from the code, with no open questions for the owner:
+  - `probe_result(outcome, parse)` is total: a cancelled run maps to "ffprobe failed", and `KeyframeProber` drops it by generation before it reaches a callback;
+  - the probers keep no set of processes. A process owned only by its Qt parent survives `gc.collect()` and reports; this was checked with 20 runs while planning;
+  - `dispose_later` becomes private to `process.py`;
+  - `FileIdentity` is a NamedTuple, so tuple unpacking keeps working during the change.
+
+  Six job-layer tests in `test_probe.py` move to the probers in `test_prober.py`; `test_thumbnails.py`, `test_process.py` and `test_runner.py` must pass unchanged. Left for the owner: the keyframe cache is never pruned (only thumbnails are, `main.py:310-312`).
