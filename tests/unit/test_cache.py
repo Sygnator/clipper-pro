@@ -58,3 +58,28 @@ def test_file_identity_follows_size_and_mtime(tmp_path: Path) -> None:
     assert first is not None and first[1] == 4
     os.utime(video, ns=(10**9, 10**9))
     assert cache.file_identity(video) != first
+
+
+@pytest.mark.req("F18")
+def test_file_identity_is_the_same_for_two_paths_to_one_file(tmp_path: Path) -> None:
+    video = tmp_path / "film.mp4"
+    video.write_bytes(b"1234")
+    (tmp_path / "sub").mkdir()
+    assert cache.file_identity(tmp_path / "sub" / ".." / "film.mp4") == cache.file_identity(video)
+
+
+@pytest.mark.req("F18")
+def test_derived_key_is_stable_and_sensitive_to_every_input() -> None:
+    identity = cache.FileIdentity("a.mp4", 1, 2)
+    key = cache.derived_key("thumbnail", identity, 5000, 72)
+    assert key == cache.derived_key("thumbnail", identity, 5000, 72)
+    assert key.isalnum() and len(key) == 32
+    others = [
+        cache.derived_key("keyframes", identity, 5000, 72),
+        cache.derived_key("thumbnail", identity._replace(path="b.mp4"), 5000, 72),
+        cache.derived_key("thumbnail", identity._replace(size=3), 5000, 72),
+        cache.derived_key("thumbnail", identity._replace(mtime_ns=3), 5000, 72),
+        cache.derived_key("thumbnail", identity, 5001, 72),
+        cache.derived_key("thumbnail", identity, 5000, 96),
+    ]
+    assert key not in others

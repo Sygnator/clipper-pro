@@ -7,7 +7,6 @@ GOP. At most ``max_processes`` run at once; the rest wait in a queue.
 
 from __future__ import annotations
 
-import os
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
-from clipper.core.cache import DiskCache, digest, file_identity
+from clipper.core.cache import DiskCache, FileIdentity, derived_key, file_identity
 from clipper.core.ffmpeg.process import FfmpegProcess, Outcome
 from clipper.core.timecode import ffmpeg_seconds
 
@@ -32,11 +31,9 @@ def thumbnail_argv(ffmpeg: Path, source: Path, t: float, height: int) -> list[st
     ]  # fmt: skip
 
 
-def cache_key(source: Path, size: int, mtime_ns: int, t: float, height: int) -> str:
+def cache_key(identity: FileIdentity, t: float, height: int) -> str:
     """Identifies one tile of one version of a file. Times are compared to the millisecond."""
-    return digest(
-        "thumbnail", os.path.normcase(str(source)), size, mtime_ns, round(t * 1000), height
-    )
+    return derived_key("thumbnail", identity, round(t * 1000), height)
 
 
 @dataclass(frozen=True)
@@ -69,11 +66,11 @@ class ThumbnailService(QObject):
         self._disk = DiskCache(cache_dir) if cache_dir is not None else None
         self._max_processes = max(1, max_processes)
         self._pending: OrderedDict[str, _Request] = OrderedDict()
-        self._running: dict[str, FfmpegProcess] = {}
-        self._stopping: set[FfmpegProcess] = set()  # killed by cancel_all, not yet exited
+        # each launched run and its generation, until its outcome arrives
+        self._live: dict[FfmpegProcess, tuple[_Request, int]] = {}
         self._memory: OrderedDict[str, QImage] = OrderedDict()
         self._failed: set[str] = set()
-        self._identities: dict[Path, tuple[str, int, int] | None] = {}
+        self._identities: dict[Path, FileIdentity | None] = {}
         self._generation = 0
         self.processes_started = 0
         self.max_concurrent_seen = 0
@@ -81,7 +78,7 @@ class ThumbnailService(QObject):
     @property
     def idle(self) -> bool:
         """Nothing queued and no FFmpeg running."""
-        return not self._pending and self._busy() == 0
+        return not self._pending and not self._live
 
     # ------------------------------------------------------------------ requests
     def request(self, source: Path, t: float, height: int) -> None:
@@ -90,9 +87,8 @@ class ThumbnailService(QObject):
         identity = self._identities[source]
         if identity is None:
             return
-        _, size, mtime_ns = identity
-        key = cache_key(source, size, mtime_ns, t, height)
-        if key in self._failed or key in self._running or key in self._pending:
+        key = cache_key(identity, t, height)
+        if key in self._failed or self._in_flight(key) or key in self._pending:
             return
         image = self._cached(key)
         if image is not None:
@@ -110,10 +106,8 @@ class ThumbnailService(QObject):
         self._generation += 1
         self._pending.clear()
         self._identities.clear()
-        for process in self._running.values():
-            self._stopping.add(process)
-            process.cancel()
-        self._running.clear()
+        for process in self._live:
+            process.cancel()  # its outcome arrives later and is dropped as stale
 
     # ------------------------------------------------------------------ cache
     def _cached(self, key: str) -> QImage | None:
@@ -145,12 +139,16 @@ class ThumbnailService(QObject):
 
     # ------------------------------------------------------------------ processes
     def _pump(self) -> None:
-        while self._pending and self._busy() < self._max_processes:
+        while self._pending and len(self._live) < self._max_processes:
             _, request = self._pending.popitem(last=False)
             self._launch(request)
 
-    def _busy(self) -> int:
-        return len(self._running) + len(self._stopping)
+    def _in_flight(self, key: str) -> bool:
+        """A current run is making this tile. Runs stopped by cancel_all don't count."""
+        return any(
+            request.key == key and generation == self._generation
+            for request, generation in self._live.values()
+        )
 
     def _launch(self, request: _Request) -> None:
         process = FfmpegProcess(
@@ -158,27 +156,18 @@ class ThumbnailService(QObject):
             self,
             timeout_s=THUMBNAIL_TIMEOUT_S,
         )
-        generation = self._generation
 
         def on_finished(outcome: Outcome) -> None:
-            self._on_finished(request, process, outcome, generation)
+            self._on_finished(process, outcome)
 
         process.finished.connect(on_finished)
-        self._running[request.key] = process
+        self._live[process] = (request, self._generation)
         self.processes_started += 1
-        self.max_concurrent_seen = max(self.max_concurrent_seen, self._busy())
+        self.max_concurrent_seen = max(self.max_concurrent_seen, len(self._live))
         process.start()
 
-    def _on_finished(
-        self,
-        request: _Request,
-        process: FfmpegProcess,
-        outcome: Outcome,
-        generation: int,
-    ) -> None:
-        if self._running.get(request.key) is process:
-            del self._running[request.key]
-        self._stopping.discard(process)
+    def _on_finished(self, process: FfmpegProcess, outcome: Outcome) -> None:
+        request, generation = self._live.pop(process)
         if generation == self._generation:
             image = QImage.fromData(outcome.stdout) if outcome.succeeded else QImage()
             if image.isNull():

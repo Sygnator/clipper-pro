@@ -6,7 +6,9 @@ import pytest
 
 from tests.support.phase import require
 
+cache = require("clipper.core.cache", phase=3)
 thumbnails = require("clipper.core.ffmpeg.thumbnails", phase=3)
+FileIdentity = cache.FileIdentity
 
 
 @pytest.mark.req("F18")
@@ -25,15 +27,16 @@ def test_thumbnail_argv_seeks_one_frame_to_png_on_stdout(tmp_path: Path) -> None
 
 @pytest.mark.req("F18")
 def test_cache_key_is_stable_and_sensitive_to_every_input(tmp_path: Path) -> None:
-    base = dict(source=tmp_path / "a.mp4", size=1000, mtime_ns=123, t=5.0, height=72)
-    key = thumbnails.cache_key(**base)
-    assert key == thumbnails.cache_key(**base)
+    identity = FileIdentity(str(tmp_path / "a.mp4"), 1000, 123)
+    key = thumbnails.cache_key(identity, 5.0, 72)
+    assert key == thumbnails.cache_key(identity, 5.0, 72)
+    assert key == thumbnails.cache_key(identity, 5.0001, 72)  # compared to the millisecond
     assert key.isalnum() and len(key) >= 16  # safe as a file name
-    for field, other in [
-        ("source", tmp_path / "b.mp4"),
-        ("size", 1001),
-        ("mtime_ns", 124),
-        ("t", 5.04),
-        ("height", 96),
-    ]:
-        assert thumbnails.cache_key(**{**base, field: other}) != key, field
+    others = [
+        thumbnails.cache_key(identity._replace(path=str(tmp_path / "b.mp4")), 5.0, 72),
+        thumbnails.cache_key(identity._replace(size=1001), 5.0, 72),
+        thumbnails.cache_key(identity._replace(mtime_ns=124), 5.0, 72),
+        thumbnails.cache_key(identity, 5.04, 72),
+        thumbnails.cache_key(identity, 5.0, 96),
+    ]
+    assert key not in others

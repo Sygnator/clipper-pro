@@ -211,7 +211,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 |------|-------|-------|----------|--------|------------|--------|
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
-| [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | TODO |
+| [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -240,3 +240,9 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - `FileIdentity` is a NamedTuple, so tuple unpacking keeps working during the change.
 
   Six job-layer tests in `test_probe.py` move to the probers in `test_prober.py`; `test_thumbnails.py`, `test_process.py` and `test_runner.py` must pass unchanged. Left for the owner: the keyframe cache is never pruned (only thumbnails are, `main.py:310-312`).
+- **021 execution notes (2026-10-28):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step, and there were no deviations. The new Prober tests were appended after the keyframe tests, which is only an ordering choice.
+  - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 479 passed / 5 skipped (472 baseline, −6 moved out of `test_probe.py`, +5 in `test_prober.py`, +2 in `test_cache.py`, +6 in `test_probe_parsing.py`), self-test OK.
+  - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py`, `test_probe.py` and `test_runner.py` passed every time (62 passed, 1 skipped each), with no interpreter abort.
+  - `test_thumbnails.py`, `test_process.py`, `test_runner.py`, `main.py`, `src/clipper/ui` and `tests/support` are unchanged.
+  - Note for executors: `CLIPPER_FFMPEG_DIR` pointed at the repository root breaks `test_self_test_cli.py` (library isolation). The default FFmpeg discovery needs no variable.

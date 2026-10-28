@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.support.phase import require
 
 probe = require("clipper.core.ffmpeg.probe", phase=1)
+process = require("clipper.core.ffmpeg.process", phase=1)
 ProbeError = probe.ProbeError
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "probe"
@@ -156,3 +158,42 @@ def test_keyframes_argv(tmp_path: Path) -> None:
     assert argv[argv.index("-show_entries") + 1] == "packet=pts_time,flags"
     assert argv[argv.index("-select_streams") + 1] == "v:0"
     assert "-skip_frame" not in argv  # packet scan, no decoding
+
+
+def outcome(ending: str, exit_code: int | None, stdout: bytes, stderr: str = "") -> Any:
+    return process.Outcome(process.Ending[ending], exit_code, stdout, stderr)
+
+
+@pytest.mark.req("F4", "A9")
+def test_probe_result_parses_a_successful_run() -> None:
+    done = outcome("EXITED", 0, b"0.000000,K_\n2.000000,K_\n1.000000,__\n")
+    assert probe.probe_result(done, probe.parse_keyframes_csv) == (0.0, 2.0)
+
+
+@pytest.mark.req("F4", "A9")
+@pytest.mark.parametrize(
+    ("ending", "exit_code", "message"),
+    [
+        ("EXITED", 1, "ffprobe failed"),
+        ("FAILED_TO_START", None, "ffprobe failed"),
+        ("TIMED_OUT", None, "ffprobe timed out"),
+        ("CANCELLED", None, "ffprobe failed"),
+    ],
+)
+def test_probe_result_reports_a_failed_run_with_its_stderr(
+    ending: str, exit_code: int | None, message: str
+) -> None:
+    result = probe.probe_result(outcome(ending, exit_code, b"", "zażółć: No such file"), str)
+    assert isinstance(result, ProbeError)
+    assert str(result) == message
+    assert result.stderr == "zażółć: No such file"
+
+
+@pytest.mark.req("F4", "A9")
+def test_probe_result_keeps_the_parser_message_and_adds_stderr() -> None:
+    result = probe.probe_result(
+        outcome("EXITED", 0, b"not json", "a warning"), probe.parse_probe_json
+    )
+    assert isinstance(result, ProbeError)
+    assert "not JSON" in str(result)
+    assert result.stderr == "a warning"
