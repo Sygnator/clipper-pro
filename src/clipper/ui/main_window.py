@@ -18,7 +18,6 @@ from PySide6.QtGui import (
     QDragEnterEvent,
     QDropEvent,
     QKeySequence,
-    QShortcut,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,6 +29,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QProgressBar,
     QPushButton,
     QSizePolicy,
@@ -48,6 +48,7 @@ from clipper.core.ffmpeg.runner import CutResult, CutStatus
 from clipper.core.session import CutMode, MediaInfo, Problem, Session
 from clipper.core.timecode import TimecodeError, format_time, parse_time
 from clipper.player.base import Player, SignalAttr
+from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
 from clipper.ui.theme import ThemeTokens, tokens_for
 from clipper.ui.timeline import ThumbnailSource, TimelineWidget
 
@@ -98,6 +99,20 @@ Keyframer = Callable[
 ]
 
 
+def plain(text: str) -> str:
+    """A menu label without its mnemonic and trailing ellipsis."""
+    return text.replace("&", "").removesuffix("…")
+
+
+def keys(action: QAction) -> str:
+    """The action's main shortcut, written the way menus show it but with arrows as ←/→."""
+    native = QKeySequence.SequenceFormat.NativeText
+    text = action.shortcut().toString(native)
+    for key, arrow in ((Qt.Key.Key_Left, "←"), (Qt.Key.Key_Right, "→")):
+        text = text.replace(QKeySequence(key).toString(native), arrow)
+    return text
+
+
 def named[W: QWidget](widget: W, name: str) -> W:
     """Set the objectName that tests and stylesheets use to find a widget."""
     widget.setObjectName(name)
@@ -137,14 +152,14 @@ class MainWindow(QMainWindow):
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
         self._saved_output: Path | None = None
+        self._shortcuts_dialog: ShortcutsDialog | None = None
 
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
         self._apply_style()
         self.setMinimumSize(720, 560)
+        self._build_menus()  # first: the widgets' hints name the actions' shortcuts
         self._build()
-        self._build_menus()
-        self._install_shortcuts()
 
         session.subscribe(self._refresh)
         player.position_changed.connect(self._on_player_position)
@@ -171,7 +186,7 @@ class MainWindow(QMainWindow):
         # --- source row
         source_row = QHBoxLayout()
         self.open_button = named(QPushButton(self.tr("Open video…")), "openButton")
-        self.open_button.setToolTip(self.tr("Open a video file (Ctrl+O)"))
+        self.open_button.setToolTip(self._hint(self.tr("Open a video file"), self.open_action))
         self.open_button.clicked.connect(self._choose_source)
         self.source_label = named(QLabel(self.tr("No video loaded")), "sourceLabel")
         self.source_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -184,7 +199,14 @@ class MainWindow(QMainWindow):
         # --- preview: a drop hint until something is loaded
         self.preview = QStackedWidget()
         self.drop_hint = named(
-            QLabel(self.tr("Drop a video file here\nor click “Open video…”")), "dropHint"
+            QLabel(
+                self.tr("Drop a video file here\nor click “Open video…”")
+                + "\n\n"
+                + self.tr("Press {key} to see the keyboard shortcuts").format(
+                    key=keys(self.shortcuts_action)
+                )
+            ),
+            "dropHint",
         )
         self.drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.addWidget(self.drop_hint)
@@ -197,19 +219,19 @@ class MainWindow(QMainWindow):
         style = self.style()
         self.back_button = self._tool_button(
             style.standardIcon(QStyle.StandardPixmap.SP_MediaSeekBackward),
-            self.tr("Previous frame (←)"),
+            self._hint(self.tr("Previous frame"), self.frame_back_action),
             lambda: self.player.step_frame(-1),
             "frameBackButton",
         )
         self.play_button = self._tool_button(
             style.standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
-            self.tr("Play/pause (Space)"),
+            self._hint(self.tr("Play/pause"), self.play_action),
             self._toggle_play,
             "playButton",
         )
         self.forward_button = self._tool_button(
             style.standardIcon(QStyle.StandardPixmap.SP_MediaSeekForward),
-            self.tr("Next frame (→)"),
+            self._hint(self.tr("Next frame"), self.frame_forward_action),
             lambda: self.player.step_frame(1),
             "frameForwardButton",
         )
@@ -228,9 +250,15 @@ class MainWindow(QMainWindow):
         range_grid = QGridLayout()
         self.start_edit = self._time_edit("startEdit")
         self.end_edit = self._time_edit("endEdit")
-        set_start = named(QPushButton(self.tr("Set to playhead (I)")), "setStartButton")
+        set_start = named(
+            QPushButton(self._hint(self.tr("Set to playhead"), self.set_start_action)),
+            "setStartButton",
+        )
         set_start.clicked.connect(self._set_start_at_playhead)
-        set_end = named(QPushButton(self.tr("Set to playhead (O)")), "setEndButton")
+        set_end = named(
+            QPushButton(self._hint(self.tr("Set to playhead"), self.set_end_action)),
+            "setEndButton",
+        )
         set_end.clicked.connect(self._set_end_at_playhead)
         self.length_label = named(QLabel(), "lengthLabel")
         self.effective_start_label = named(QLabel(), "effectiveStartLabel")
@@ -333,34 +361,152 @@ class MainWindow(QMainWindow):
         self.resize(1000, 760)
 
     def _build_menus(self) -> None:
-        def action(text: str, name: str, slot: Callable[[], object], shortcut: str = "") -> QAction:
+        # Every shortcut lives on a menu action, so the menus, the hints and the
+        # shortcuts window all show the same keys. The actions stay enabled: their
+        # slots ignore what doesn't apply, and a disabled one would let Space fall
+        # through to the focused button.
+        def action(
+            text: str,
+            name: str,
+            slot: Callable[[], object],
+            *shortcuts: str | QKeySequence.StandardKey,
+        ) -> QAction:
             act = QAction(text, self)
             act.setObjectName(name)
-            if shortcut:
-                act.setShortcut(QKeySequence(shortcut))
+            act.setShortcuts([QKeySequence(s) for s in shortcuts])
             act.triggered.connect(slot)
             return act
 
-        file_menu = self.menuBar().addMenu(self.tr("&File"))
-        self.open_action = action(self.tr("&Open video…"), "openAction", self._choose_source)
-        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
+        def menu(title: str, *actions: QAction | None) -> QMenu:
+            added = self.menuBar().addMenu(title)
+            for act in actions:
+                if act is None:
+                    added.addSeparator()
+                else:
+                    added.addAction(act)
+            return added
+
+        self.open_action = action(
+            self.tr("&Open video…"),
+            "openAction",
+            self._choose_source,
+            QKeySequence.StandardKey.Open,
+        )
         self.settings_action = action(
             self.tr("&Settings…"), "settingsAction", self.settings_requested.emit, "Ctrl+,"
         )
-        file_menu.addAction(self.open_action)
-        file_menu.addAction(self.settings_action)
-        file_menu.addSeparator()
-        file_menu.addAction(action(self.tr("&Quit"), "quitAction", self.close, "Ctrl+Q"))
+        quit_action = action(self.tr("&Quit"), "quitAction", self.close, "Ctrl+Q")
 
-        help_menu = self.menuBar().addMenu(self.tr("&Help"))
-        help_menu.addAction(
-            action(
-                self.tr("Open the &log folder"), "logFolderAction", self.log_folder_requested.emit
+        self.play_action = action(self.tr("&Play/pause"), "playAction", self._toggle_play, "Space")
+        self.frame_back_action = action(
+            self.tr("P&revious frame"),
+            "frameBackAction",
+            lambda: self.player.step_frame(-1),
+            "Left",
+        )
+        self.frame_forward_action = action(
+            self.tr("&Next frame"), "frameForwardAction", lambda: self.player.step_frame(1), "Right"
+        )
+        back_action = action(
+            self.tr("&Back 1 second"), "backAction", lambda: self._seek_by(-1.0), "Shift+Left"
+        )
+        forward_action = action(
+            self.tr("&Forward 1 second"), "forwardAction", lambda: self._seek_by(1.0), "Shift+Right"
+        )
+        to_start_action = action(
+            self.tr("Go to the &start"),
+            "toStartAction",
+            lambda: self._seek_to_bound(self.session.start),
+            "Home",
+        )
+        to_end_action = action(
+            self.tr("Go to the &end"),
+            "toEndAction",
+            lambda: self._seek_to_bound(self.session.end),
+            "End",
+        )
+
+        self.set_start_action = action(
+            self.tr("Set the &start at the playhead"),
+            "setStartAction",
+            self._set_start_at_playhead,
+            "I",
+        )
+        self.set_end_action = action(
+            self.tr("Set the &end at the playhead"), "setEndAction", self._set_end_at_playhead, "O"
+        )
+        # Ctrl+Enter comes first, so it's the one menus show; Ctrl+Return is the main Enter key.
+        self.cut_action = action(
+            self.tr("&Cut"), "cutAction", self.start_cut, "Ctrl+Enter", "Ctrl+Return"
+        )
+        cancel_action = action(self.tr("C&ancel the cut"), "cancelAction", self._cancel, "Esc")
+
+        self.shortcuts_action = action(
+            self.tr("&Keyboard shortcuts"), "shortcutsAction", self._show_shortcuts, "F1"
+        )
+        log_action = action(
+            self.tr("Open the &log folder"), "logFolderAction", self.log_folder_requested.emit
+        )
+        about_action = action(
+            self.tr("&About Clipper Pro"), "aboutAction", self.about_requested.emit
+        )
+
+        self._menus = (
+            menu(self.tr("&File"), self.open_action, self.settings_action, None, quit_action),
+            menu(
+                self.tr("&Playback"),
+                self.play_action,
+                self.frame_back_action,
+                self.frame_forward_action,
+                back_action,
+                forward_action,
+                None,
+                to_start_action,
+                to_end_action,
+            ),
+            menu(
+                self.tr("&Clip"),
+                self.set_start_action,
+                self.set_end_action,
+                None,
+                self.cut_action,
+                cancel_action,
+            ),
+            menu(self.tr("&Help"), self.shortcuts_action, None, log_action, about_action),
+        )
+
+    def _hint(self, text: str, action: QAction) -> str:
+        return f"{text} ({keys(action)})"
+
+    def shortcut_sections(self) -> list[Section]:
+        """What the shortcuts window lists: each menu's shortcuts, then the mouse."""
+        sections: list[Section] = []
+        for menu in self._menus:
+            rows = [
+                (keys(a), plain(a.text())) for a in menu.actions() if not a.shortcut().isEmpty()
+            ]
+            if rows:
+                sections.append((plain(menu.title()), rows))
+        sections.append(
+            (
+                self.tr("Mouse on the timeline"),
+                [
+                    (self.tr("Click or drag"), self.tr("Move the playhead")),
+                    (self.tr("Drag a handle"), self.tr("Move the start or the end")),
+                    (self.tr("Ctrl+wheel"), self.tr("Zoom in or out")),
+                    (self.tr("Wheel"), self.tr("Scroll when zoomed in")),
+                ],
             )
         )
-        help_menu.addAction(
-            action(self.tr("&About Clipper Pro"), "aboutAction", self.about_requested.emit)
-        )
+        return sections
+
+    def _show_shortcuts(self) -> None:
+        # Not modal, so it can stay open as a cheat sheet next to the window.
+        if self._shortcuts_dialog is None:
+            self._shortcuts_dialog = ShortcutsDialog(self.shortcut_sections(), self)
+        self._shortcuts_dialog.show()
+        self._shortcuts_dialog.raise_()
+        self._shortcuts_dialog.activateWindow()
 
     def _tool_button(self, icon: Any, tip: str, slot: Callable[[], None], name: str) -> QToolButton:
         button = named(QToolButton(), name)
@@ -378,24 +524,6 @@ class MainWindow(QMainWindow):
         edit.setProperty("invalid", False)
         edit.editingFinished.connect(lambda: self._on_time_edited(edit))
         return edit
-
-    def _install_shortcuts(self) -> None:
-        bindings: list[tuple[QKeySequence | QKeySequence.StandardKey | str, Callable[[], None]]] = [
-            (QKeySequence(Qt.Key.Key_Space), self._toggle_play),
-            (QKeySequence(Qt.Key.Key_Right), lambda: self.player.step_frame(1)),
-            (QKeySequence(Qt.Key.Key_Left), lambda: self.player.step_frame(-1)),
-            ("Shift+Right", lambda: self._seek_by(1.0)),
-            ("Shift+Left", lambda: self._seek_by(-1.0)),
-            (QKeySequence(Qt.Key.Key_I), self._set_start_at_playhead),
-            (QKeySequence(Qt.Key.Key_O), self._set_end_at_playhead),
-            (QKeySequence(Qt.Key.Key_Home), lambda: self._seek_to_bound(self.session.start)),
-            (QKeySequence(Qt.Key.Key_End), lambda: self._seek_to_bound(self.session.end)),
-            (QKeySequence(Qt.Key.Key_Escape), self._cancel),
-            ("Ctrl+Return", self.start_cut),
-            ("Ctrl+Enter", self.start_cut),
-        ]
-        for key, slot in bindings:
-            QShortcut(QKeySequence(key), self).activated.connect(slot)
 
     # ================================================================== loading
     def _choose_source(self) -> None:
@@ -787,7 +915,7 @@ class MainWindow(QMainWindow):
         loaded = self.session.source is not None
         reason = self._blocking_reason()
         self.cut_button.setEnabled(not running and reason is None)
-        self.cut_button.setToolTip(reason or self.tr("Cut the clip (Ctrl+Enter)"))
+        self.cut_button.setToolTip(reason or self._hint(self.tr("Cut the clip"), self.cut_action))
         self.cancel_button.setEnabled(running)
         self.open_button.setEnabled(not running)
         self.open_action.setEnabled(not running)

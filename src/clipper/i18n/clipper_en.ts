@@ -56,342 +56,458 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../ui/main_window.py" line="174"/>
+        <location filename="../ui/main_window.py" line="188"/>
         <source>Open video…</source>
         <translation>Open video…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="175"/>
-        <source>Open a video file (Ctrl+O)</source>
-        <translation>Open a video file (Ctrl+O)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="177"/>
+        <location filename="../ui/main_window.py" line="191"/>
         <source>No video loaded</source>
         <translation>No video loaded</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="188"/>
+        <location filename="../ui/main_window.py" line="204"/>
         <source>Drop a video file here
 or click “Open video…”</source>
         <translation>Drop a video file here
 or click “Open video…”</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="201"/>
-        <source>Previous frame (←)</source>
-        <translation>Previous frame (←)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="207"/>
-        <source>Play/pause (Space)</source>
-        <translation>Play/pause (Space)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="213"/>
-        <source>Next frame (→)</source>
-        <translation>Next frame (→)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="232"/>
-        <source>Set to playhead (I)</source>
-        <translation>Set to playhead (I)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="234"/>
-        <source>Set to playhead (O)</source>
-        <translation>Set to playhead (O)</translation>
-    </message>
-    <message>
-        <location filename="../ui/main_window.py" line="243"/>
+        <location filename="../ui/main_window.py" line="270"/>
         <source>A lossless copy can only start at a keyframe, so the clip will begin a little before the start point. Use Accurate mode to start exactly.</source>
         <translation>A lossless copy can only start at a keyframe, so the clip will begin a little before the start point. Use Accurate mode to start exactly.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="244"/>
+        <location filename="../ui/main_window.py" line="271"/>
         <source>Start:</source>
         <translation>Start:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="247"/>
+        <location filename="../ui/main_window.py" line="274"/>
         <source>End:</source>
         <translation>End:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="259"/>
+        <location filename="../ui/main_window.py" line="286"/>
         <source>Where to save the clip</source>
         <translation>Where to save the clip</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="261"/>
+        <location filename="../ui/main_window.py" line="288"/>
         <source>Save as…</source>
         <translation>Save as…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="264"/>
+        <location filename="../ui/main_window.py" line="291"/>
         <source>Fast (lossless copy)</source>
         <translation>Fast (lossless copy)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="265"/>
+        <location filename="../ui/main_window.py" line="292"/>
         <source>Accurate (re-encode)</source>
         <translation>Accurate (re-encode)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="271"/>
+        <location filename="../ui/main_window.py" line="298"/>
         <source>No quality loss and very fast, but the clip starts at the keyframe before the start point.</source>
         <translation>No quality loss and very fast, but the clip starts at the keyframe before the start point.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="276"/>
+        <location filename="../ui/main_window.py" line="303"/>
         <source>Starts exactly at the start point, but re-encodes the video (slower).</source>
         <translation>Starts exactly at the start point, but re-encodes the video (slower).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="280"/>
+        <location filename="../ui/main_window.py" line="307"/>
         <source>Snap start to keyframes</source>
         <translation>Snap start to keyframes</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="286"/>
+        <location filename="../ui/main_window.py" line="313"/>
         <source>While dragging, the start handle jumps to nearby keyframes, so a fast cut starts exactly where you see it.</source>
         <translation>While dragging, the start handle jumps to nearby keyframes, so a fast cut starts exactly where you see it.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="288"/>
+        <location filename="../ui/main_window.py" line="315"/>
         <source>Output file:</source>
         <translation>Output file:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="292"/>
+        <location filename="../ui/main_window.py" line="319"/>
         <source>Mode:</source>
         <translation>Mode:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="310"/>
+        <location filename="../ui/main_window.py" line="337"/>
         <source>Cut</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="313"/>
+        <location filename="../ui/main_window.py" line="340"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="324"/>
+        <location filename="../ui/main_window.py" line="351"/>
         <source>Show in folder</source>
         <translation>Show in folder</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="326"/>
+        <location filename="../ui/main_window.py" line="353"/>
         <source>Open the folder with the saved clip</source>
         <translation>Open the folder with the saved clip</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="345"/>
+        <location filename="../ui/main_window.py" line="455"/>
         <source>&amp;File</source>
         <translation>&amp;File</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="346"/>
+        <location filename="../ui/main_window.py" line="390"/>
         <source>&amp;Open video…</source>
         <translation>&amp;Open video…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="349"/>
+        <location filename="../ui/main_window.py" line="396"/>
         <source>&amp;Settings…</source>
         <translation>&amp;Settings…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="354"/>
+        <location filename="../ui/main_window.py" line="398"/>
         <source>&amp;Quit</source>
         <translation>&amp;Quit</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="356"/>
+        <location filename="../ui/main_window.py" line="475"/>
         <source>&amp;Help</source>
         <translation>&amp;Help</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="359"/>
+        <location filename="../ui/main_window.py" line="448"/>
         <source>Open the &amp;log folder</source>
         <translation>Open the &amp;log folder</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="363"/>
+        <location filename="../ui/main_window.py" line="189"/>
+        <source>Open a video file</source>
+        <translation>Open a video file</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="205"/>
+        <source>Press {key} to see the keyboard shortcuts</source>
+        <translation>Press {key} to see the keyboard shortcuts</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="222"/>
+        <source>Previous frame</source>
+        <translation>Previous frame</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="228"/>
+        <source>Play/pause</source>
+        <translation>Play/pause</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="234"/>
+        <source>Next frame</source>
+        <translation>Next frame</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="254"/>
+        <location filename="../ui/main_window.py" line="259"/>
+        <source>Set to playhead</source>
+        <translation>Set to playhead</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="400"/>
+        <source>&amp;Play/pause</source>
+        <translation>&amp;Play/pause</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="402"/>
+        <source>P&amp;revious frame</source>
+        <translation>P&amp;revious frame</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="408"/>
+        <source>&amp;Next frame</source>
+        <translation>&amp;Next frame</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="411"/>
+        <source>&amp;Back 1 second</source>
+        <translation>&amp;Back 1 second</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="414"/>
+        <source>&amp;Forward 1 second</source>
+        <translation>&amp;Forward 1 second</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="417"/>
+        <source>Go to the &amp;start</source>
+        <translation>Go to the &amp;start</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="423"/>
+        <source>Go to the &amp;end</source>
+        <translation>Go to the &amp;end</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="430"/>
+        <source>Set the &amp;start at the playhead</source>
+        <translation>Set the &amp;start at the playhead</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="436"/>
+        <source>Set the &amp;end at the playhead</source>
+        <translation>Set the &amp;end at the playhead</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="440"/>
+        <source>&amp;Cut</source>
+        <translation>&amp;Cut</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="442"/>
+        <source>C&amp;ancel the cut</source>
+        <translation>C&amp;ancel the cut</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="445"/>
+        <source>&amp;Keyboard shortcuts</source>
+        <translation>&amp;Keyboard shortcuts</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="451"/>
         <source>&amp;About Clipper Pro</source>
         <translation>&amp;About Clipper Pro</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="377"/>
+        <location filename="../ui/main_window.py" line="457"/>
+        <source>&amp;Playback</source>
+        <translation>&amp;Playback</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="468"/>
+        <source>&amp;Clip</source>
+        <translation>&amp;Clip</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="492"/>
+        <source>Mouse on the timeline</source>
+        <translation>Mouse on the timeline</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="494"/>
+        <source>Click or drag</source>
+        <translation>Click or drag</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="494"/>
+        <source>Move the playhead</source>
+        <translation>Move the playhead</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="495"/>
+        <source>Drag a handle</source>
+        <translation>Drag a handle</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="495"/>
+        <source>Move the start or the end</source>
+        <translation>Move the start or the end</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="496"/>
+        <source>Ctrl+wheel</source>
+        <translation>Ctrl+wheel</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="496"/>
+        <source>Zoom in or out</source>
+        <translation>Zoom in or out</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="497"/>
+        <source>Wheel</source>
+        <translation>Wheel</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="497"/>
+        <source>Scroll when zoomed in</source>
+        <translation>Scroll when zoomed in</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="522"/>
         <source>Seconds, MM:SS or HH:MM:SS, with . or , before fractions</source>
         <translation>Seconds, MM:SS or HH:MM:SS, with . or , before fractions</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="413"/>
-        <location filename="../ui/main_window.py" line="441"/>
+        <location filename="../ui/main_window.py" line="540"/>
+        <location filename="../ui/main_window.py" line="568"/>
         <source>Cannot open the video</source>
         <translation>Cannot open the video</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="413"/>
+        <location filename="../ui/main_window.py" line="540"/>
         <source>The file does not exist.</source>
         <translation>The file does not exist.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="419"/>
+        <location filename="../ui/main_window.py" line="546"/>
         <source>Reading {name}…</source>
         <translation>Reading {name}…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="430"/>
+        <location filename="../ui/main_window.py" line="557"/>
         <source>Loaded {name}.</source>
         <translation>Loaded {name}.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="439"/>
+        <location filename="../ui/main_window.py" line="566"/>
         <source>Could not read {name}.</source>
         <translation>Could not read {name}.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="444"/>
+        <location filename="../ui/main_window.py" line="571"/>
         <source>FFprobe could not read “{name}”. It may be damaged or not a video.</source>
         <translation>FFprobe could not read “{name}”. It may be damaged or not a video.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="472"/>
+        <location filename="../ui/main_window.py" line="599"/>
         <source>A cut is running. Open the file again when it has finished.</source>
         <translation>A cut is running. Open the file again when it has finished.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="486"/>
+        <location filename="../ui/main_window.py" line="613"/>
         <source>Wait for the cut to finish before opening another file.</source>
         <translation>Wait for the cut to finish before opening another file.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="495"/>
+        <location filename="../ui/main_window.py" line="622"/>
         <source>FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</source>
         <translation>FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="496"/>
+        <location filename="../ui/main_window.py" line="623"/>
         <source>Looked in: {places}</source>
         <translation>Looked in: {places}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="600"/>
+        <location filename="../ui/main_window.py" line="727"/>
         <source>Preview unavailable ({message}). Cutting still works.</source>
         <translation>Preview unavailable ({message}). Cutting still works.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="629"/>
+        <location filename="../ui/main_window.py" line="756"/>
         <source>Fix the highlighted time before cutting.</source>
         <translation>Fix the highlighted time before cutting.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="643"/>
+        <location filename="../ui/main_window.py" line="770"/>
         <source>Cutting…</source>
         <translation>Cutting…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="651"/>
+        <location filename="../ui/main_window.py" line="778"/>
         <source>Cancelling…</source>
         <translation>Cancelling…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="656"/>
+        <location filename="../ui/main_window.py" line="783"/>
         <source>Cutting… {percent}%</source>
         <translation>Cutting… {percent}%</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="673"/>
+        <location filename="../ui/main_window.py" line="800"/>
         <source>Saved {path}</source>
         <translation>Saved {path}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="678"/>
+        <location filename="../ui/main_window.py" line="805"/>
         <source>Cancelled. No file was written.</source>
         <translation>Cancelled. No file was written.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="681"/>
+        <location filename="../ui/main_window.py" line="808"/>
         <source>Cutting failed.</source>
         <translation>Cutting failed.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="687"/>
+        <location filename="../ui/main_window.py" line="814"/>
         <source>If the format doesn&apos;t support a lossless copy, try Accurate mode.</source>
         <translation>If the format doesn&apos;t support a lossless copy, try Accurate mode.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="688"/>
+        <location filename="../ui/main_window.py" line="815"/>
         <source>Cutting failed</source>
         <translation>Cutting failed</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="689"/>
+        <location filename="../ui/main_window.py" line="816"/>
         <source>FFmpeg could not create the clip.</source>
         <translation>FFmpeg could not create the clip.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="736"/>
+        <location filename="../ui/main_window.py" line="863"/>
         <source>Length: {length}</source>
         <translation>Length: {length}</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="746"/>
+        <location filename="../ui/main_window.py" line="873"/>
         <source>Fast cut starts at {time} (keyframe)</source>
         <translation>Fast cut starts at {time} (keyframe)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="765"/>
+        <location filename="../ui/main_window.py" line="892"/>
         <source>FFmpeg was not found.</source>
         <translation>FFmpeg was not found.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="767"/>
+        <location filename="../ui/main_window.py" line="894"/>
         <source>Reading the video…</source>
         <translation>Reading the video…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="769"/>
+        <location filename="../ui/main_window.py" line="896"/>
         <source>Fix the highlighted time.</source>
         <translation>Fix the highlighted time.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="774"/>
+        <location filename="../ui/main_window.py" line="901"/>
         <source>Open a video first.</source>
         <translation>Open a video first.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="775"/>
+        <location filename="../ui/main_window.py" line="902"/>
         <source>The end must be after the start.</source>
         <translation>The end must be after the start.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="776"/>
+        <location filename="../ui/main_window.py" line="903"/>
         <source>Choose where to save the clip.</source>
         <translation>Choose where to save the clip.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="779"/>
+        <location filename="../ui/main_window.py" line="906"/>
         <source>The output is a folder. Add a file name, such as clip.mp4.</source>
         <translation>The output is a folder. Add a file name, such as clip.mp4.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="782"/>
+        <location filename="../ui/main_window.py" line="909"/>
         <source>Add a file extension to the output, such as .mp4.</source>
         <translation>Add a file extension to the output, such as .mp4.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="783"/>
+        <location filename="../ui/main_window.py" line="910"/>
         <source>The clip can&apos;t overwrite the source video.</source>
         <translation>The clip can&apos;t overwrite the source video.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="791"/>
-        <source>Cut the clip (Ctrl+Enter)</source>
-        <translation>Cut the clip (Ctrl+Enter)</translation>
+        <location filename="../ui/main_window.py" line="918"/>
+        <source>Cut the clip</source>
+        <translation>Cut the clip</translation>
     </message>
 </context>
 <context>
@@ -560,6 +676,14 @@ The unfinished clip will be deleted.</translation>
 {error}</source>
         <translation>Could not change the Explorer menu:
 {error}</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutsDialog</name>
+    <message>
+        <location filename="../ui/shortcuts_dialog.py" line="22"/>
+        <source>Keyboard shortcuts</source>
+        <translation>Keyboard shortcuts</translation>
     </message>
 </context>
 </TS>

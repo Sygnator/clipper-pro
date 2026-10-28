@@ -32,6 +32,10 @@ A desktop app for trimming one video at a time with FFmpeg. Open or drop a video
 | Ctrl+, | Settings |
 | Ctrl+Enter | Cut |
 | Esc | Cancel the running cut |
+| Ctrl+Q | Quit |
+| F1 | Show the keyboard shortcuts |
+
+The **Playback** and **Clip** menus show the same keys, and on the timeline Ctrl+wheel zooms and the wheel scrolls.
 
 ## Getting started (Windows or Linux)
 

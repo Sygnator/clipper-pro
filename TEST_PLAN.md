@@ -228,6 +228,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - Phase 3: `effectiveStartLabel` (names the keyframe a Fast cut will start at, when that's before the start; otherwise empty) and `snapCheck` (enabled in Fast mode once keyframes are known, and not during a cut).
 - **Field state:** time fields carry an `invalid` bool property. A relative output path is resolved against the source folder.
 - **Shortcuts:** Space, ←/→, I/O, Home/End and Esc (as in `REBUILD_PLAN.md` §5.3). They act on the window, but not while a text field has focus.
+  - Each one is a menu action (File, Playback, Clip, Help), so the menus, the button hints and the F1 window (`shortcutsDialog`, not modal) all name the same keys. The README table lists the same set.
 - **Closing:** closing the window during a cut asks first; on Yes the cut is cancelled and the window closes after `finished`.
 - **`timeline` widget:** has `range()`, `playhead()`, `x_for_time(t)` and `time_for_x(x)`. It reads the in/out handles and the playhead from the session.
   - Dragging a handle can't cross the other one.
