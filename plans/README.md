@@ -210,7 +210,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
-| [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | TODO |
+| [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -226,3 +226,9 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - the launch and the timeout use child `QTimer`s.
   
   The owner tests (`test_runner.py`, `test_probe.py`, `test_prober.py`) must pass unchanged. Only the thumbnail #15 regression is rewritten, so it no longer pokes `service._ffmpeg`.
+- **020 execution notes (2026-10-28):**
+  - The plan was executed by a dispatched executor in a worktree, then reviewed. One review round fixed the #15 test's docstring, which was still in the present tense.
+  - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 472 passed / 5 skipped (11 new tests in `test_process.py`), self-test OK.
+  - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py` and `test_runner.py` passed every time (46 passed each), with no interpreter abort.
+  - `test_runner.py`, `test_probe.py` and `test_prober.py` are unchanged.
+  - **Plan errata:** the done criterion `git grep "QTimer.singleShot|weakref|_pump_later"` can't come back empty. `ThumbnailService._deliver_later` (thumbnails.py:144) still uses `QTimer.singleShot`, and Step 5 keeps it on purpose. `weakref` and `_pump_later` are gone.

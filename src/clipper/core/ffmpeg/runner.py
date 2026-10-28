@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Signal
 
 from clipper.core.ffmpeg.jobs import CutJob
-from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later
+from clipper.core.ffmpeg.process import FfmpegProcess, Outcome
 from clipper.core.ffmpeg.progress import ProgressParser, StderrTail
 from clipper.core.session import is_same_file
 
@@ -47,6 +47,7 @@ class _Run:
         self.progress = ProgressParser(max(job.clip_duration, 1e-3))
         self.stderr = StderrTail()
         self.cancelled = False
+        self.setup_error = ""  # why the run stopped before FFmpeg started
 
 
 class CutRunner(QObject):
@@ -61,54 +62,44 @@ class CutRunner(QObject):
         return self._run is not None
 
     def start(self, job: CutJob) -> None:
-        """Queue ``job``. ``finished`` is always emitted later, never from inside start()."""
+        """Run ``job``. ``finished`` is always emitted later, never from inside start()."""
         if self._run is not None:
             raise RuntimeError("a cut is already running")
         process = FfmpegProcess(job.argv, self)
         run = self._run = _Run(job, process)
         process.stdout.connect(self._on_stdout)
-        process.stderr.connect(run.stderr.feed)
         process.finished.connect(self._on_finished)
-        QTimer.singleShot(0, self._launch)  # pyright: ignore[reportUnknownMemberType]
-
-    def _launch(self) -> None:
-        run = self._run
-        if run is None:
-            return
-        if run.cancelled:
-            self._finish(CutStatus.CANCELLED, None)
-            return
         try:
-            run.job.final_output.parent.mkdir(parents=True, exist_ok=True)
+            job.final_output.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            run.stderr.feed(f"Cannot create the output folder: {exc}\n".encode())
-            self._finish(CutStatus.FAILED, None)
+            run.setup_error = f"Cannot create the output folder: {exc}\n"
+            process.cancel()  # its outcome arrives from the event loop and is reported as FAILED
             return
-        run.process.start()
+        process.start()
 
     def cancel(self) -> None:
         """Stop the running cut; ``finished`` then reports CANCELLED. No-op when idle."""
         if self._run is not None:
             self._run.cancelled = True
-            self._run.process.kill()
+            self._run.process.cancel()
 
     def _on_stdout(self, data: bytes) -> None:
         if self._run is not None:
             for fraction in self._run.progress.feed(data):
                 self.progress.emit(fraction)
 
-    def _on_finished(self, exit_code: int | None) -> None:
+    def _on_finished(self, outcome: Outcome) -> None:
         run = self._run
         if run is None:
             return
+        run.stderr.feed((run.setup_error or outcome.stderr).encode())
         if run.cancelled:
-            self._finish(CutStatus.CANCELLED, exit_code)
-        elif exit_code == 0:
-            self._finish(CutStatus.SUCCEEDED, exit_code)
+            status = CutStatus.CANCELLED
+        elif run.setup_error or not outcome.succeeded:
+            status = CutStatus.FAILED
         else:
-            if exit_code is None and not run.stderr.text():
-                run.stderr.feed(run.process.error_string().encode())
-            self._finish(CutStatus.FAILED, exit_code)
+            status = CutStatus.SUCCEEDED
+        self._finish(status, outcome.exit_code)
 
     def _finish(self, status: CutStatus, exit_code: int | None) -> None:
         run, self._run = self._run, None
@@ -127,6 +118,5 @@ class CutRunner(QObject):
         if status is not CutStatus.SUCCEEDED and not is_same_file(job.temp_output, job.source):
             with contextlib.suppress(OSError):
                 job.temp_output.unlink(missing_ok=True)
-        dispose_later(run.process)
         log.info("cut %s: %s", status.value, job.final_output)
         self.finished.emit(CutResult(status, output, exit_code, run.stderr.text()))

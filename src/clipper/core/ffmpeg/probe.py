@@ -11,7 +11,7 @@ from typing import Any, cast
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from clipper.core.cache import DiskCache, digest, file_identity
-from clipper.core.ffmpeg.process import FfmpegProcess, dispose_later, run_sync
+from clipper.core.ffmpeg.process import Ending, FfmpegProcess, Outcome, dispose_later, run_sync
 from clipper.core.session import MediaInfo, StreamInfo
 
 PROBE_TIMEOUT_S = 30.0
@@ -175,53 +175,27 @@ class FfprobeJob(QObject):
     ) -> None:
         super().__init__(parent)
         self._parse = parse
-        self._stdout = bytearray()
-        self._stderr = bytearray()
-        self._process = FfmpegProcess(argv, self)
-        self._process.stdout.connect(self._stdout.extend)
-        self._process.stderr.connect(self._stderr.extend)
+        self._process = FfmpegProcess(argv, self, timeout_s=timeout_s)
         self._process.finished.connect(self._on_finished)
-        # Start from the event loop so callers can connect before any signal fires.
-        QTimer.singleShot(0, self._start)  # pyright: ignore[reportUnknownMemberType]
-        self._cancelled = False
-        self._timed_out = False
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.timeout.connect(self._on_timeout)
-        self._timer.start(round(timeout_s * 1000))
+        self._process.start()
 
     def cancel(self) -> None:
         """Stop the run; neither signal fires afterwards."""
-        self._cancelled = True
-        self._timer.stop()
-        self._process.kill()
+        self._process.cancel()
 
-    def _start(self) -> None:
-        if not self._cancelled:
-            self._process.start()
-
-    def _on_timeout(self) -> None:
-        if self._process.is_running():
-            self._timed_out = True
-            self._process.kill()  # finished(None) follows and reports the failure
-
-    def _on_finished(self, exit_code: int | None) -> None:
-        self._timer.stop()
-        if self._cancelled:
+    def _on_finished(self, outcome: Outcome) -> None:
+        if outcome.ending is Ending.CANCELLED:
             return
-        stderr = _decode(bytes(self._stderr))
-        if self._timed_out:
-            self.failed.emit(ProbeError("ffprobe timed out", stderr=stderr))
+        if outcome.ending is Ending.TIMED_OUT:
+            self.failed.emit(ProbeError("ffprobe timed out", stderr=outcome.stderr))
             return
-        if exit_code is None and not stderr:
-            stderr = self._process.error_string()
-        if exit_code != 0:
-            self.failed.emit(ProbeError("ffprobe failed", stderr=stderr))
+        if not outcome.succeeded:
+            self.failed.emit(ProbeError("ffprobe failed", stderr=outcome.stderr))
             return
         try:
-            result = self._parse(_decode(bytes(self._stdout)))
+            result = self._parse(_decode(outcome.stdout))
         except ProbeError as exc:
-            self.failed.emit(ProbeError(str(exc), stderr=stderr))
+            self.failed.emit(ProbeError(str(exc), stderr=outcome.stderr))
             return
         self.succeeded.emit(result)
 
