@@ -210,6 +210,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
+| [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | TODO |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -218,3 +219,10 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - Done criterion `grep -c "unfinished"` matches the source text "The unfinished clip will be deleted."; the real check is `grep -c 'type="unfinished"'` → 0.
   - The reveal unit tests carry `req("F9", "F10")`, which don't describe them (F9 is the lossless fast cut). Harmless for traceability, but a better ID can be added to `TEST_PLAN.md` §6 when the UI requirements are next revised.
   - Still to check by hand: no dialog after a cut; Show in folder selects the clip in Explorer (path with spaces and Polish letters); the taskbar flashes when the window is in the background; failures still show the error dialog.
+- **020 (planned 2026-10-28 against `75f1000`):** the interface was decided while planning, from the code, with no open questions for the owner:
+  - the class keeps its name and module;
+  - `Outcome.stderr` is a 20-line decoded tail, so the async ffprobe error carries a tail rather than the whole stderr;
+  - `Outcome.stdout` holds everything;
+  - the launch and the timeout use child `QTimer`s.
+  
+  The owner tests (`test_runner.py`, `test_probe.py`, `test_prober.py`) must pass unchanged. Only the thumbnail #15 regression is rewritten, so it no longer pokes `service._ffmpeg`.
