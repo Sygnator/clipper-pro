@@ -345,16 +345,32 @@ def test_effective_start_tolerates_float_noise(source: Path) -> None:
 
 @pytest.mark.phase(3)
 @pytest.mark.req("A11", "F15", "F18")
-def test_effective_start_is_exact_in_accurate_mode_or_without_keyframes(source: Path) -> None:
+def test_effective_start_is_unknown_in_accurate_mode_or_without_keyframes(source: Path) -> None:
     s = Session()
     s.load(source, media(10, keyframes=(0.0, 2.0, 4.0)))
     s.set_start(3.0)
     s.set_mode(CutMode.ACCURATE)
-    assert s.effective_start == 3.0
+    assert s.effective_start is None
+    assert s.keyframe_lead == 0.0
     s.set_mode(CutMode.FAST_COPY)
     s.load(source, media(10, keyframes=None))
     s.set_start(3.0)
-    assert s.effective_start == 3.0
+    assert s.effective_start is None
+    assert s.keyframe_lead == 0.0
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("A11", "F18")
+@pytest.mark.parametrize(
+    ("start", "lead"), [(5.0, 1.0), (4.0, 0.0), (4.0005, 0.0), (4.002, 0.002), (0.0, 0.0)]
+)
+def test_keyframe_lead_is_how_much_earlier_a_fast_cut_begins(
+    source: Path, start: float, lead: float
+) -> None:
+    s = Session()
+    s.load(source, media(10, keyframes=(0.0, 4.0, 8.0)))
+    s.set_start(start)
+    assert s.keyframe_lead == pytest.approx(lead)
 
 
 @pytest.mark.phase(3)
@@ -365,7 +381,7 @@ def test_keyframes_found_later_are_attached_with_one_notification(source: Path) 
     s.set_start(5.0)
     calls: list[int] = []
     s.subscribe(lambda: calls.append(1))
-    assert s.effective_start == 5.0  # unknown keyframes: no prediction
+    assert s.effective_start is None  # unknown keyframes: no prediction
     s.set_keyframes(source, (0.0, 2.0, 4.0, 6.0))
     assert calls == [1]
     assert s.media is not None and s.media.keyframes == (0.0, 2.0, 4.0, 6.0)

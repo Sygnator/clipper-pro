@@ -28,7 +28,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from clipper.core.session import CutMode, Session
+from clipper.core.session import Session
 from clipper.player.base import Player, SignalAttr
 from clipper.ui.theme import timeline_colors
 
@@ -120,12 +120,6 @@ class TimelineWidget(QWidget):
     def keyframes(self) -> tuple[float, ...]:
         media = self._session.media
         return (media.keyframes or ()) if media else ()
-
-    def effective_start(self) -> float | None:
-        """Where a Fast cut really starts; None in Accurate mode or while keyframes are unknown."""
-        if self._session.mode is not CutMode.FAST_COPY or not self.keyframes():
-            return None
-        return self._session.effective_start
 
     def snap_to_keyframes(self) -> bool:
         return self._snap
@@ -243,7 +237,7 @@ class TimelineWidget(QWidget):
 
     def _snapped(self, seconds: float, x: float) -> float:
         """The nearest keyframe if snapping is on and one is within SNAP px."""
-        if not self._snap or self.effective_start() is None:
+        if not self._snap or self._session.effective_start is None:
             return seconds
         keyframes = self.keyframes()
         i = bisect.bisect_left(keyframes, seconds)
@@ -406,10 +400,10 @@ class TimelineWidget(QWidget):
         self, painter: QPainter, track: QRectF, x_start: float, color: QColor
     ) -> None:
         """A dashed ghost line where a Fast cut really begins, if that's before the start."""
-        effective = self.effective_start()
-        if effective is None or self._session.start - effective < 1e-3:
+        lead = self._session.keyframe_lead
+        if not lead:
             return
-        x = self.x_for_time(effective)
+        x = self.x_for_time(self._session.start - lead)
         hatch = QRectF(x, track.top(), x_start - x, track.height())
         painter.fillRect(hatch, QBrush(color, Qt.BrushStyle.BDiagPattern))
         painter.setPen(QPen(color, 2, Qt.PenStyle.DashLine))

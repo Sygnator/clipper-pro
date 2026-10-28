@@ -14,6 +14,7 @@ from pathlib import Path
 
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
 MIN_CLIP_SECONDS = 0.001
+MIN_LEAD_SECONDS = 0.001  # a shorter keyframe lead isn't worth showing
 _EPSILON = 1e-9
 
 
@@ -124,12 +125,23 @@ class Session:
         return self._mode
 
     @property
-    def effective_start(self) -> float:
-        """Where a cut really begins: in Fast mode, the last keyframe at or before start."""
+    def effective_start(self) -> float | None:
+        """Where a Fast cut really begins: the last keyframe at or before start.
+
+        None in Accurate mode (the cut begins at start) or while keyframes are unknown.
+        """
         keyframes = self._media.keyframes if self._media else None
         if self._mode is not CutMode.FAST_COPY or not keyframes:
-            return self._start
+            return None
         return max((k for k in keyframes if k <= self._start + 1e-6), default=0.0)
+
+    @property
+    def keyframe_lead(self) -> float:
+        """How much earlier than start a Fast cut begins; 0.0 if it doesn't or isn't known."""
+        effective = self.effective_start
+        if effective is None or self._start - effective < MIN_LEAD_SECONDS:
+            return 0.0
+        return self._start - effective
 
     def problems(self) -> list[Problem]:
         if self._source is None:
