@@ -725,3 +725,79 @@ def test_ctrl_o_opens_the_file_dialog(harness) -> None:
     h.dialogs.next_source = h.make_source()
     QTest.keyClick(h.window, Qt.Key.Key_O, Qt.KeyboardModifier.ControlModifier)
     assert len(h.prober.calls) == 1
+
+
+@pytest.mark.req("F17")
+def test_shift_arrows_seek_a_second_and_ctrl_enter_cuts(harness) -> None:
+    h = harness()
+    h.load(100)
+    h.player.move_to(10.0)
+    QTest.keyClick(h.window, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+    assert h.player.seeks[-1] == 11.0
+    QTest.keyClick(h.window, Qt.Key.Key_Left, Qt.KeyboardModifier.ShiftModifier)
+    assert h.player.seeks[-1] == 10.0
+    QTest.keyClick(h.window, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    assert len(h.runner.jobs) == 1
+
+
+# ---------------------------------------------------------------- shortcuts window
+
+
+def window_shortcuts(window) -> set[str]:
+    """Every menu shortcut, written as in the README (arrows as ←/→)."""
+    from PySide6.QtGui import QKeySequence
+
+    found = set()
+    for menu in window._menus:
+        for action in menu.actions():
+            if not action.shortcut().isEmpty():
+                text = action.shortcut().toString(QKeySequence.SequenceFormat.PortableText)
+                found.add(text.replace("Left", "←").replace("Right", "→"))
+    return found
+
+
+@pytest.mark.req("F17")
+def test_f1_opens_a_list_of_every_shortcut(harness) -> None:
+    from PySide6.QtWidgets import QDialog, QLabel
+
+    h = harness()
+    assert "F1" in h.child("dropHint").text()
+    QTest.keyClick(h.window, Qt.Key.Key_F1)
+    dialog = h.window.findChild(QDialog, "shortcutsDialog")
+    assert dialog is not None
+    assert dialog.isVisible()
+    assert not dialog.isModal()  # a cheat sheet that can stay open
+    text = dialog.findChild(QLabel, "shortcutsTable").text()
+    for title, rows in h.window.shortcut_sections():
+        assert title in text
+        for keys, what in rows:
+            assert keys in text
+            assert what in text
+    assert "Ctrl+Enter" in text
+    assert "Ctrl+wheel" in text  # the mouse gestures no menu can show
+    dialog.close()
+    QTest.keyClick(h.window, Qt.Key.Key_F1)
+    assert h.window.findChildren(QDialog, "shortcutsDialog") == [dialog]
+    assert dialog.isVisible()
+
+
+@pytest.mark.req("F17")
+def test_hints_name_the_real_shortcuts(harness) -> None:
+    h = harness()
+    assert h.child("playButton").toolTip().endswith("(Space)")
+    assert h.child("frameBackButton").toolTip().endswith("(←)")
+    assert h.child("setStartButton").text().endswith("(I)")
+    assert h.child("setEndButton").text().endswith("(O)")
+    assert h.child("openButton").toolTip().endswith("(Ctrl+O)")
+
+
+@pytest.mark.req("F17")
+def test_readme_lists_the_same_shortcuts_as_the_menus(harness) -> None:
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    table = readme.split("### Keyboard shortcuts", 1)[1].split("\n## ", 1)[0]
+    listed = set()
+    for line in table.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 2 and cells[0] not in ("Key", "---"):
+            listed.update(key.strip() for key in cells[0].split(" / "))
+    assert listed == window_shortcuts(harness().window)
