@@ -34,22 +34,10 @@ def wait_for_one(qtbot, outcomes: list[Any]) -> Any:
 def long_run(ffmpeg: Path) -> list[str]:
     """A program that runs for about 60 s, writes -progress to stdout, needs no input."""
     return [
-        str(ffmpeg),
-        "-hide_banner",
-        "-nostdin",
-        "-re",
-        "-f",
-        "lavfi",
-        "-i",
-        "sine=frequency=440:sample_rate=8000",
-        "-t",
-        "60",
-        "-progress",
-        "pipe:1",
-        "-f",
-        "null",
-        "-",
-    ]
+        str(ffmpeg), "-hide_banner", "-nostdin", "-re",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=8000", "-t", "60",
+        "-progress", "pipe:1", "-f", "null", "-",
+    ]  # fmt: skip
 
 
 def missing_binary(tmp_path: Path) -> str:

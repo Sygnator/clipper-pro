@@ -18,7 +18,7 @@ from PySide6.QtCore import QObject, Signal
 
 from clipper.core.ffmpeg.jobs import CutJob
 from clipper.core.ffmpeg.process import FfmpegProcess, Outcome
-from clipper.core.ffmpeg.progress import ProgressParser, StderrTail
+from clipper.core.ffmpeg.progress import ProgressParser
 from clipper.core.session import is_same_file
 
 log = logging.getLogger(__name__)
@@ -45,7 +45,6 @@ class _Run:
         self.job = job
         self.process = process
         self.progress = ProgressParser(max(job.clip_duration, 1e-3))
-        self.stderr = StderrTail()
         self.cancelled = False
         self.setup_error = ""  # why the run stopped before FFmpeg started
 
@@ -72,7 +71,7 @@ class CutRunner(QObject):
         try:
             job.final_output.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            run.setup_error = f"Cannot create the output folder: {exc}\n"
+            run.setup_error = f"Cannot create the output folder: {exc}"
             process.cancel()  # its outcome arrives from the event loop and is reported as FAILED
             return
         process.start()
@@ -89,22 +88,18 @@ class CutRunner(QObject):
                 self.progress.emit(fraction)
 
     def _on_finished(self, outcome: Outcome) -> None:
-        run = self._run
+        run, self._run = self._run, None
         if run is None:
             return
-        run.stderr.feed((run.setup_error or outcome.stderr).encode())
         if run.cancelled:
             status = CutStatus.CANCELLED
         elif run.setup_error or not outcome.succeeded:
             status = CutStatus.FAILED
         else:
             status = CutStatus.SUCCEEDED
-        self._finish(status, outcome.exit_code)
+        self._finish(run, status, outcome.exit_code, run.setup_error or outcome.stderr)
 
-    def _finish(self, status: CutStatus, exit_code: int | None) -> None:
-        run, self._run = self._run, None
-        if run is None:
-            return
+    def _finish(self, run: _Run, status: CutStatus, exit_code: int | None, stderr: str) -> None:
         job = run.job
         output: Path | None = None
         if status is CutStatus.SUCCEEDED:
@@ -112,11 +107,11 @@ class CutRunner(QObject):
                 os.replace(job.temp_output, job.final_output)
                 output = job.final_output
             except OSError as exc:
-                run.stderr.feed(f"\nCannot save {job.final_output}: {exc}\n".encode())
+                stderr += f"\nCannot save {job.final_output}: {exc}"
                 status = CutStatus.FAILED
         # Never delete the source, even if a job was planned without problems() (ADR 0005).
         if status is not CutStatus.SUCCEEDED and not is_same_file(job.temp_output, job.source):
             with contextlib.suppress(OSError):
                 job.temp_output.unlink(missing_ok=True)
         log.info("cut %s: %s", status.value, job.final_output)
-        self.finished.emit(CutResult(status, output, exit_code, run.stderr.text()))
+        self.finished.emit(CutResult(status, output, exit_code, stderr))
