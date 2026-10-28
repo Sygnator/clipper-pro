@@ -21,6 +21,7 @@ from PySide6.QtGui import (
     QShortcut,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QFrame,
@@ -82,8 +83,6 @@ class Runner(Protocol):
 class Dialogs(Protocol):
     def error(self, title: str, text: str, details: str = "") -> None: ...
 
-    def info(self, title: str, text: str) -> None: ...
-
     def confirm_overwrite(self, path: Path) -> bool: ...
 
     def confirm_quit_during_cut(self) -> bool: ...
@@ -110,6 +109,7 @@ class MainWindow(QMainWindow):
     settings_requested = Signal()
     about_requested = Signal()
     log_folder_requested = Signal()
+    show_in_folder_requested = Signal(object)  # (path: Path) the saved clip
 
     def __init__(
         self,
@@ -136,6 +136,7 @@ class MainWindow(QMainWindow):
         self._probing = False
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
+        self._saved_output: Path | None = None
 
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
@@ -315,9 +316,18 @@ class MainWindow(QMainWindow):
         run_row.addWidget(self.cancel_button)
         root.addLayout(run_row)
 
+        status_row = QHBoxLayout()
         self.status = named(QLabel(), "statusLabel")
         self.status.setWordWrap(True)
-        root.addWidget(self.status)
+        self.show_in_folder_button = named(
+            QPushButton(self.tr("Show in folder")), "showInFolderButton"
+        )
+        self.show_in_folder_button.setToolTip(self.tr("Open the folder with the saved clip"))
+        self.show_in_folder_button.clicked.connect(self._show_in_folder)
+        self.show_in_folder_button.hide()
+        status_row.addWidget(self.status, 1)
+        status_row.addWidget(self.show_in_folder_button)
+        root.addLayout(status_row)
 
         self.setCentralWidget(central)
         self.resize(1000, 760)
@@ -413,6 +423,7 @@ class MainWindow(QMainWindow):
                 return
             self._probing = False
             self.session.load(path, media)
+            self._set_saved_output(None)
             self.player.load(path)
             self.preview.setCurrentIndex(1)
             self.status.setText(self.tr("Loaded {name}.").format(name=path.name))
@@ -630,6 +641,7 @@ class MainWindow(QMainWindow):
         self.progress.setValue(0)
         self.status.setText(self.tr("Cutting…"))
         self._running_mode = job.mode
+        self._set_saved_output(None)
         self.runner.start(job)
         self._refresh_actions()
 
@@ -642,6 +654,15 @@ class MainWindow(QMainWindow):
         self.progress.setValue(round(fraction * PROGRESS_STEPS))
         self.status.setText(self.tr("Cutting… {percent}%").format(percent=round(fraction * 100)))
 
+    def _set_saved_output(self, path: Path | None) -> None:
+        """Remember the last saved clip; the Show in folder button follows it."""
+        self._saved_output = path
+        self.show_in_folder_button.setVisible(path is not None)
+
+    def _show_in_folder(self) -> None:
+        if self._saved_output is not None:
+            self.show_in_folder_requested.emit(self._saved_output)
+
     def _on_finished(self, result: CutResult) -> None:
         if self._close_when_idle:
             self.close()
@@ -649,9 +670,8 @@ class MainWindow(QMainWindow):
         if result.status is CutStatus.SUCCEEDED:
             self.progress.setValue(PROGRESS_STEPS)
             self.status.setText(self.tr("Saved {path}").format(path=result.output))
-            self.dialogs.info(
-                self.tr("Done"), self.tr("The clip was saved:\n{path}").format(path=result.output)
-            )
+            self._set_saved_output(result.output)
+            QApplication.alert(self)  # flashes the taskbar button only if the window isn't active
         elif result.status is CutStatus.CANCELLED:
             self.progress.setValue(0)
             self.status.setText(self.tr("Cancelled. No file was written."))

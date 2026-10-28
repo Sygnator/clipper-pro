@@ -379,12 +379,58 @@ def test_success_reports_the_output_path(harness) -> None:
     out = h.runner.jobs[0].final_output
     h.runner.progress.emit(1.0)
     h.runner.finish(result(CutStatus.SUCCEEDED, out))
-    assert len(h.dialogs.infos) == 1
-    assert str(out) in h.dialogs.infos[0][1]
     assert h.dialogs.errors == []
+    assert str(out) in h.child("statusLabel").text()
+    assert not h.child("showInFolderButton").isHidden()
+    requested = []
+    h.window.show_in_folder_requested.connect(requested.append)
+    click(h.child("showInFolderButton"))
+    assert requested == [out]
     assert h.child("cutButton").isEnabled()
     assert not h.child("cancelButton").isEnabled()
     assert h.child("openButton").isEnabled()
+
+
+@pytest.mark.req("F9", "F10")
+def test_success_flashes_the_taskbar(harness, monkeypatch) -> None:
+    import clipper.ui.main_window as main_window
+
+    alerts = []
+
+    class FakeApplication:
+        @staticmethod
+        def alert(widget, duration=0) -> None:
+            alerts.append(widget)
+
+    monkeypatch.setattr(main_window, "QApplication", FakeApplication)
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    h.runner.finish(result(CutStatus.SUCCEEDED, h.runner.jobs[0].final_output))
+    assert alerts == [h.window]
+
+
+@pytest.mark.req("F11", "F12")
+def test_show_in_folder_only_after_success(harness) -> None:
+    h = harness()
+    h.load()
+    button = h.child("showInFolderButton")
+    assert button.isHidden()
+    click(h.child("cutButton"))
+    h.runner.finish(result(CutStatus.SUCCEEDED, h.runner.jobs[-1].final_output))
+    assert not button.isHidden()
+    click(h.child("cutButton"))
+    assert button.isHidden()
+    h.runner.finish(result(CutStatus.FAILED, tail="x", code=1))
+    assert button.isHidden()
+    click(h.child("cutButton"))
+    h.runner.finish(result(CutStatus.CANCELLED, code=None))
+    assert button.isHidden()
+    click(h.child("cutButton"))
+    h.runner.finish(result(CutStatus.SUCCEEDED, h.runner.jobs[-1].final_output))
+    assert not button.isHidden()
+    h.load(name="drugi.mp4")
+    assert button.isHidden()
 
 
 @pytest.mark.req("A1", "F11")
@@ -397,7 +443,7 @@ def test_cancel_shows_no_error(harness) -> None:
     assert h.runner.cancel_calls == 1
     h.runner.finish(result(CutStatus.CANCELLED, code=None))
     assert h.dialogs.errors == []
-    assert h.dialogs.infos == []
+    assert h.child("showInFolderButton").isHidden()
     assert h.child("statusLabel").text()
     assert h.child("progressBar").value() == h.child("progressBar").minimum()
     assert h.child("cutButton").isEnabled()
@@ -473,7 +519,7 @@ def test_closing_during_a_cut_cancels_then_closes(harness) -> None:
     h.runner.finish(result(CutStatus.CANCELLED, code=None))
     assert not h.window.isVisible()
     assert h.dialogs.errors == []
-    assert h.dialogs.infos == []
+    assert h.child("showInFolderButton").isHidden()
 
 
 # ---------------------------------------------------------------- player + shortcuts

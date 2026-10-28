@@ -55,7 +55,7 @@ uv run python -m clipper --self-test        # self-test OK
 - **Single-letter window shortcuts (Space, I, O, ←/→) while typing in a field:** QLineEdit takes them over via ShortcutOverride; covered by `test_letters_typed_in_a_field_are_not_shortcuts`.
 - **`is_supported_version(None)` accepts git builds:** documented decision (TEST_PLAN §5.3).
 - **`ffmpeg.exe`/`ffprobe.exe` in the repo root:** gitignored, and the locator never searches the current directory.
-- **Info dialog after every successful cut:** parity with the legacy app.
+- **Info dialog after every successful cut:** parity with the legacy app. *Reversed by #16 (tester feedback), plan 019.*
 - **`Session._update` assigns fields via `setattr` with string names:** small, fully covered by tests; not worth the churn.
 - **Fast-mode progress ignores the preroll before the keyframe:** cosmetic. Fix it in Phase 3 with `clip_duration = end − effective_start` once keyframes are loaded.
 - **`is_same_file` (disk stats) runs on every Session change, including handle drags:** microseconds on local disks. Revisit with a cache in `set_output`/`load` only if network-share users report stutter.
@@ -202,3 +202,19 @@ From 1.1.0 on, the backlog lives in GitHub Issues and its status on the [Clipper
 | The one unreproduced interpreter abort | #9 |
 
 Plan tables written from now on get an `Issue` column, and each plan's Status block names its issue (`- **Issue**: #N`).
+
+## From GitHub Issues (2026-10-28)
+
+Plans for issues on the board. The issue owns the status; this table keeps the history.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
+
+- **019:** the owner decided there is no setting to bring the success dialog back.
+- **019 execution notes (2026-10-28):**
+  - Executed by a dispatched executor in a worktree and reviewed. The full gate was re-run by the reviewer: ruff, format, pyright 0 errors, pytest 451 passed / 5 skipped, self-test OK.
+  - The `.qm` files are gitignored, not committed as the plan said; run `scripts/translations.py build` after pulling.
+  - Done criterion `grep -c "unfinished"` matches the source text "The unfinished clip will be deleted."; the real check is `grep -c 'type="unfinished"'` → 0.
+  - The reveal unit tests carry `req("F9", "F10")`, which don't describe them (F9 is the lossless fast cut). Harmless for traceability, but a better ID can be added to `TEST_PLAN.md` §6 when the UI requirements are next revised.
+  - Still to check by hand: no dialog after a cut; Show in folder selects the clip in Explorer (path with spaces and Polish letters); the taskbar flashes when the window is in the background; failures still show the error dialog.
