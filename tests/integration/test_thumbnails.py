@@ -127,6 +127,24 @@ def test_a_time_past_the_end_fails_once_and_is_not_retried(
     assert service.processes_started == 1
 
 
+@pytest.mark.req("F18", "F13")
+def test_a_long_queue_fails_cleanly_when_ffmpeg_stops_starting(
+    qtbot, tools: media.Tools, video, tmp_path: Path
+) -> None:
+    """Regression for #15: a failed start reports back inside start(), and each queued
+    tile used to launch the next one from there, until RecursionError."""
+    service = thumbnails.ThumbnailService(tools.ffmpeg, None, max_processes=1)
+    got = collect(service)
+    src = video("mp4")
+    for i in range(2000):  # the first one runs, the rest wait behind it
+        service.request(src, i / 1000, 32)
+    # FFmpeg disappears mid-session (e.g. quarantined by an antivirus).
+    service._ffmpeg = tmp_path / "no" / "ffmpeg.exe"  # pyright: ignore[reportPrivateUsage]
+    qtbot.waitUntil(lambda: service.idle, timeout=30_000)
+    assert service.processes_started == 2000
+    assert len(got) == 1  # only the tile that was already running
+
+
 @pytest.mark.req("F18")
 def test_a_service_dropped_right_after_delivery_is_freed_cleanly(
     qtbot, tools: media.Tools, video, tmp_path: Path
