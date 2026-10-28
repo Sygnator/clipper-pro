@@ -198,4 +198,15 @@ class ThumbnailService(QObject):
                 if self._disk is not None:
                     self._disk.write(request.key, ".png", bytes(output))
                 self.thumbnail_ready.emit(request.t, image)
-        self._pump()
+        self._pump_later()
+
+    def _pump_later(self) -> None:
+        """Launch the next tiles from the event loop. A start that fails reports back
+        inside ``start()``, so pumping from here would recurse once per queued tile."""
+        owner = weakref.ref(self)
+
+        def pump() -> None:
+            if (service := owner()) is not None:
+                service._pump()
+
+        QTimer.singleShot(0, pump)  # pyright: ignore[reportUnknownMemberType]
