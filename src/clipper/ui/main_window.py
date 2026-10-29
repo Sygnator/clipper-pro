@@ -254,12 +254,12 @@ class MainWindow(QMainWindow):
             QPushButton(self._hint(self.tr("Set to playhead"), self.set_start_action)),
             "setStartButton",
         )
-        set_start.clicked.connect(lambda: self._set_at_playhead(self.range_editor.set_start))
+        set_start.clicked.connect(self.set_start_action.trigger)
         set_end = named(
             QPushButton(self._hint(self.tr("Set to playhead"), self.set_end_action)),
             "setEndButton",
         )
-        set_end.clicked.connect(lambda: self._set_at_playhead(self.range_editor.set_end))
+        set_end.clicked.connect(self.set_end_action.trigger)
         self.length_label = named(QLabel(), "lengthLabel")
         self.effective_start_label = named(QLabel(), "effectiveStartLabel")
         self.effective_start_label.setToolTip(
