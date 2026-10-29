@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from PySide6.QtTest import QTest
 
+from tests.support.builders import media_info
 from tests.support.fakes import (
     FakeDialogs,
     FakeKeyframer,
@@ -30,8 +31,7 @@ class Harness:
     keyframer: FakeKeyframer
     thumbnails: FakeThumbnails
     tmp: Path
-    session_mod: Any = field(repr=False)
-    qtbot: Any = field(default=None, repr=False)
+    qtbot: Any = field(repr=False)
 
     def settle(self) -> None:
         """Wait until every automatic probe answer has been delivered."""
@@ -44,15 +44,6 @@ class Harness:
         assert widget is not None, f"MainWindow has no child named {name!r}"
         return widget
 
-    def media(self, duration: float = 100.0, keyframes=None):
-        m = self.session_mod
-        return m.MediaInfo(
-            duration=duration,
-            container="mov,mp4,m4a,3gp,3g2,mj2",
-            streams=(m.StreamInfo(kind="video", codec="h264", width=320, height=240, fps=25.0),),
-            keyframes=keyframes,
-        )
-
     def make_source(self, name: str = "film wakacyjny.mp4") -> Path:
         path = self.tmp / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -64,7 +55,7 @@ class Harness:
     ) -> Path:
         """Open a file through the window and wait for the probe's answer."""
         path = self.make_source(name)
-        self.prober.auto = self.media(duration, keyframes)
+        self.prober.auto = media_info(duration, keyframes)
         self.window.open_file(path)
         self.settle()
         return path
@@ -116,8 +107,7 @@ def harness(qtbot, tmp_path: Path):
             keyframer,
             thumbnails,
             tmp_path,
-            session_mod,
-            qtbot=qtbot,
+            qtbot,
         )
         built.append(h)
         return h

@@ -273,3 +273,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - `tests/ui` plus `test_opening.py` passed 5 times in a row for the executor and 3 times for the reviewer (116 passed each time).
   - `main.py`, `core/ffmpeg`, `session.py` and `timeline.py` are unchanged.
   - `tests/unit/test_architecture.py` was committed with LF endings, unlike the rest of the repo, and is left as it is.
+  - **After the code-quality review of PR #31**, done as three commits:
+    - the opener's `_loaded` counter is gone. `Session.set_keyframes` already drops keyframes for a Source that is no longer loaded, and the one case only `_loaded` caught (a stale scan of the same file after reopening it) is cancelled by `KeyframeProber`;
+    - the opener reports `Reading | Loaded | Failed` to one `report` callback and exposes `reading`. `state`, `subscribe` and the hidden state write before `Session.load` are gone;
+    - `Harness.qtbot` is required, and `tests/support/builders.py::media_info` replaces the copies of `media()` in `test_session.py`, `test_opening.py` and `Harness`.

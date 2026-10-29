@@ -7,6 +7,7 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
 
+from tests.support.builders import media_info
 from tests.support.phase import require
 
 session_mod = require("clipper.core.session", phase=2)
@@ -94,7 +95,7 @@ def test_missing_ffmpeg_shows_a_banner_not_a_modal(harness) -> None:
 def test_open_button_uses_the_file_dialog(harness) -> None:
     h = harness()
     h.dialogs.next_source = h.make_source("wybrany.mkv")
-    h.prober.auto = h.media(30)
+    h.prober.auto = media_info(30)
     click(h.child("openButton"))
     assert h.session.source is None  # the answer comes from the event loop
     h.settle()
@@ -132,7 +133,7 @@ def test_probe_is_asynchronous_and_status_says_so(harness) -> None:
     assert h.session.source is None
     assert h.child("statusLabel").text()  # e.g. "Reading video…"
     assert not h.child("cutButton").isEnabled()
-    h.prober.succeed(h.media(10))
+    h.prober.succeed(media_info(10))
     assert h.session.source == src
     assert h.child("cutButton").isEnabled()
 
@@ -156,11 +157,11 @@ def test_a_late_probe_answer_for_a_previous_file_is_ignored(harness) -> None:
     first, second = h.make_source("first.mp4"), h.make_source("second.mp4")
     h.window.open_file(first)
     h.window.open_file(second)
-    h.prober.succeed(h.media(10))  # first's answer, after second was opened
+    h.prober.succeed(media_info(10))  # first's answer, after second was opened
     assert h.session.source is None
     assert h.player.loaded == []
     assert not h.child("cutButton").isEnabled()  # still reading second
-    h.prober.succeed(h.media(20))
+    h.prober.succeed(media_info(20))
     assert h.session.source == second
     assert h.player.loaded == [second]
 
@@ -178,7 +179,7 @@ def test_relative_paths_are_resolved(harness, monkeypatch: pytest.MonkeyPatch) -
     h = harness()
     src = h.make_source("rel.mp4")
     monkeypatch.chdir(src.parent)
-    h.prober.auto = h.media(10)
+    h.prober.auto = media_info(10)
     h.window.open_file(Path("rel.mp4"))
     h.settle()
     assert h.prober.calls == [src.resolve()]
@@ -190,7 +191,7 @@ def test_drop_opens_only_the_first_file(harness) -> None:
     h = harness()
     first = h.make_source("folder ze spacją/zażółć 1.mp4")
     second = h.make_source("second.mp4")
-    h.prober.auto = h.media(10)
+    h.prober.auto = media_info(10)
     assert h.window.acceptDrops()
     drop(h.window, [first, second])
     assert h.prober.calls == [first]
@@ -628,7 +629,7 @@ def test_playhead_follows_the_player(harness) -> None:
 def test_external_open_loads_the_last_file_when_idle(harness) -> None:
     h = harness()
     a, b = h.make_source("a.mp4"), h.make_source("b.mp4")
-    h.prober.auto = h.media(10)
+    h.prober.auto = media_info(10)
     h.window.open_external([str(a), str(b)])
     h.settle()
     assert h.session.source == b

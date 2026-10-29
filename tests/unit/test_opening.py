@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from tests.support.builders import media_info
 from tests.support.fakes import FakeKeyframer, FakeProber
 from tests.support.phase import require
 
@@ -17,21 +18,6 @@ Reading = opening.Reading
 Loaded = opening.Loaded
 Failed = opening.Failed
 Session = session_mod.Session
-MediaInfo = session_mod.MediaInfo
-StreamInfo = session_mod.StreamInfo
-
-
-def media(duration: float = 100.0, keyframes: tuple[float, ...] | None = None) -> Any:
-    return MediaInfo(
-        duration=duration,
-        container="mov,mp4,m4a,3gp,3g2,mj2",
-        streams=(
-            StreamInfo(
-                kind="video", codec="h264", width=320, height=240, fps=25.0, duration=duration
-            ),
-        ),
-        keyframes=keyframes,
-    )
 
 
 class Rig:
@@ -46,7 +32,7 @@ class Rig:
 
     def loaded(self, path: Path, duration: float = 10.0) -> None:
         self.opener.open(path)
-        self.prober.succeed(media(duration))
+        self.prober.succeed(media_info(duration))
 
 
 @pytest.fixture
@@ -63,7 +49,7 @@ def test_open_reads_then_loads(rig: Rig, tmp_path: Path) -> None:
     assert rig.opener.reading
     assert rig.prober.calls == [a]
     assert rig.session.source is None
-    rig.prober.succeed(media(10))
+    rig.prober.succeed(media_info(10))
     assert rig.events == [Reading(a), Loaded(a)]
     assert not rig.opener.reading
     assert rig.session.source == a
@@ -103,11 +89,11 @@ def test_a_late_probe_answer_for_a_previous_open_is_ignored(rig: Rig, tmp_path: 
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"
     rig.opener.open(a)
     rig.opener.open(b)
-    rig.prober.succeed(media(10))  # a's answer
+    rig.prober.succeed(media_info(10))  # a's answer
     assert rig.events == [Reading(a), Reading(b)]
     assert rig.opener.reading
     assert rig.session.source is None
-    rig.prober.succeed(media(20))  # b's answer
+    rig.prober.succeed(media_info(20))  # b's answer
     assert rig.events == [Reading(a), Reading(b), Loaded(b)]
     assert rig.session.duration == 20
 
@@ -154,7 +140,7 @@ def test_keyframes_still_count_while_another_file_is_read_or_fails(
 @pytest.mark.req("F18")
 def test_no_scan_when_the_probe_has_keyframes(rig: Rig, tmp_path: Path) -> None:
     rig.opener.open(tmp_path / "a.mp4")
-    rig.prober.succeed(media(10, keyframes=(0.0, 5.0)))
+    rig.prober.succeed(media_info(10, keyframes=(0.0, 5.0)))
     assert rig.keyframer.calls == []
 
 
@@ -164,7 +150,7 @@ def test_without_a_keyframer_a_source_still_loads(tmp_path: Path) -> None:
     opener = SourceOpener(session, prober, report=events.append)
     a = tmp_path / "a.mp4"
     opener.open(a)
-    prober.succeed(media(10))
+    prober.succeed(media_info(10))
     assert events == [Reading(a), Loaded(a)]
     assert session.source == a
 

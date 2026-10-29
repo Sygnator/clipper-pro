@@ -65,6 +65,7 @@ tests/
     media.py               FFmpeg discovery, fixture recipes, oracles (independent of the app)
     fakes.py               FakePlayer, FakeRunner, FakeProber, FakeKeyframer, FakeThumbnails,
                            FakeDialogs, MemoryRegistry
+    builders.py            media_info(): a MediaInfo for unit and UI tests
   data/probe/              real ffprobe 8.1 output for the synthetic fixtures
   unit/                    pure logic; no FFmpeg, no window          → milliseconds
   integration/             real FFmpeg/ffprobe, QProcess, QLocalSocket, winreg
