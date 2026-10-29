@@ -292,3 +292,8 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - `scripts/translations.py update` pre-filled the moved tooltip with its old translation in both catalogues; only `type="unfinished"` had to be removed. The rest of the `.ts` diff is location-line churn.
   - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 501 passed / 5 skipped (492 baseline + 9 in `test_range_editor.py`), self-test OK. `test_main_window.py`, `conftest.py` and `core/` are unchanged.
   - Mutation check: putting the old `start_cut` behaviour (clear the "modified" flag before checking the other field) into `_commit` makes `test_a_failed_commit_keeps_the_other_typed_time` fail and the other eight pass.
+  - **After `/code-review` of PR #32:**
+    - a new Source now clears both fields' typed and invalid text, so a time typed for the previous video can't be applied to the next one (the deliberate fix had made that case more likely);
+    - a refused commit clears the invalid flag of every field that did parse, so a corrected field no longer stays red and keeps Cut disabled;
+    - the "Set to playhead" buttons trigger the I/O actions instead of repeating their lambdas;
+    - rejected: unsubscribing from the Session (same lifetime as `TimelineWidget`), skipping the second render after a commit, a `set_enabled` on the editor (the window owns the layout), and `set_start`/`set_end` calling the Session's own setters (one path into the Session is the plan's decision).

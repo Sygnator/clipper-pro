@@ -24,6 +24,7 @@ class RangeEditor(QObject):
     def __init__(self, session: Session, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.session = session
+        self._source = session.source
         self.start_edit = self._field("startEdit")
         self.end_edit = self._field("endEdit")
         session.subscribe(self._render)
@@ -73,6 +74,7 @@ class RangeEditor(QObject):
                 self._set_invalid(field, True)
                 failed = True
                 continue
+            self._set_invalid(field, False)  # its text is fine now, even if the other's isn't
             edited.append(field)
             if field is self.start_edit:
                 start = value
@@ -83,7 +85,7 @@ class RangeEditor(QObject):
         if not edited:
             return True
         for field in edited:
-            self._clear(field)
+            field.setModified(False)
         self._apply(start, end)
         return True
 
@@ -97,6 +99,10 @@ class RangeEditor(QObject):
 
     def _render(self) -> None:
         s = self.session
+        if s.source != self._source:  # text typed for the previous Source doesn't apply
+            self._source = s.source
+            self._clear(self.start_edit)
+            self._clear(self.end_edit)
         for field, value in ((self.start_edit, s.start), (self.end_edit, s.end)):
             if not field.isModified() and not _invalid(field):
                 field.setText(format_time(value))

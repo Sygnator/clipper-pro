@@ -177,3 +177,36 @@ def test_session_changes_show_in_clean_fields_only(fields: Fields) -> None:
     press_enter(ed.start_edit)
     fields.session.set_range(6.0, 50.0)
     assert ed.start_edit.text() == "zz"
+
+
+@pytest.mark.req("A4", "F7")
+def test_a_failed_commit_clears_the_flag_of_a_corrected_field(fields: Fields) -> None:
+    ed = fields.editor
+    for field in (ed.start_edit, ed.end_edit):
+        type_text(field, "xx")
+        press_enter(field)
+    type_text(ed.start_edit, "20")
+    assert ed.commit() is False
+    assert ed.start_edit.property("invalid") is False
+    assert ed.end_edit.property("invalid") is True
+    type_text(ed.end_edit, "30")
+    press_enter(ed.end_edit)
+    assert ed.is_valid()
+    assert ed.start_edit.text() == "20"
+    assert ed.commit() is True
+    assert (fields.session.start, fields.session.end) == (20.0, 30.0)
+
+
+@pytest.mark.req("A3")
+def test_a_new_source_replaces_typed_and_invalid_text(fields: Fields, tmp_path: Path) -> None:
+    ed = fields.editor
+    type_text(ed.start_edit, "20")
+    type_text(ed.end_edit, "xx")
+    assert ed.commit() is False
+    fields.session.load(tmp_path / "other.mp4", media_info(50.0))
+    assert ed.start_edit.text() == "00:00:00.000"
+    assert ed.end_edit.text() == "00:00:50.000"
+    assert not ed.start_edit.isModified()
+    assert ed.is_valid()
+    assert ed.commit() is True
+    assert (fields.session.start, fields.session.end) == (0.0, 50.0)
