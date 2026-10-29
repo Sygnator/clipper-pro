@@ -54,8 +54,9 @@ from clipper.core.opening import (
     SourceOpener,
 )
 from clipper.core.session import CutMode, Problem, Session
-from clipper.core.timecode import TimecodeError, format_time, parse_time
+from clipper.core.timecode import format_time
 from clipper.player.base import Player, SignalAttr
+from clipper.ui.range_editor import RangeEditor
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
 from clipper.ui.theme import ThemeTokens, tokens_for
 from clipper.ui.timeline import ThumbnailSource, TimelineWidget
@@ -247,18 +248,18 @@ class MainWindow(QMainWindow):
 
         # --- range
         range_grid = QGridLayout()
-        self.start_edit = self._time_edit("startEdit")
-        self.end_edit = self._time_edit("endEdit")
+        self.range_editor = RangeEditor(self.session, self)
+        self.range_editor.validity_changed.connect(self._refresh_actions)
         set_start = named(
             QPushButton(self._hint(self.tr("Set to playhead"), self.set_start_action)),
             "setStartButton",
         )
-        set_start.clicked.connect(self._set_start_at_playhead)
+        set_start.clicked.connect(lambda: self._set_at_playhead(self.range_editor.set_start))
         set_end = named(
             QPushButton(self._hint(self.tr("Set to playhead"), self.set_end_action)),
             "setEndButton",
         )
-        set_end.clicked.connect(self._set_end_at_playhead)
+        set_end.clicked.connect(lambda: self._set_at_playhead(self.range_editor.set_end))
         self.length_label = named(QLabel(), "lengthLabel")
         self.effective_start_label = named(QLabel(), "effectiveStartLabel")
         self.effective_start_label.setToolTip(
@@ -268,10 +269,10 @@ class MainWindow(QMainWindow):
             )
         )
         range_grid.addWidget(QLabel(self.tr("Start:")), 0, 0)
-        range_grid.addWidget(self.start_edit, 0, 1)
+        range_grid.addWidget(self.range_editor.start_edit, 0, 1)
         range_grid.addWidget(set_start, 0, 2)
         range_grid.addWidget(QLabel(self.tr("End:")), 0, 3)
-        range_grid.addWidget(self.end_edit, 0, 4)
+        range_grid.addWidget(self.range_editor.end_edit, 0, 4)
         range_grid.addWidget(set_end, 0, 5)
         range_grid.addWidget(self.length_label, 0, 6)
         range_grid.addWidget(self.effective_start_label, 0, 7)
@@ -428,11 +429,14 @@ class MainWindow(QMainWindow):
         self.set_start_action = action(
             self.tr("Set the &start at the playhead"),
             "setStartAction",
-            self._set_start_at_playhead,
+            lambda: self._set_at_playhead(self.range_editor.set_start),
             "I",
         )
         self.set_end_action = action(
-            self.tr("Set the &end at the playhead"), "setEndAction", self._set_end_at_playhead, "O"
+            self.tr("Set the &end at the playhead"),
+            "setEndAction",
+            lambda: self._set_at_playhead(self.range_editor.set_end),
+            "O",
         )
         # Ctrl+Enter comes first, so it's the one menus show; Ctrl+Return is the main Enter key.
         self.cut_action = action(
@@ -515,15 +519,6 @@ class MainWindow(QMainWindow):
         button.clicked.connect(slot)
         return button
 
-    def _time_edit(self, name: str) -> QLineEdit:
-        edit = named(QLineEdit(), name)
-        edit.setPlaceholderText("HH:MM:SS.mmm")
-        edit.setToolTip(self.tr("Seconds, MM:SS or HH:MM:SS, with . or , before fractions"))
-        edit.setMaximumWidth(130)
-        edit.setProperty("invalid", False)
-        edit.editingFinished.connect(lambda: self._on_time_edited(edit))
-        return edit
-
     # ================================================================== loading
     def _choose_source(self) -> None:
         if self.runner.is_running():
@@ -596,33 +591,6 @@ class MainWindow(QMainWindow):
         self.banner.setText(text)
 
     # ================================================================== editing
-    def _on_time_edited(self, edit: QLineEdit) -> None:
-        if edit.isModified() or edit.property("invalid"):
-            self._commit_time(edit)
-
-    def _commit_time(self, edit: QLineEdit) -> float | None:
-        try:
-            value = parse_time(edit.text())
-        except TimecodeError:
-            self._set_invalid(edit, True)
-            return None
-        self._set_invalid(edit, False)
-        edit.setModified(False)
-        if edit is self.start_edit:
-            self.session.set_start(value)
-        else:
-            self.session.set_end(value)
-        self._refresh()  # show the normalised text even if the value didn't change
-        return value
-
-    def _set_invalid(self, edit: QLineEdit, invalid: bool) -> None:
-        if edit.property("invalid") == invalid:
-            return
-        edit.setProperty("invalid", invalid)
-        edit.style().unpolish(edit)
-        edit.style().polish(edit)
-        self._refresh_actions()
-
     def _commit_output(self) -> None:
         if not self.output_edit.isModified():
             return
@@ -667,21 +635,10 @@ class MainWindow(QMainWindow):
         if not self.runner.is_running():
             self._seek_to(seconds)
 
-    def _set_start_at_playhead(self) -> None:
+    def _set_at_playhead(self, set_bound: Callable[[float], None]) -> None:
         if self.session.source is None or self.runner.is_running():
             return
-        self._set_invalid(self.start_edit, False)
-        self.start_edit.setModified(False)
-        self.session.set_start(self.player.position)
-        self._refresh()  # show the normalised text even if the value didn't change
-
-    def _set_end_at_playhead(self) -> None:
-        if self.session.source is None or self.runner.is_running():
-            return
-        self._set_invalid(self.end_edit, False)
-        self.end_edit.setModified(False)
-        self.session.set_end(self.player.position)
-        self._refresh()  # show the normalised text even if the value didn't change
+        set_bound(self.player.position)
 
     def _on_player_position(self, seconds: float) -> None:
         self.position_label.setText(
@@ -705,29 +662,10 @@ class MainWindow(QMainWindow):
             return
         if self.session.source is None:
             return
-        # Commit both fields together, so typing start and end in any order works (A3),
-        # and refuse to cut if either one doesn't parse (A4).
-        start, end = self.session.start, self.session.end
-        failed = False
-        for edit in (self.start_edit, self.end_edit):
-            if not (edit.isModified() or edit.property("invalid")):
-                continue
-            try:
-                value = parse_time(edit.text())
-            except TimecodeError:
-                self._set_invalid(edit, True)
-                failed = True
-                continue
-            self._set_invalid(edit, False)
-            edit.setModified(False)
-            if edit is self.start_edit:
-                start = value
-            else:
-                end = value
-        if failed:
+        # Both fields go into the Session together (A3); one that doesn't parse stops the cut (A4).
+        if not self.range_editor.commit():
             self.status.setText(self.tr("Fix the highlighted time before cutting."))
             return
-        self.session.set_range(start, end)
         self._commit_output()
         self._refresh()
 
@@ -818,9 +756,6 @@ class MainWindow(QMainWindow):
     # ================================================================== views
     def _refresh(self) -> None:
         s = self.session
-        for edit, value in ((self.start_edit, s.start), (self.end_edit, s.end)):
-            if not edit.isModified() and not edit.property("invalid"):
-                edit.setText(format_time(value))
         if not self.output_edit.isModified():
             self.output_edit.setText(str(s.output) if s.output else "")
         index = self.mode_combo.findData(s.mode)
@@ -864,7 +799,7 @@ class MainWindow(QMainWindow):
             return self.tr("FFmpeg was not found.")
         if self.opener.reading:
             return self.tr("Reading the video…")
-        if any(e.property("invalid") for e in (self.start_edit, self.end_edit)):
+        if not self.range_editor.is_valid():
             return self.tr("Fix the highlighted time.")
         problems = self.session.problems()
         return self._problem_text(problems[0]) if problems else None
@@ -897,8 +832,8 @@ class MainWindow(QMainWindow):
             widget.setEnabled(loaded and not running)
         self.snap_check.setEnabled(not running and self.session.effective_start is not None)
         for widget in (
-            self.start_edit,
-            self.end_edit,
+            self.range_editor.start_edit,
+            self.range_editor.end_edit,
             *self.set_buttons,
             self.back_button,
             self.play_button,

@@ -89,7 +89,7 @@ src/clipper/
   ui/
     main_window.py        composes the views; owns no media or process logic
     timeline.py           custom-painted TimelineWidget
-    time_edit.py          timecode field: validate on Enter/focus-out
+    range_editor.py       the Range's two time fields: parse, flag, commit together (A3, A4)
     output_panel.py       output path, Save as, mode selector
     dialogs.py            error dialog with details (stderr tail), about/licences
     settings_dialog.py    language, theme, default mode, Explorer integration
