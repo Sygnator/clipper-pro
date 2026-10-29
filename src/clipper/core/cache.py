@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import os
 from pathlib import Path
+from typing import NamedTuple
 
 
 def digest(*parts: object) -> str:
@@ -18,13 +19,26 @@ def digest(*parts: object) -> str:
     return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()[:32]
 
 
-def file_identity(path: Path) -> tuple[str, int, int] | None:
-    """(normalised path, size, mtime in ns), or None if the file can't be read."""
+class FileIdentity(NamedTuple):
+    """One version of a file: its resolved, case-normalised path, size and mtime."""
+
+    path: str
+    size: int
+    mtime_ns: int
+
+
+def file_identity(path: Path) -> FileIdentity | None:
+    """The file's identity, or None if the file can't be read."""
     try:
         stat = path.stat()
     except OSError:
         return None
-    return os.path.normcase(str(path.resolve())), stat.st_size, stat.st_mtime_ns
+    return FileIdentity(os.path.normcase(str(path.resolve())), stat.st_size, stat.st_mtime_ns)
+
+
+def derived_key(kind: str, identity: FileIdentity, *parts: object) -> str:
+    """The cache key for ``kind`` data derived from one version of a file."""
+    return digest(kind, *identity, *parts)
 
 
 class DiskCache:

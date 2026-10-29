@@ -211,6 +211,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 |------|-------|-------|----------|--------|------------|--------|
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
+| [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -232,3 +233,22 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py` and `test_runner.py` passed every time (46 passed each), with no interpreter abort.
   - `test_runner.py`, `test_probe.py` and `test_prober.py` are unchanged.
   - **Plan errata:** the done criterion `git grep "QTimer.singleShot|weakref|_pump_later"` can't come back empty. `ThumbnailService._deliver_later` (thumbnails.py:144) still uses `QTimer.singleShot`, and Step 5 keeps it on purpose. `weakref` and `_pump_later` are gone.
+- **021 (planned 2026-10-28 against `1a89677`):** it combines #26 (follow-ups from the code-quality review of PR #25) with the cache-key half of candidate 04 from the architecture review behind #23. The design was decided while planning, from the code, with no open questions for the owner:
+  - `probe_result(outcome, parse)` is total: a cancelled run maps to "ffprobe failed", and `KeyframeProber` drops it by generation before it reaches a callback;
+  - the probers keep no set of processes. A process owned only by its Qt parent survives `gc.collect()` and reports; this was checked with 20 runs while planning;
+  - `dispose_later` becomes private to `process.py`;
+  - `FileIdentity` is a NamedTuple, so tuple unpacking keeps working during the change.
+
+  Six job-layer tests in `test_probe.py` move to the probers in `test_prober.py`; `test_thumbnails.py`, `test_process.py` and `test_runner.py` must pass unchanged. Left for the owner: the keyframe cache is never pruned (only thumbnails are, `main.py:310-312`).
+- **021 execution notes (2026-10-28):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step, and there were no deviations. The new Prober tests were appended after the keyframe tests, which is only an ordering choice.
+  - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 479 passed / 5 skipped (472 baseline, −6 moved out of `test_probe.py`, +5 in `test_prober.py`, +2 in `test_cache.py`, +6 in `test_probe_parsing.py`), self-test OK.
+  - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py`, `test_probe.py` and `test_runner.py` passed every time (62 passed, 1 skipped each), with no interpreter abort.
+  - `test_thumbnails.py`, `test_process.py`, `test_runner.py`, `main.py`, `src/clipper/ui` and `tests/support` are unchanged.
+  - Note for executors: `CLIPPER_FFMPEG_DIR` pointed at the repository root breaks `test_self_test_cli.py` (library isolation). The default FFmpeg discovery needs no variable.
+  - **After `/code-review` of PR #30:**
+    - a `Prober` with no parent and no reference was collected before it answered. Its callback now goes through `self`, and `test_a_prober_nobody_holds_still_answers` covers both probers;
+    - `test_keyframe_prober_times_out` now checks that there is exactly one answer;
+    - the keyframe cache is pruned at start-up, like the thumbnails, with its own budget (`KEYFRAME_CACHE_BYTES = 20 MB`, the owner's choice);
+    - rejected: a CANCELLED outcome reaching `Prober.on_failure` (`Prober` has no `cancel()`), the `_in_flight` loop (at most `max_processes` entries plus stale ones), and a shared helper for the two probers (their flows differ);
+    - not done: a prober-level test that cancels a scan that is already running. Killing a running process is covered by `test_process.py`, and a version that waits for the launch would depend on timing.

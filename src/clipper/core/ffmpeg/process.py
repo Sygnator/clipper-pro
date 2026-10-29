@@ -43,8 +43,8 @@ class Outcome:
         return self.ending is Ending.EXITED and self.exit_code == 0
 
 
-def dispose_later(obj: QObject) -> None:
-    """Delete a finished process or job later, owned by the application, not its parent.
+def _dispose_later(obj: QObject) -> None:
+    """Delete a finished process later, owned by the application, not its parent.
 
     A parent whose last reference is a callable connected to the child's own signal is
     released while the child is being destroyed, and would then delete the child a
@@ -156,7 +156,7 @@ class FfmpegProcess(QObject):
         )
         log.info("%s %s: %s", ending.value, outcome.exit_code, self._argv[0])
         # Hand ourselves to the application first: a handler below may drop our parent.
-        dispose_later(self)
+        _dispose_later(self)
         self.finished.emit(outcome)
 
 

@@ -140,7 +140,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 ### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
 - **`cache`** (Phase 3):
   - **`digest(*parts) -> str`:** 32 hex characters, stable, safe as a file name.
-  - **`file_identity(path) -> (normalised path, size, mtime_ns) | None`.**
+  - **`file_identity(path) -> FileIdentity | None`:** `FileIdentity(path, size, mtime_ns)` is a NamedTuple. `path` is resolved and case-normalised, so two paths to one file give one identity.
+  - **`derived_key(kind, identity, *parts) -> str`:** the cache key for data derived from one version of a file (keyframes, thumbnails). Callers build keys only through it.
   - **`DiskCache(directory)`:** `read(key, suffix) -> bytes | None`, `write(key, suffix, data)` (atomic) and `prune(max_bytes) -> deleted`, which removes the oldest entries first. Every I/O error is silent.
 - **`jobs`** (pure):
   - **`CutOptions(x264_crf=18, x264_preset="medium")`.**
@@ -159,11 +160,10 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`probe_argv`:** `-v error -print_format json -show_format -show_streams`.
   - **`parse_probe_json`:** uses the format duration, falls back to the longest stream, and raises if neither works.
   - **`probe_sync(ffprobe, src, timeout_s=30)`.**
-  - **`start_probe(ffprobe, src) -> ProbeJob`:** a `ProbeJob` has `succeeded(MediaInfo)` and `failed(ProbeError)` signals. Neither fires synchronously. It takes `timeout_s` (default 30). On timeout it kills ffprobe and emits `failed(ProbeError("ffprobe timed out"))`.
-  - **`Prober(ffprobe | None)`** (Phase 2): the `prober(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously, and with no ffprobe it fails with a `ProbeError`.
+  - **`probe_result(outcome, parse) -> T | ProbeError`:** turns a finished ffprobe `Outcome` into `parse(stdout)`, or a `ProbeError`: "ffprobe timed out" on `TIMED_OUT`, "ffprobe failed" for any other run that didn't succeed, or the parser's own message. Every error carries `outcome.stderr`.
+  - **`Prober(ffprobe | None, *, timeout_s=30)`** (Phase 2): the `prober(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously, and with no ffprobe it fails with a `ProbeError`. It answers exactly once. A probe that runs longer than `timeout_s` is killed and reported as `ProbeError("ffprobe timed out")`.
   - **Phase 3:** `keyframes_argv` (a packet scan), `parse_keyframes_csv -> tuple` (sorted, unique) and `probe_keyframes_sync`.
-  - **`start_keyframes(ffprobe, src, *, timeout_s=120) -> KeyframeJob`** (Phase 3): the same signals as `ProbeJob`, with a tuple of keyframe times on success. Both jobs have `cancel()`, after which neither signal fires.
-  - **`KeyframeProber(ffprobe | None, cache_dir=None)`** (Phase 3): the `keyframer(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously. A new request cancels the previous one, whose callbacks never run. Results are cached in `cache_dir` by path, size and mtime; `scans_started` counts real scans.
+  - **`KeyframeProber(ffprobe | None, cache_dir=None, *, timeout_s=120)`** (Phase 3): the `keyframer(path, on_success, on_failure)` callable that `MainWindow` takes. It answers asynchronously. A new request cancels the previous one, whose callbacks never run. Results are cached in `cache_dir` by path, size and mtime; `scans_started` counts real scans. `cancel()` kills a running scan; its callbacks never run.
 - **`locate`:**
   - **`ENV_VAR = "CLIPPER_FFMPEG_DIR"`, `FfmpegTools(ffmpeg, ffprobe)`, `Located(tools | None, searched: tuple[str, ...])`.**
   - **`executable_name(tool, platform)`.**
@@ -192,7 +192,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
     - Calling `start` while busy raises `RuntimeError`, and calling `cancel` while idle does nothing.
 - **`thumbnails`** (Phase 3):
   - **`thumbnail_argv(ffmpeg, src, t, height)`.**
-  - **`cache_key(source, size, mtime_ns, t, height)`:** returns a hex string.
+  - **`cache_key(identity, t, height)`:** `derived_key("thumbnail", …)` with `t` compared to the millisecond.
   - **`ThumbnailService(ffmpeg, cache_dir, max_processes=3)`:**
     - It has a `thumbnail_ready(t, QImage)` signal and the methods `request(src, t, height)`, `cancel_pending()` (drops the queue, lets running ones finish) and `cancel_all()` (also stops the running ones; nothing more is delivered).
     - Every answer, cache hits included, arrives from the event loop. `cache_dir=None` keeps the cache in memory only.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gc
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +59,21 @@ def test_prober_handles_overlapping_requests(qtbot, tools: media.Tools, video) -
     assert all(not isinstance(a, probe.ProbeError) for a in answers)
 
 
+@pytest.mark.req("A9", "F4")
+@pytest.mark.parametrize(
+    "kind", ["Prober", pytest.param("KeyframeProber", marks=pytest.mark.phase(3))]
+)
+def test_a_prober_nobody_holds_still_answers(qtbot, tools: media.Tools, video, kind: str) -> None:
+    """A prober with no parent and no reference must live until its probe reports."""
+    answers: list[Any] = []
+    getattr(probe, kind)(tools.ffprobe)(video("mp4"), answers.append, answers.append)
+    gc.collect()
+    qtbot.waitUntil(lambda: bool(answers), timeout=30_000)
+    qtbot.wait(100)  # catch a second answer
+    assert len(answers) == 1
+    assert not isinstance(answers[0], probe.ProbeError)
+
+
 # ------------------------------------------------------------------------- keyframes
 
 
@@ -96,3 +113,60 @@ def test_keyframe_prober_without_ffprobe_fails_asynchronously(qtbot, tmp_path: P
     ok, failed = ask(qtbot, probe.KeyframeProber(None), tmp_path / "film.mp4")
     assert ok == []
     assert isinstance(failed[0], probe.ProbeError)
+
+
+@pytest.mark.req("A9", "F13")
+def test_prober_with_a_missing_binary_fails_asynchronously(qtbot, video, tmp_path: Path) -> None:
+    ok, failed = ask(qtbot, probe.Prober(tmp_path / "nope" / "ffprobe.exe"), video("mp4"))
+    qtbot.wait(100)  # catch a second answer
+    assert ok == []
+    assert len(failed) == 1 and isinstance(failed[0], probe.ProbeError)
+
+
+@pytest.mark.req("A9")
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX shell script as a fake ffprobe")
+def test_prober_times_out(qtbot, tmp_path: Path) -> None:
+    fake = tmp_path / "ffprobe"
+    fake.write_text("#!/bin/sh\nexec sleep 30\n")  # exec: the kill reaches sleep itself
+    fake.chmod(0o755)
+    ok, failed = ask(qtbot, probe.Prober(fake, timeout_s=0.5), tmp_path / "x.mp4")
+    qtbot.wait(100)  # catch a second answer
+    assert ok == []
+    assert len(failed) == 1
+    assert "timed out" in str(failed[0])
+
+
+@pytest.mark.req("A9")
+def test_prober_kills_a_probe_that_outlives_its_timeout(qtbot, tools: media.Tools, video) -> None:
+    """Runs everywhere: a real ffprobe can't answer within 1 ms of being started."""
+    ok, failed = ask(qtbot, probe.Prober(tools.ffprobe, timeout_s=0.001), video("mp4"))
+    qtbot.wait(100)  # catch a second answer
+    assert ok == []
+    assert len(failed) == 1
+    assert "timed out" in str(failed[0])
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_a_cancelled_keyframe_scan_stays_silent_and_the_next_one_works(
+    qtbot, tools: media.Tools, video
+) -> None:
+    prober = probe.KeyframeProber(tools.ffprobe)
+    answers: list[Any] = []
+    prober(video("webm"), answers.append, answers.append)
+    prober.cancel()
+    qtbot.wait(1_000)
+    assert answers == []
+    ok, failed = ask(qtbot, prober, video("webm"))
+    assert failed == []
+    assert list(ok[0]) == pytest.approx([0.0, 2.0, 4.0, 6.0, 8.0], abs=0.002)
+
+
+@pytest.mark.phase(3)
+@pytest.mark.req("F18", "A9")
+def test_keyframe_prober_times_out(qtbot, tools: media.Tools, video) -> None:
+    ok, failed = ask(qtbot, probe.KeyframeProber(tools.ffprobe, timeout_s=0.001), video("mp4"))
+    qtbot.wait(100)  # catch a second answer
+    assert ok == []
+    assert len(failed) == 1
+    assert "timed out" in str(failed[0])
