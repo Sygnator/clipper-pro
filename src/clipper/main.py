@@ -191,7 +191,7 @@ def run_gui(files: list[Path]) -> int:
     log.info("language %s, %d translation catalogue(s) loaded", language, len(translators))
 
     ffmpeg = readiness.check(find_ffmpeg())
-    tools = ffmpeg.tools
+    tools = readiness.usable_tools(ffmpeg)
     dialogs = QtDialogs()
     thumbnail_dir = dirs.cache_dir / "thumbnails"
     keyframe_dir = dirs.cache_dir / "keyframes"
@@ -243,7 +243,7 @@ def run_gui(files: list[Path]) -> int:
     licenses_dir = app_dir() / "licenses" if is_frozen() else app_dir() / "packaging" / "licenses"
 
     def open_about() -> None:
-        dialog = AboutDialog(__version__, ffmpeg.about_label, licenses_dir, window)
+        dialog = AboutDialog(__version__, ffmpeg, licenses_dir, window)
         dialog.exec()
         dialog.deleteLater()
 

@@ -17,7 +17,6 @@ timecode = require("clipper.core.timecode", phase=2)
 readiness_mod = require("clipper.core.ffmpeg.readiness", phase=2)
 
 CutMode, CutStatus, CutResult = session_mod.CutMode, runner_mod.CutStatus, runner_mod.CutResult
-Readiness, FfmpegState = readiness_mod.Readiness, readiness_mod.FfmpegState
 
 pytestmark = [pytest.mark.phase(2)]
 
@@ -99,7 +98,7 @@ def banner_for(harness, ffmpeg) -> str:
 
 @pytest.mark.req("F13", "A10")
 def test_banner_names_the_places_searched(harness) -> None:
-    text = banner_for(harness, Readiness(FfmpegState.NOT_FOUND, (r"C:\one", "PATH")))
+    text = banner_for(harness, readiness_mod.NotFound((r"C:\one", "PATH")))
     assert "not found" in text
     assert r"C:\one, PATH" in text
 
@@ -107,8 +106,7 @@ def test_banner_names_the_places_searched(harness) -> None:
 @pytest.mark.req("F13", "F14")
 def test_banner_says_when_ffmpeg_is_too_old(harness) -> None:
     path = Path("C:/old/ffmpeg.exe")
-    ffmpeg = Readiness(FfmpegState.UNSUPPORTED, (), path, version=(5, 1), label="5.1.2")
-    text = banner_for(harness, ffmpeg)
+    text = banner_for(harness, readiness_mod.Unsupported(path, (5, 1), "5.1.2"))
     assert "5.1" in text
     assert "6.0 or newer" in text
     assert str(path) in text
@@ -118,7 +116,7 @@ def test_banner_says_when_ffmpeg_is_too_old(harness) -> None:
 @pytest.mark.req("F13", "F14")
 def test_banner_says_when_ffmpeg_does_not_run(harness) -> None:
     path = Path("C:/bad/ffmpeg.exe")
-    text = banner_for(harness, Readiness(FfmpegState.DOES_NOT_RUN, (), path))
+    text = banner_for(harness, readiness_mod.DoesNotRun(path))
     assert "does not run" in text
     assert str(path) in text
     assert "not found" not in text

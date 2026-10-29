@@ -316,4 +316,10 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - **After the code-quality review of PR #33**, done as one commit:
     - `MainWindow` takes the `Readiness` (`ffmpeg=`) instead of `tools` plus a later `set_ffmpeg_readiness` call. `tools` is a property derived from it, and the banner is worded once in `_build`. The public setter, the placeholder text and the READY early return are gone, and the window can no longer be built with a banner that contradicts its tools. The UI harness builds a `Readiness` from `tools_found` or takes one through `ffmpeg=`;
     - `SettingsDialog` keeps one `changes: SettingsChanges` attribute, set by `accept()`, instead of three mutable flags plus a `changes()` method that repackaged them. Four assertions in `test_settings_dialog.py` now read `dialog.changes`;
-    - deferred as a follow-up: turning `Readiness` into a union of per-state dataclasses (like `core/opening.py`'s `OpenEvent`), so the state-dependent optional fields and the two `if state is …` chains become `match` statements that pyright checks for completeness.
+  - **Second commit after the review:** `Readiness` is a union of per-case dataclasses, `Ready | NotFound | DoesNotRun | Unsupported`, like `core/opening.py`'s `OpenEvent`. Each case holds only its own fields, so `Unsupported.version` is no longer optional:
+    - `FfmpegState` and the flat record's state-dependent optional fields are gone;
+    - `usable_tools(readiness)` is the one way to get the tools;
+    - the banner (`MainWindow._ffmpeg_problem`) and the self-test refusal (`selftest._refusal`) are `match` statements. Pyright reports a missing case (checked by deleting one);
+    - `AboutDialog` takes the `Readiness` and words the version itself. The " (unsupported)" suffix is now translated (`{version} (nieobsługiwana)`), so core holds no user-facing text;
+    - the self-test refusal names `MIN_MAJOR_VERSION` instead of a literal "6.0";
+    - gate: pytest 526 passed / 5 skipped, with a new About test for an unsupported FFmpeg.

@@ -18,9 +18,9 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QEventLoop
 
 from clipper.core.ffmpeg import jobs, probe, readiness
-from clipper.core.ffmpeg.locate import FfmpegTools, Located
+from clipper.core.ffmpeg.locate import MIN_MAJOR_VERSION, FfmpegTools, Located
 from clipper.core.ffmpeg.process import run_sync
-from clipper.core.ffmpeg.readiness import FfmpegState, Readiness
+from clipper.core.ffmpeg.readiness import DoesNotRun, NotFound, Readiness, Ready, Unsupported
 from clipper.core.ffmpeg.runner import CutResult, CutRunner, CutStatus
 from clipper.core.session import CutMode, Session
 
@@ -36,7 +36,7 @@ def run(located: Located, report: Report = print, *, check: Check = readiness.ch
     """Return 0 when every step passed, 1 otherwise."""
     _app = QCoreApplication.instance() or QCoreApplication([])
     ffmpeg = check(located)  # after the app exists: it runs ffmpeg through QProcess
-    if ffmpeg.tools is None:
+    if not isinstance(ffmpeg, Ready):
         for line in _refusal(ffmpeg):
             report(line)
         return 1
@@ -56,12 +56,15 @@ def run(located: Located, report: Report = print, *, check: Check = readiness.ch
     return 0
 
 
-def _refusal(ffmpeg: Readiness) -> list[str]:
-    if ffmpeg.state is FfmpegState.UNSUPPORTED:
-        return [f"FAIL: {ffmpeg.ffmpeg} is FFmpeg {ffmpeg.version_text}; 6.0 or newer is needed"]
-    if ffmpeg.state is FfmpegState.DOES_NOT_RUN:
-        return [f"FAIL: {ffmpeg.ffmpeg} does not run"]
-    return ["FAIL: ffmpeg/ffprobe not found. Searched:", *(f"  {p}" for p in ffmpeg.searched)]
+def _refusal(ffmpeg: NotFound | DoesNotRun | Unsupported) -> list[str]:
+    match ffmpeg:
+        case Unsupported(ffmpeg=path) as unsupported:
+            needed = f"{MIN_MAJOR_VERSION}.0 or newer is needed"
+            return [f"FAIL: {path} is FFmpeg {unsupported.version_text}; {needed}"]
+        case DoesNotRun(ffmpeg=path):
+            return [f"FAIL: {path} does not run"]
+        case NotFound(searched=searched):
+            return ["FAIL: ffmpeg/ffprobe not found. Searched:", *(f"  {p}" for p in searched)]
 
 
 def _check(tools: FfmpegTools, work: Path, report: Report) -> None:

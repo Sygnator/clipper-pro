@@ -79,11 +79,7 @@ def harness(qtbot, tmp_path: Path):
         keyframer, thumbnails = FakeKeyframer(), FakeThumbnails()
         if ffmpeg is None:
             tools = locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
-            ffmpeg = (
-                readiness.Readiness(readiness.FfmpegState.READY, (), tools.ffmpeg, tools)
-                if tools_found
-                else readiness.Readiness(readiness.FfmpegState.NOT_FOUND, ())
-            )
+            ffmpeg = readiness.Ready(tools, None, None) if tools_found else readiness.NotFound(())
         window = main_window.MainWindow(
             session=session,
             player=player,

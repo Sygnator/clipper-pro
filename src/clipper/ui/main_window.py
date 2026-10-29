@@ -43,7 +43,14 @@ from PySide6.QtWidgets import (
 from clipper import APP_NAME
 from clipper.core.ffmpeg.jobs import CutJob, plan_cut
 from clipper.core.ffmpeg.locate import FfmpegTools
-from clipper.core.ffmpeg.readiness import FfmpegState, Readiness
+from clipper.core.ffmpeg.readiness import (
+    DoesNotRun,
+    NotFound,
+    Readiness,
+    Ready,
+    Unsupported,
+    usable_tools,
+)
 from clipper.core.ffmpeg.runner import CutResult, CutStatus
 from clipper.core.opening import (
     Failed,
@@ -585,32 +592,34 @@ class MainWindow(QMainWindow):
     @property
     def tools(self) -> FfmpegTools | None:
         """The FFmpeg pair to cut with; None when FFmpeg can't be used."""
-        return self.ffmpeg.tools
+        return usable_tools(self.ffmpeg)
 
     def _ffmpeg_problem(self) -> str:
         """Why FFmpeg can't be used, for the banner; empty when it can."""
-        ffmpeg = self.ffmpeg
-        if ffmpeg.state is FfmpegState.READY:
-            return ""
-        if ffmpeg.state is FfmpegState.UNSUPPORTED:
-            return self.tr(
-                "FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or newer, "
-                "so cutting is disabled. Put a newer ffmpeg and ffprobe in the “ffmpeg” "
-                "folder next to the app, or set CLIPPER_FFMPEG_DIR."
-            ).format(path=ffmpeg.ffmpeg, version=ffmpeg.version_text)
-        if ffmpeg.state is FfmpegState.DOES_NOT_RUN:
-            return self.tr(
-                "FFmpeg at {path} does not run, so cutting is disabled. Put a working "
-                "ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set "
-                "CLIPPER_FFMPEG_DIR."
-            ).format(path=ffmpeg.ffmpeg)
-        text = self.tr(
-            "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the "
-            "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
-        )
-        if ffmpeg.searched:
-            text += "\n" + self.tr("Looked in: {places}").format(places=", ".join(ffmpeg.searched))
-        return text
+        match self.ffmpeg:
+            case Ready():
+                return ""
+            case Unsupported(ffmpeg=path) as unsupported:
+                return self.tr(
+                    "FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or "
+                    "newer, so cutting is disabled. Put a newer ffmpeg and ffprobe in the "
+                    "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
+                ).format(path=path, version=unsupported.version_text)
+            case DoesNotRun(ffmpeg=path):
+                return self.tr(
+                    "FFmpeg at {path} does not run, so cutting is disabled. Put a working "
+                    "ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set "
+                    "CLIPPER_FFMPEG_DIR."
+                ).format(path=path)
+            case NotFound(searched=searched):
+                text = self.tr(
+                    "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in "
+                    "the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
+                )
+                if searched:
+                    places = ", ".join(searched)
+                    text += "\n" + self.tr("Looked in: {places}").format(places=places)
+                return text
 
     # ================================================================== editing
     def _commit_output(self) -> None:
