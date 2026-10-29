@@ -96,6 +96,8 @@ def test_open_button_uses_the_file_dialog(harness) -> None:
     h.dialogs.next_source = h.make_source("wybrany.mkv")
     h.prober.auto = h.media(30)
     click(h.child("openButton"))
+    assert h.session.source is None  # the answer comes from the event loop
+    h.settle()
     assert h.session.source == h.dialogs.next_source
     assert h.prober.calls == [h.dialogs.next_source]
 
@@ -148,6 +150,21 @@ def test_probe_failure_shows_stderr_and_keeps_previous_file(harness) -> None:
     assert h.session.source == first
 
 
+@pytest.mark.req("A9")
+def test_a_late_probe_answer_for_a_previous_file_is_ignored(harness) -> None:
+    h = harness()
+    first, second = h.make_source("first.mp4"), h.make_source("second.mp4")
+    h.window.open_file(first)
+    h.window.open_file(second)
+    h.prober.succeed(h.media(10))  # first's answer, after second was opened
+    assert h.session.source is None
+    assert h.player.loaded == []
+    assert not h.child("cutButton").isEnabled()  # still reading second
+    h.prober.succeed(h.media(20))
+    assert h.session.source == second
+    assert h.player.loaded == [second]
+
+
 @pytest.mark.req("F3")
 def test_missing_file_is_reported_without_probing(harness, tmp_path: Path) -> None:
     h = harness()
@@ -163,6 +180,7 @@ def test_relative_paths_are_resolved(harness, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.chdir(src.parent)
     h.prober.auto = h.media(10)
     h.window.open_file(Path("rel.mp4"))
+    h.settle()
     assert h.prober.calls == [src.resolve()]
     assert h.session.source == src.resolve()
 
@@ -612,6 +630,7 @@ def test_external_open_loads_the_last_file_when_idle(harness) -> None:
     a, b = h.make_source("a.mp4"), h.make_source("b.mp4")
     h.prober.auto = h.media(10)
     h.window.open_external([str(a), str(b)])
+    h.settle()
     assert h.session.source == b
 
 

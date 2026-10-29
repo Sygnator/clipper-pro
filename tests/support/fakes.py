@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QWidget
 
@@ -92,23 +92,36 @@ class FakeRunner(QObject):
 class FakeProber:
     """Callable with the prober signature ``(path, on_success, on_failure) -> None``.
 
-    With ``auto`` set it answers immediately; otherwise the test answers later with
-    ``succeed()`` or ``fail()``, which models the asynchronous probe.
+    Like the real prober it never answers inside the call. With ``auto`` set it answers
+    from the event loop; otherwise the test answers later with ``succeed()`` or ``fail()``.
     """
 
     def __init__(self, auto: Any = None) -> None:
         self.auto = auto
         self.calls: list[Path] = []
         self._pending: list[tuple[Callable[[Any], None], Callable[[Any], None]]] = []
+        self._scheduled = 0
 
     def __call__(
         self, path: Path, on_success: Callable[[Any], None], on_failure: Callable[[Any], None]
     ) -> None:
         self.calls.append(Path(path))
-        if self.auto is not None:
-            on_success(self.auto)
-        else:
+        if self.auto is None:
             self._pending.append((on_success, on_failure))
+            return
+        answer = self.auto
+        self._scheduled += 1
+
+        def deliver() -> None:
+            self._scheduled -= 1
+            on_success(answer)
+
+        QTimer.singleShot(0, deliver)
+
+    @property
+    def answering(self) -> bool:
+        """An automatic answer is scheduled and has not been delivered yet."""
+        return self._scheduled > 0
 
     def succeed(self, media: Any) -> None:
         on_success, _ = self._pending.pop(0)

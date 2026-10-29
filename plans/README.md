@@ -212,7 +212,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
 | [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
-| [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | TODO |
+| [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -265,3 +265,11 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - `FakeProber.auto` answers from the event loop, and the harness waits with `settle()`.
 
   One deliberate fix: the Keyframes of a Source that is still loaded are no longer dropped while another file is being read, or after that file fails to open.
+- **022 execution notes (2026-10-29):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step, and there were no deviations.
+  - `ruff check --fix` removed the now-unused `ProbeError` and `MediaInfo` imports from `main_window.py`, as Step 4.7 expected.
+  - No UI test needed `h.settle()` beyond the three the plan named.
+  - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 493 passed / 5 skipped (481 baseline, +11 in `test_opening.py`, +1 in `test_main_window.py`), self-test OK.
+  - `tests/ui` plus `test_opening.py` passed 5 times in a row for the executor and 3 times for the reviewer (116 passed each time).
+  - `main.py`, `core/ffmpeg`, `session.py` and `timeline.py` are unchanged.
+  - `tests/unit/test_architecture.py` was committed with LF endings, unlike the rest of the repo, and is left as it is.

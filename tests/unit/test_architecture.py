@@ -15,6 +15,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "clipper"
 PURE = {
     "clipper/core/timecode.py",
     "clipper/core/session.py",
+    "clipper/core/opening.py",
     "clipper/core/ffmpeg/jobs.py",
     "clipper/core/ffmpeg/progress.py",
 }

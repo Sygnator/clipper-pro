@@ -136,6 +136,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`subscribe(cb) -> unsubscribe`:** `cb()` runs once per call that changes the state and never for a no-op. Unsubscribing is idempotent.
   - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise, or while keyframes are unknown, it's `start`.
   - **`set_keyframes(source, keyframes)`** (Phase 3): attaches keyframes found in the background to `media`, with one notification. The range is untouched. It's ignored when `source` isn't the loaded file.
+- **`opening.SourceOpener(session, prober, keyframer=None)`** (pure): `open(path)` probes and loads into the Session; `state` is `Reading(path)`, `Loaded(path)` or `Failed(path, error)` (None before the first open), and `subscribe(cb) -> unsubscribe` reports each change. Only the latest open's probe answer counts, and only the loaded Source's Keyframes are attached; a failed keyframe scan is only logged.
 
 ### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
 - **`cache`** (Phase 3):
@@ -227,7 +228,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`dialogs`:** has `error(title, text, details="")`, `info(title, text)`, `confirm_overwrite(path) -> bool`, `confirm_quit_during_cut() -> bool`, `choose_source() -> Path | None` and `choose_output(suggested) -> Path | None`.
   - **`player`:** implements the `Player` protocol (`widget`, `load`, `play`, `pause`, `seek`, `step_frame` plus their signals).
   - **`tools`:** `FfmpegTools | None`.
-  - **`keyframer`** (Phase 3, optional): `keyframer(path, on_success, on_failure)`, asynchronous. It's called after a successful probe whose `MediaInfo` has no keyframes; the answer goes to `Session.set_keyframes`. A failure is only logged.
+  - **`keyframer`** (Phase 3, optional): `keyframer(path, on_success, on_failure)`, asynchronous. It's called after a successful probe whose `MediaInfo` has no keyframes; `MainWindow` hands it, with `prober`, to a `SourceOpener`, which attaches the answer to the Session. A failure is only logged.
   - **`thumbnails`** (Phase 3, optional): a `ThumbnailService`-like object, handed to the timeline.
 - **Methods:** `open_file(path)`, and `open_external(paths)` from Phase 4.
 - **Child `objectName`s:** `openButton`, `startEdit`, `endEdit`, `outputEdit`, `saveAsButton`, `modeCombo` (with `CutMode` item data), `cutButton`, `cancelButton`, `progressBar`, `statusLabel`, `timeline`, `ffmpegMissingBanner`.

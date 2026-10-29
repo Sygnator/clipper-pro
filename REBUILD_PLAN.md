@@ -73,6 +73,7 @@ src/clipper/
   core/                   NO QtWidgets/QtGui; pure modules import no Qt at all
     timecode.py           parse_time, format_time, ffmpeg_seconds              (pure)
     session.py            Session: source, media info, range, output, mode    (pure)
+    opening.py            SourceOpener: probe → Session.load → keyframes; drops stale answers (pure)
     ffmpeg/
       locate.py           find binaries: env override → <app>/ffmpeg → PATH; version check
       process.py          FfmpegProcess: the single QProcess wrapper (QtCore only)
