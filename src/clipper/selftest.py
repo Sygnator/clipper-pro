@@ -1,9 +1,9 @@
 """``python -m clipper --self-test``: a headless end-to-end check of the FFmpeg pipeline.
 
-It locates FFmpeg, generates a 2-second clip in a temp folder, probes it, cuts it in
-both modes and checks the results. It also checks that Qt Multimedia's FFmpeg libraries
-and the bundled ones never load into the same process (REBUILD_PLAN §8.5). CI and the
-release workflow run it on the built app.
+It locates FFmpeg and checks that it runs and is 6.0 or newer, generates a 2-second clip
+in a temp folder, probes it, cuts it in both modes and checks the results. It also checks
+that Qt Multimedia's FFmpeg libraries and the bundled ones never load into the same process
+(REBUILD_PLAN §8.5). CI and the release workflow run it on the built app.
 """
 
 from __future__ import annotations
@@ -17,33 +17,36 @@ from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEventLoop
 
-from clipper.core.ffmpeg import jobs, probe
-from clipper.core.ffmpeg.locate import FfmpegTools, Located
+from clipper.core.ffmpeg import jobs, probe, readiness
+from clipper.core.ffmpeg.locate import MIN_MAJOR_VERSION, FfmpegTools, Located
 from clipper.core.ffmpeg.process import run_sync
+from clipper.core.ffmpeg.readiness import DoesNotRun, NotFound, Readiness, Ready, Unsupported
 from clipper.core.ffmpeg.runner import CutResult, CutRunner, CutStatus
 from clipper.core.session import CutMode, Session
 
 Report = Callable[[str], None]
+Check = Callable[[Located], Readiness]
 
 
 class SelfTestFailure(Exception):
     pass
 
 
-def run(located: Located, report: Report = print) -> int:
+def run(located: Located, report: Report = print, *, check: Check = readiness.check) -> int:
     """Return 0 when every step passed, 1 otherwise."""
     _app = QCoreApplication.instance() or QCoreApplication([])
-    if located.tools is None:
-        report("FAIL: ffmpeg/ffprobe not found. Searched:")
-        for place in located.searched:
-            report(f"  {place}")
+    ffmpeg = check(located)  # after the app exists: it runs ffmpeg through QProcess
+    if not isinstance(ffmpeg, Ready):
+        for line in _refusal(ffmpeg):
+            report(line)
         return 1
-    report(f"ffmpeg:  {located.tools.ffmpeg}")
-    report(f"ffprobe: {located.tools.ffprobe}")
+    tools = ffmpeg.tools
+    report(f"ffmpeg:  {tools.ffmpeg}")
+    report(f"ffprobe: {tools.ffprobe}")
     work = Path(tempfile.mkdtemp(prefix="clipper-selftest-"))
     try:
-        _check(located.tools, work, report)
-        _check_library_isolation(located.tools, report)
+        _check(tools, work, report)
+        _check_library_isolation(tools, report)
     except SelfTestFailure as exc:
         report(f"FAIL: {exc}")
         return 1
@@ -51,6 +54,17 @@ def run(located: Located, report: Report = print) -> int:
         shutil.rmtree(work, ignore_errors=True)
     report("self-test OK")
     return 0
+
+
+def _refusal(ffmpeg: NotFound | DoesNotRun | Unsupported) -> list[str]:
+    match ffmpeg:
+        case Unsupported(ffmpeg=path) as unsupported:
+            needed = f"{MIN_MAJOR_VERSION}.0 or newer is needed"
+            return [f"FAIL: {path} is FFmpeg {unsupported.version_text}; {needed}"]
+        case DoesNotRun(ffmpeg=path):
+            return [f"FAIL: {path} does not run"]
+        case NotFound(searched=searched):
+            return ["FAIL: ffmpeg/ffprobe not found. Searched:", *(f"  {p}" for p in searched)]
 
 
 def _check(tools: FfmpegTools, work: Path, report: Report) -> None:

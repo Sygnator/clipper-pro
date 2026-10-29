@@ -214,6 +214,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
 | [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | DONE |
 | [023](023-range-editor.md) | One module, `RangeEditor`, owns the two time fields and their one path into the Session | #28 | P2 | S–M | — | DONE |
+| [024](024-ffmpeg-readiness-settings-explorer.md) | FFmpeg readiness, applying settings and the Explorer menu each live in one module outside `main.py` | #29 | P3 | M | — | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -297,3 +298,28 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
     - a refused commit clears the invalid flag of every field that did parse, so a corrected field no longer stays red and keeps Cut disabled;
     - the "Set to playhead" buttons trigger the I/O actions instead of repeating their lambdas;
     - rejected: unsubscribing from the Session (same lifetime as `TimelineWidget`), skipping the second render after a commit, a `set_enabled` on the editor (the window owns the layout), and `set_start`/`set_end` calling the Session's own setters (one path into the Session is the plan's decision).
+- **024 (planned 2026-10-29 against `a127338`):** candidate 06 of the architecture review behind #23. The planner decided the design from the code, with no open questions for the owner:
+  - `core/ffmpeg/readiness.py`: `check(located, run=...)` returns a `Readiness` with a state (`READY` / `NOT_FOUND` / `DOES_NOT_RUN` / `UNSUPPORTED`) and no user-facing text. `run_gui` and `selftest.run` both use it; the self-test calls it after creating its `QCoreApplication`;
+  - `MainWindow.set_ffmpeg_readiness` words the banner per state (two new strings, Polish given in the plan). The "not found" strings stay byte-identical;
+  - `ui/explorer_menu.py`: `set_registered(registry, wanted, exe)` with `notify_shell()` in a `finally`, used by the CLI flags and the Settings dialog. It lives in `ui` because it translates the menu label;
+  - `ui/apply_settings.py`: `apply_changes(changes, settings, *, app, session, ask_restart) -> bool`, with `SettingsChanges` from the new `SettingsDialog.changes()`. The caller owns the restart.
+
+  Two bug fixes: the self-test no longer passes on an FFmpeg older than 6.0, and the banner no longer says "not found" for an FFmpeg that is too old or doesn't run. Existing tests must pass unchanged. About's untranslated " (unsupported)" suffix is carried over as it is.
+- **024 execution notes (2026-10-29):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step; no revision round was needed.
+  - Deviation, accepted: the test for an unnumbered FFmpeg build is named `test_unnumbered_build_is_given_the_benefit_of_the_doubt`, and the `Readiness.version` comment says "unnumbered builds" (`locate.py` calls them "git builds"). The executor's sandbox refused heredocs containing that word. Behaviour is the same.
+  - `scripts/translations.py update` reported 3 new texts and 1 obsolete per catalogue. Outside location lines, the `.ts` diff holds only the three new messages and the removed `FFmpeg was not found.`. The `Explorer` and `Settings` contexts kept their translations and now point at `ui/explorer_menu.py` and `ui/apply_settings.py`.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 525 passed / 5 skipped (503 baseline + 7 readiness + 3 self-test + 3 Explorer menu + 6 apply settings + 3 banner), self-test OK.
+  - Every done criterion holds. `notify_shell()` has one call site outside `shell_integration_win.py`; `git grep` needs `--untracked` to see it before the new file is committed. The protected test files are unchanged.
+  - Mutation checks: dropping the `finally` in `set_registered` fails `test_a_registry_error_is_raised_and_the_shell_still_notified`, and skipping `check` in `selftest.run` fails both self-test refusal tests.
+  - Still for the owner, by hand: the banner and `--self-test` with an FFmpeg that doesn't run, theme change, the restart prompt, and the Explorer toggle in the built app.
+  - **After the code-quality review of PR #33**, done as one commit:
+    - `MainWindow` takes the `Readiness` (`ffmpeg=`) instead of `tools` plus a later `set_ffmpeg_readiness` call. `tools` is a property derived from it, and the banner is worded once in `_build`. The public setter, the placeholder text and the READY early return are gone, and the window can no longer be built with a banner that contradicts its tools. The UI harness builds a `Readiness` from `tools_found` or takes one through `ffmpeg=`;
+    - `SettingsDialog` keeps one `changes: SettingsChanges` attribute, set by `accept()`, instead of three mutable flags plus a `changes()` method that repackaged them. Four assertions in `test_settings_dialog.py` now read `dialog.changes`;
+  - **Second commit after the review:** `Readiness` is a union of per-case dataclasses, `Ready | NotFound | DoesNotRun | Unsupported`, like `core/opening.py`'s `OpenEvent`. Each case holds only its own fields, so `Unsupported.version` is no longer optional:
+    - `FfmpegState` and the flat record's state-dependent optional fields are gone;
+    - `usable_tools(readiness)` is the one way to get the tools;
+    - the banner (`MainWindow._ffmpeg_problem`) and the self-test refusal (`selftest._refusal`) are `match` statements. Pyright reports a missing case (checked by deleting one);
+    - `AboutDialog` takes the `Readiness` and words the version itself. The " (unsupported)" suffix is now translated (`{version} (nieobsługiwana)`), so core holds no user-facing text;
+    - the self-test refusal names `MIN_MAJOR_VERSION` instead of a literal "6.0";
+    - gate: pytest 526 passed / 5 skipped, with a new About test for an unsupported FFmpeg.

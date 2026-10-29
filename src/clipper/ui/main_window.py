@@ -43,6 +43,14 @@ from PySide6.QtWidgets import (
 from clipper import APP_NAME
 from clipper.core.ffmpeg.jobs import CutJob, plan_cut
 from clipper.core.ffmpeg.locate import FfmpegTools
+from clipper.core.ffmpeg.readiness import (
+    DoesNotRun,
+    NotFound,
+    Readiness,
+    Ready,
+    Unsupported,
+    usable_tools,
+)
 from clipper.core.ffmpeg.runner import CutResult, CutStatus
 from clipper.core.opening import (
     Failed,
@@ -137,7 +145,7 @@ class MainWindow(QMainWindow):
         runner: Runner,
         prober: Prober,
         dialogs: Dialogs,
-        tools: FfmpegTools | None,
+        ffmpeg: Readiness,
         keyframer: Keyframer | None = None,
         thumbnails: ThumbnailSource | None = None,
     ) -> None:
@@ -147,7 +155,7 @@ class MainWindow(QMainWindow):
         self.runner = runner
         self.opener = SourceOpener(session, prober, keyframer, report=self._on_open_event)
         self.dialogs = dialogs
-        self.tools = tools
+        self.ffmpeg = ffmpeg
         self.thumbnails = thumbnails
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
@@ -179,7 +187,7 @@ class MainWindow(QMainWindow):
         self.banner = named(QLabel(), "ffmpegMissingBanner")
         self.banner.setWordWrap(True)
         self.banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.set_ffmpeg_search_report(())
+        self.banner.setText(self._ffmpeg_problem())
         self.banner.setVisible(self.tools is None)
         root.addWidget(self.banner)
 
@@ -581,14 +589,37 @@ class MainWindow(QMainWindow):
             return
         self.open_file(Path(files[0]))
 
-    def set_ffmpeg_search_report(self, searched: Sequence[str]) -> None:
-        text = self.tr(
-            "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the "
-            "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
-        )
-        if searched:
-            text += "\n" + self.tr("Looked in: {places}").format(places=", ".join(searched))
-        self.banner.setText(text)
+    @property
+    def tools(self) -> FfmpegTools | None:
+        """The FFmpeg pair to cut with; None when FFmpeg can't be used."""
+        return usable_tools(self.ffmpeg)
+
+    def _ffmpeg_problem(self) -> str:
+        """Why FFmpeg can't be used, for the banner; empty when it can."""
+        match self.ffmpeg:
+            case Ready():
+                return ""
+            case Unsupported(ffmpeg=path) as unsupported:
+                return self.tr(
+                    "FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or "
+                    "newer, so cutting is disabled. Put a newer ffmpeg and ffprobe in the "
+                    "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
+                ).format(path=path, version=unsupported.version_text)
+            case DoesNotRun(ffmpeg=path):
+                return self.tr(
+                    "FFmpeg at {path} does not run, so cutting is disabled. Put a working "
+                    "ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set "
+                    "CLIPPER_FFMPEG_DIR."
+                ).format(path=path)
+            case NotFound(searched=searched):
+                text = self.tr(
+                    "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in "
+                    "the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
+                )
+                if searched:
+                    places = ", ".join(searched)
+                    text += "\n" + self.tr("Looked in: {places}").format(places=places)
+                return text
 
     # ================================================================== editing
     def _commit_output(self) -> None:
@@ -796,7 +827,7 @@ class MainWindow(QMainWindow):
 
     def _blocking_reason(self) -> str | None:
         if self.tools is None:
-            return self.tr("FFmpeg was not found.")
+            return self.tr("Cutting needs a working FFmpeg.")
         if self.opener.reading:
             return self.tr("Reading the video…")
         if not self.range_editor.is_valid():

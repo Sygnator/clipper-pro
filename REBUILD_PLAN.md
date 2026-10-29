@@ -76,6 +76,7 @@ src/clipper/
     opening.py            SourceOpener: probe → Session.load → keyframes; drops stale answers (pure)
     ffmpeg/
       locate.py           find binaries: env override → <app>/ffmpeg → PATH; version check
+      readiness.py        does the located ffmpeg run, and is it 6.0+? one check for the app and --self-test
       process.py          FfmpegProcess: the single QProcess wrapper (QtCore only)
       probe.py            parse_probe_json (pure) + probe()/probe_keyframes() via FfmpegProcess
       jobs.py             plan_cut(session, opts) -> CutJob | list[Problem]     (pure)
@@ -93,6 +94,8 @@ src/clipper/
     output_panel.py       output path, Save as, mode selector
     dialogs.py            error dialog with details (stderr tail), about/licences
     settings_dialog.py    language, theme, default mode, Explorer integration
+    apply_settings.py     applies an accepted Settings dialog: theme, default mode, restart prompt
+    explorer_menu.py      set_registered(): Explorer menu on/off + shell notify, for the CLI and Settings
     theme.py              Fusion + palettes, follow system, timeline colour tokens
     i18n.py               load_translator(), system-locale → pl/en
   platform/

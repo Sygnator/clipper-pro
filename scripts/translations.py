@@ -28,8 +28,7 @@ def tool(name: str) -> str:
 
 
 def update() -> None:
-    # main.py holds the Explorer menu label, which the installer writes via the app.
-    files = [*sorted(str(p) for p in (SOURCES / "ui").rglob("*.py")), str(SOURCES / "main.py")]
+    files = sorted(str(p) for p in (SOURCES / "ui").rglob("*.py"))
     for language in LANGUAGES:
         ts = I18N / f"clipper_{language}.ts"
         subprocess.run(

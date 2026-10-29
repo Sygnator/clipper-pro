@@ -68,25 +68,25 @@ def harness(qtbot, tmp_path: Path):
     main_window = require("clipper.ui.main_window", phase=2)
     session_mod = require("clipper.core.session", phase=2)
     locate = require("clipper.core.ffmpeg.locate", phase=2)
+    readiness = require("clipper.core.ffmpeg.readiness", phase=2)
 
     built: list[Harness] = []
 
-    def build(tools_found: bool = True) -> Harness:
+    def build(tools_found: bool = True, ffmpeg: Any = None) -> Harness:
+        """``ffmpeg`` (a Readiness) overrides ``tools_found``."""
         session = session_mod.Session()
         player, runner, prober, dialogs = FakePlayer(), FakeRunner(), FakeProber(), FakeDialogs()
         keyframer, thumbnails = FakeKeyframer(), FakeThumbnails()
-        tools = (
-            locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
-            if tools_found
-            else None
-        )
+        if ffmpeg is None:
+            tools = locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
+            ffmpeg = readiness.Ready(tools, None, None) if tools_found else readiness.NotFound(())
         window = main_window.MainWindow(
             session=session,
             player=player,
             runner=runner,
             prober=prober,
             dialogs=dialogs,
-            tools=tools,
+            ffmpeg=ffmpeg,
             keyframer=keyframer,
             thumbnails=thumbnails,
         )

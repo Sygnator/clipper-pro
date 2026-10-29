@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from clipper import APP_NAME
+from clipper.core.ffmpeg.readiness import Readiness, Ready, Unsupported
 
 PROJECT_URL = "https://github.com/Sygnator/clipper-pro"
 ISSUES_URL = f"{PROJECT_URL}/issues"
@@ -39,7 +40,7 @@ class AboutDialog(QDialog):
     def __init__(
         self,
         version: str,
-        ffmpeg_version: str | None,
+        ffmpeg: Readiness,
         licenses_dir: Path,
         parent: QWidget | None = None,
     ) -> None:
@@ -48,12 +49,11 @@ class AboutDialog(QDialog):
         self.licenses_dir = licenses_dir
 
         # Rich text with links: whatever FFmpeg reports is shown as text, never as markup.
-        ffmpeg = escape(ffmpeg_version or self.tr("not found"))
         build = escape(_first_line(licenses_dir / "FFmpeg-BUILD.txt"))
         lines = [
             f"<h3>{APP_NAME} {escape(version)}</h3>",
             self.tr("Lossless video trimming on top of FFmpeg."),
-            "<br>" + self.tr("FFmpeg: {version}").format(version=ffmpeg),
+            "<br>" + self.tr("FFmpeg: {version}").format(version=escape(self._ffmpeg_text(ffmpeg))),
         ]
         if build:
             lines.append("<br>" + self.tr("FFmpeg build: {build}").format(build=build))
@@ -109,3 +109,13 @@ class AboutDialog(QDialog):
         layout.addWidget(self.open_button)
         layout.addWidget(buttons)
         self.resize(520, 440)
+
+    def _ffmpeg_text(self, ffmpeg: Readiness) -> str:
+        """The version as ``ffmpeg -version`` names it, marked when it is too old."""
+        match ffmpeg:
+            case Ready(label=str() as label):
+                return label
+            case Unsupported(label=str() as label):
+                return self.tr("{version} (unsupported)").format(version=label)
+            case _:
+                return self.tr("not found")

@@ -1,15 +1,16 @@
 """The settings dialog: language, theme, default cut mode, thumbnails, Explorer menu.
 
 It only edits ``AppSettings`` (and, on Windows, the Explorer registration). Applying a
-change is the caller's job; the ``*_changed`` and ``restart_required`` flags say what to do.
+change to the running app is ``clipper.ui.apply_settings``'s job; after ``accept()``,
+``changes`` says what to apply.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -25,8 +26,18 @@ from PySide6.QtWidgets import (
 from clipper.core.session import CutMode
 from clipper.platform import shell_integration_win as shell
 from clipper.platform.settings import AppSettings
+from clipper.ui.explorer_menu import set_registered
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SettingsChanges:
+    """What an accepted dialog changed that the running app has to act on."""
+
+    theme_changed: bool
+    mode_changed: bool
+    restart_required: bool
 
 
 class SettingsDialog(QDialog):
@@ -42,9 +53,9 @@ class SettingsDialog(QDialog):
         self.settings = settings
         self.registry = registry
         self.exe = exe
-        self.restart_required = False
-        self.theme_changed = False
-        self.mode_changed = False
+        self.changes = SettingsChanges(
+            theme_changed=False, mode_changed=False, restart_required=False
+        )
         self.setWindowTitle(self.tr("Settings"))
 
         self.language_combo = self._combo(
@@ -128,20 +139,20 @@ class SettingsDialog(QDialog):
         s = self.settings
         language, theme = self.language_combo.currentData(), self.theme_combo.currentData()
         mode, thumbnails = self.mode_combo.currentData(), self.thumbnails_check.isChecked()
-        self.restart_required = language != s.language or thumbnails != s.thumbnails
-        self.theme_changed = theme != s.theme
-        self.mode_changed = mode is not s.default_mode
+        restart = language != s.language or thumbnails != s.thumbnails
+        theme_changed, mode_changed = theme != s.theme, mode is not s.default_mode
         s.language, s.theme, s.default_mode, s.thumbnails = language, theme, mode, thumbnails
         try:
             s.sync()
         except OSError as exc:
             log.warning("could not save the settings: %s", exc)
-            self.restart_required = False  # a restart would bring back the old values
+            restart = False  # a restart would bring back the old values
             QMessageBox.warning(
                 self,
                 self.tr("Settings"),
                 self.tr("The settings could not be saved to {path}.").format(path=s.path),
             )
+        self.changes = SettingsChanges(theme_changed, mode_changed, restart)
         self._apply_explorer_integration()
         super().accept()
 
@@ -152,11 +163,7 @@ class SettingsDialog(QDialog):
         if wanted == self._was_registered:
             return
         try:
-            if wanted:
-                label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
-                shell.register(self.registry, self.exe, label)
-            else:
-                shell.unregister(self.registry)
+            set_registered(self.registry, wanted, self.exe)
         except OSError as exc:
             log.warning("could not change the Explorer integration: %s", exc)
             QMessageBox.warning(
@@ -164,5 +171,3 @@ class SettingsDialog(QDialog):
                 self.tr("Explorer menu"),
                 self.tr("Could not change the Explorer menu:\n{error}").format(error=exc),
             )
-        finally:
-            shell.notify_shell()

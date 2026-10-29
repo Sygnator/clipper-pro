@@ -14,6 +14,7 @@ session_mod = require("clipper.core.session", phase=2)
 runner_mod = require("clipper.core.ffmpeg.runner", phase=2)
 probe = require("clipper.core.ffmpeg.probe", phase=2)
 timecode = require("clipper.core.timecode", phase=2)
+readiness_mod = require("clipper.core.ffmpeg.readiness", phase=2)
 
 CutMode, CutStatus, CutResult = session_mod.CutMode, runner_mod.CutStatus, runner_mod.CutResult
 
@@ -86,6 +87,39 @@ def test_missing_ffmpeg_shows_a_banner_not_a_modal(harness) -> None:
     assert h.dialogs.errors == []  # does not block start-up
     h.load()
     assert not h.child("cutButton").isEnabled()
+
+
+def banner_for(harness, ffmpeg) -> str:
+    h = harness(ffmpeg=ffmpeg)
+    banner = h.child("ffmpegMissingBanner")
+    assert banner.isVisible()
+    return banner.text()
+
+
+@pytest.mark.req("F13", "A10")
+def test_banner_names_the_places_searched(harness) -> None:
+    text = banner_for(harness, readiness_mod.NotFound((r"C:\one", "PATH")))
+    assert "not found" in text
+    assert r"C:\one, PATH" in text
+
+
+@pytest.mark.req("F13", "F14")
+def test_banner_says_when_ffmpeg_is_too_old(harness) -> None:
+    path = Path("C:/old/ffmpeg.exe")
+    text = banner_for(harness, readiness_mod.Unsupported(path, (5, 1), "5.1.2"))
+    assert "5.1" in text
+    assert "6.0 or newer" in text
+    assert str(path) in text
+    assert "not found" not in text
+
+
+@pytest.mark.req("F13", "F14")
+def test_banner_says_when_ffmpeg_does_not_run(harness) -> None:
+    path = Path("C:/bad/ffmpeg.exe")
+    text = banner_for(harness, readiness_mod.DoesNotRun(path))
+    assert "does not run" in text
+    assert str(path) in text
+    assert "not found" not in text
 
 
 # --------------------------------------------------------------------------- loading
