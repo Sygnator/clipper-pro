@@ -203,14 +203,13 @@ def run_gui(files: list[Path]) -> int:
         runner=CutRunner(app),
         prober=Prober(tools.ffprobe if tools else None, app),
         dialogs=dialogs,
-        tools=tools,
+        ffmpeg=ffmpeg,
         keyframer=KeyframeProber(tools.ffprobe, keyframe_dir, app) if tools else None,
         thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
         if tools and settings.thumbnails
         else None,
     )
     dialogs.parent_widget = window
-    window.set_ffmpeg_readiness(ffmpeg)
 
     def show_error(message: str, details: str) -> None:
         box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, message)
@@ -231,7 +230,7 @@ def run_gui(files: list[Path]) -> int:
         accepted = dialog.exec()
         dialog.deleteLater()
         if accepted and apply_changes(
-            dialog.changes(),
+            dialog.changes,
             settings,
             app=app,
             session=session,

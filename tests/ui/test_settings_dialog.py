@@ -67,7 +67,7 @@ def test_language_change_requires_restart(make) -> None:
     dialog, _ = make()
     choose(child(dialog, "languageCombo"), "pl")
     dialog.accept()
-    assert dialog.restart_required is True
+    assert dialog.changes.restart_required is True
 
 
 @pytest.mark.req("F20")
@@ -96,7 +96,7 @@ def test_thumbnails_choice_is_saved_and_needs_a_restart(make) -> None:
     child(dialog, "thumbnailsCheck").setChecked(True)
     dialog.accept()
     assert settings.thumbnails is True
-    assert dialog.restart_required is True
+    assert dialog.changes.restart_required is True
 
 
 @pytest.mark.req("F22")
@@ -105,10 +105,8 @@ def test_theme_change_applies_live_without_a_restart(make) -> None:
     choose(child(dialog, "themeCombo"), "dark")
     choose(child(dialog, "modeCombo"), session_mod.CutMode.ACCURATE)
     dialog.accept()
-    assert (dialog.theme_changed, dialog.mode_changed, dialog.restart_required) == (
-        True,
-        True,
-        False,
+    assert dialog.changes == dialog_mod.SettingsChanges(
+        theme_changed=True, mode_changed=True, restart_required=False
     )
 
 
@@ -163,4 +161,4 @@ def test_a_failed_save_is_reported_and_no_restart_is_offered(
     choose(child(dialog, "languageCombo"), "pl")
     dialog.accept()
     assert len(warnings) == 1
-    assert dialog.restart_required is False
+    assert dialog.changes.restart_required is False

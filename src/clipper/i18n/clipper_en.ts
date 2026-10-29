@@ -379,12 +379,12 @@ or click “Open video…”</translation>
         <translation>Wait for the cut to finish before opening another file.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="595"/>
+        <location filename="../ui/main_window.py" line="600"/>
         <source>FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or newer, so cutting is disabled. Put a newer ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</source>
         <translation>FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or newer, so cutting is disabled. Put a newer ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="601"/>
+        <location filename="../ui/main_window.py" line="606"/>
         <source>FFmpeg at {path} does not run, so cutting is disabled. Put a working ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</source>
         <translation>FFmpeg at {path} does not run, so cutting is disabled. Put a working ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR.</translation>
     </message>
@@ -602,7 +602,7 @@ The unfinished clip will be deleted.</translation>
     <name>SettingsDialog</name>
     <message>
         <location filename="../ui/settings_dialog.py" line="59"/>
-        <location filename="../ui/settings_dialog.py" line="153"/>
+        <location filename="../ui/settings_dialog.py" line="152"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
@@ -673,17 +673,17 @@ The unfinished clip will be deleted.</translation>
         <translation>Language and thumbnails change after a restart.</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="154"/>
+        <location filename="../ui/settings_dialog.py" line="153"/>
         <source>The settings could not be saved to {path}.</source>
         <translation>The settings could not be saved to {path}.</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="174"/>
+        <location filename="../ui/settings_dialog.py" line="171"/>
         <source>Explorer menu</source>
         <translation>Explorer menu</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="175"/>
+        <location filename="../ui/settings_dialog.py" line="172"/>
         <source>Could not change the Explorer menu:
 {error}</source>
         <translation>Could not change the Explorer menu:

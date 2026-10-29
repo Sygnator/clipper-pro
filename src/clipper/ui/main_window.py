@@ -138,7 +138,7 @@ class MainWindow(QMainWindow):
         runner: Runner,
         prober: Prober,
         dialogs: Dialogs,
-        tools: FfmpegTools | None,
+        ffmpeg: Readiness,
         keyframer: Keyframer | None = None,
         thumbnails: ThumbnailSource | None = None,
     ) -> None:
@@ -148,7 +148,7 @@ class MainWindow(QMainWindow):
         self.runner = runner
         self.opener = SourceOpener(session, prober, keyframer, report=self._on_open_event)
         self.dialogs = dialogs
-        self.tools = tools
+        self.ffmpeg = ffmpeg
         self.thumbnails = thumbnails
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
@@ -180,7 +180,7 @@ class MainWindow(QMainWindow):
         self.banner = named(QLabel(), "ffmpegMissingBanner")
         self.banner.setWordWrap(True)
         self.banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.banner.setText(self._not_found_text(()))
+        self.banner.setText(self._ffmpeg_problem())
         self.banner.setVisible(self.tools is None)
         root.addWidget(self.banner)
 
@@ -582,34 +582,34 @@ class MainWindow(QMainWindow):
             return
         self.open_file(Path(files[0]))
 
-    def set_ffmpeg_readiness(self, readiness: Readiness) -> None:
-        """Say in the banner why FFmpeg can't be used. The banner shows only when the
-        window was built without tools, so a READY readiness changes nothing."""
-        if readiness.state is FfmpegState.READY:
-            return
-        if readiness.state is FfmpegState.UNSUPPORTED:
-            text = self.tr(
+    @property
+    def tools(self) -> FfmpegTools | None:
+        """The FFmpeg pair to cut with; None when FFmpeg can't be used."""
+        return self.ffmpeg.tools
+
+    def _ffmpeg_problem(self) -> str:
+        """Why FFmpeg can't be used, for the banner; empty when it can."""
+        ffmpeg = self.ffmpeg
+        if ffmpeg.state is FfmpegState.READY:
+            return ""
+        if ffmpeg.state is FfmpegState.UNSUPPORTED:
+            return self.tr(
                 "FFmpeg at {path} is version {version}, but Clipper Pro needs 6.0 or newer, "
                 "so cutting is disabled. Put a newer ffmpeg and ffprobe in the “ffmpeg” "
                 "folder next to the app, or set CLIPPER_FFMPEG_DIR."
-            ).format(path=readiness.ffmpeg, version=readiness.version_text)
-        elif readiness.state is FfmpegState.DOES_NOT_RUN:
-            text = self.tr(
+            ).format(path=ffmpeg.ffmpeg, version=ffmpeg.version_text)
+        if ffmpeg.state is FfmpegState.DOES_NOT_RUN:
+            return self.tr(
                 "FFmpeg at {path} does not run, so cutting is disabled. Put a working "
                 "ffmpeg and ffprobe in the “ffmpeg” folder next to the app, or set "
                 "CLIPPER_FFMPEG_DIR."
-            ).format(path=readiness.ffmpeg)
-        else:
-            text = self._not_found_text(readiness.searched)
-        self.banner.setText(text)
-
-    def _not_found_text(self, searched: Sequence[str]) -> str:
+            ).format(path=ffmpeg.ffmpeg)
         text = self.tr(
             "FFmpeg was not found, so cutting is disabled. Put ffmpeg and ffprobe in the "
             "“ffmpeg” folder next to the app, or set CLIPPER_FFMPEG_DIR."
         )
-        if searched:
-            text += "\n" + self.tr("Looked in: {places}").format(places=", ".join(searched))
+        if ffmpeg.searched:
+            text += "\n" + self.tr("Looked in: {places}").format(places=", ".join(ffmpeg.searched))
         return text
 
     # ================================================================== editing

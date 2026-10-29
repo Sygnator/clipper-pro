@@ -1,8 +1,8 @@
 """The settings dialog: language, theme, default cut mode, thumbnails, Explorer menu.
 
 It only edits ``AppSettings`` (and, on Windows, the Explorer registration). Applying a
-change to the running app is ``clipper.ui.apply_settings``'s job; ``changes()`` says what
-to apply.
+change to the running app is ``clipper.ui.apply_settings``'s job; after ``accept()``,
+``changes`` says what to apply.
 """
 
 from __future__ import annotations
@@ -53,9 +53,9 @@ class SettingsDialog(QDialog):
         self.settings = settings
         self.registry = registry
         self.exe = exe
-        self.restart_required = False
-        self.theme_changed = False
-        self.mode_changed = False
+        self.changes = SettingsChanges(
+            theme_changed=False, mode_changed=False, restart_required=False
+        )
         self.setWindowTitle(self.tr("Settings"))
 
         self.language_combo = self._combo(
@@ -139,25 +139,22 @@ class SettingsDialog(QDialog):
         s = self.settings
         language, theme = self.language_combo.currentData(), self.theme_combo.currentData()
         mode, thumbnails = self.mode_combo.currentData(), self.thumbnails_check.isChecked()
-        self.restart_required = language != s.language or thumbnails != s.thumbnails
-        self.theme_changed = theme != s.theme
-        self.mode_changed = mode is not s.default_mode
+        restart = language != s.language or thumbnails != s.thumbnails
+        theme_changed, mode_changed = theme != s.theme, mode is not s.default_mode
         s.language, s.theme, s.default_mode, s.thumbnails = language, theme, mode, thumbnails
         try:
             s.sync()
         except OSError as exc:
             log.warning("could not save the settings: %s", exc)
-            self.restart_required = False  # a restart would bring back the old values
+            restart = False  # a restart would bring back the old values
             QMessageBox.warning(
                 self,
                 self.tr("Settings"),
                 self.tr("The settings could not be saved to {path}.").format(path=s.path),
             )
+        self.changes = SettingsChanges(theme_changed, mode_changed, restart)
         self._apply_explorer_integration()
         super().accept()
-
-    def changes(self) -> SettingsChanges:
-        return SettingsChanges(self.theme_changed, self.mode_changed, self.restart_required)
 
     def _apply_explorer_integration(self) -> None:
         if self.registry is None or self.explorer_check is None:
