@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import sys
 from pathlib import Path
 from typing import Any
@@ -56,6 +57,21 @@ def test_prober_handles_overlapping_requests(qtbot, tools: media.Tools, video) -
         prober(video(name), answers.append, answers.append)
     qtbot.waitUntil(lambda: len(answers) == 2, timeout=30_000)
     assert all(not isinstance(a, probe.ProbeError) for a in answers)
+
+
+@pytest.mark.req("A9", "F4")
+@pytest.mark.parametrize(
+    "kind", ["Prober", pytest.param("KeyframeProber", marks=pytest.mark.phase(3))]
+)
+def test_a_prober_nobody_holds_still_answers(qtbot, tools: media.Tools, video, kind: str) -> None:
+    """A prober with no parent and no reference must live until its probe reports."""
+    answers: list[Any] = []
+    getattr(probe, kind)(tools.ffprobe)(video("mp4"), answers.append, answers.append)
+    gc.collect()
+    qtbot.waitUntil(lambda: bool(answers), timeout=30_000)
+    qtbot.wait(100)  # catch a second answer
+    assert len(answers) == 1
+    assert not isinstance(answers[0], probe.ProbeError)
 
 
 # ------------------------------------------------------------------------- keyframes
@@ -150,5 +166,7 @@ def test_a_cancelled_keyframe_scan_stays_silent_and_the_next_one_works(
 @pytest.mark.req("F18", "A9")
 def test_keyframe_prober_times_out(qtbot, tools: media.Tools, video) -> None:
     ok, failed = ask(qtbot, probe.KeyframeProber(tools.ffprobe, timeout_s=0.001), video("mp4"))
+    qtbot.wait(100)  # catch a second answer
     assert ok == []
+    assert len(failed) == 1
     assert "timed out" in str(failed[0])

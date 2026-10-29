@@ -201,14 +201,24 @@ class Prober(QObject):
         process = FfmpegProcess(probe_argv(self._ffprobe, source), self, timeout_s=self._timeout_s)
 
         def finished(outcome: Outcome) -> None:
-            result = probe_result(outcome, parse_probe_json)
-            if isinstance(result, ProbeError):
-                on_failure(result)
-            else:
-                on_success(result)
+            # Going through self keeps a Prober that nobody else holds alive until it
+            # answers; otherwise it would be collected along with its running process.
+            self._answer(outcome, on_success, on_failure)
 
         process.finished.connect(finished)
         process.start()
+
+    def _answer(
+        self,
+        outcome: Outcome,
+        on_success: Callable[[MediaInfo], None],
+        on_failure: Callable[[ProbeError], None],
+    ) -> None:
+        result = probe_result(outcome, parse_probe_json)
+        if isinstance(result, ProbeError):
+            on_failure(result)
+        else:
+            on_success(result)
 
 
 class KeyframeProber(QObject):

@@ -29,6 +29,7 @@ from clipper.platform.paths import data_dirs, resolve_app_dir
 log = logging.getLogger("clipper")
 
 THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
+KEYFRAME_CACHE_BYTES = 20 * 1024 * 1024  # an entry is about 65 kB for a two-hour video
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
@@ -226,6 +227,7 @@ def run_gui(files: list[Path]) -> int:
     tools, notes, ffmpeg_version = _usable_tools(find_ffmpeg())
     dialogs = QtDialogs()
     thumbnail_dir = dirs.cache_dir / "thumbnails"
+    keyframe_dir = dirs.cache_dir / "keyframes"
     session = Session()
     session.set_mode(settings.default_mode)
     window = MainWindow(
@@ -235,9 +237,7 @@ def run_gui(files: list[Path]) -> int:
         prober=Prober(tools.ffprobe if tools else None, app),
         dialogs=dialogs,
         tools=tools,
-        keyframer=KeyframeProber(tools.ffprobe, dirs.cache_dir / "keyframes", app)
-        if tools
-        else None,
+        keyframer=KeyframeProber(tools.ffprobe, keyframe_dir, app) if tools else None,
         thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
         if tools and settings.thumbnails
         else None,
@@ -306,10 +306,14 @@ def run_gui(files: list[Path]) -> int:
 
     window.show()
     log.info("window shown %.2f s after start-up began", time.monotonic() - started)
-    # Trim the thumbnail cache once the window is up, not before.
-    QTimer.singleShot(  # pyright: ignore[reportUnknownMemberType]
-        10_000, lambda: DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
-    )
+
+    # Trim the caches once the window is up, not before. Each has its own budget, so
+    # the many cheap thumbnails never push out keyframe lists, which cost a full scan.
+    def prune_caches() -> None:
+        DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
+        DiskCache(keyframe_dir).prune(KEYFRAME_CACHE_BYTES)
+
+    QTimer.singleShot(10_000, prune_caches)  # pyright: ignore[reportUnknownMemberType]
 
     # Several files selected in Explorer: show the right-clicked one, which Explorer
     # launched first, not whichever launch reached the window last.

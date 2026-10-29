@@ -246,3 +246,9 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - A 10-run loop of `test_process.py`, `test_prober.py`, `test_thumbnails.py`, `test_probe.py` and `test_runner.py` passed every time (62 passed, 1 skipped each), with no interpreter abort.
   - `test_thumbnails.py`, `test_process.py`, `test_runner.py`, `main.py`, `src/clipper/ui` and `tests/support` are unchanged.
   - Note for executors: `CLIPPER_FFMPEG_DIR` pointed at the repository root breaks `test_self_test_cli.py` (library isolation). The default FFmpeg discovery needs no variable.
+  - **After `/code-review` of PR #30:**
+    - a `Prober` with no parent and no reference was collected before it answered. Its callback now goes through `self`, and `test_a_prober_nobody_holds_still_answers` covers both probers;
+    - `test_keyframe_prober_times_out` now checks that there is exactly one answer;
+    - the keyframe cache is pruned at start-up, like the thumbnails, with its own budget (`KEYFRAME_CACHE_BYTES = 20 MB`, the owner's choice);
+    - rejected: a CANCELLED outcome reaching `Prober.on_failure` (`Prober` has no `cancel()`), the `_in_flight` loop (at most `max_processes` entries plus stale ones), and a shared helper for the two probers (their flows differ);
+    - not done: a prober-level test that cancels a scan that is already running. Killing a running process is covered by `test_process.py`, and a version that waits for the launch would depend on timing.
