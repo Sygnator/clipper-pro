@@ -39,12 +39,10 @@ class Rig:
         self.session = Session()
         self.prober = FakeProber()
         self.keyframer = FakeKeyframer()
-        self.opener = SourceOpener(self.session, self.prober, self.keyframer)
-        self.notified = 0
-        self.opener.subscribe(self._count)
-
-    def _count(self) -> None:
-        self.notified += 1
+        self.events: list[Any] = []
+        self.opener = SourceOpener(
+            self.session, self.prober, self.keyframer, report=self.events.append
+        )
 
     def loaded(self, path: Path, duration: float = 10.0) -> None:
         self.opener.open(path)
@@ -59,29 +57,30 @@ def rig() -> Rig:
 @pytest.mark.req("F4", "A9")
 def test_open_reads_then_loads(rig: Rig, tmp_path: Path) -> None:
     a = tmp_path / "a.mp4"
-    assert rig.opener.state is None
+    assert not rig.opener.reading
     rig.opener.open(a)
-    assert rig.opener.state == Reading(a)
-    assert rig.notified == 1
+    assert rig.events == [Reading(a)]
+    assert rig.opener.reading
     assert rig.prober.calls == [a]
     assert rig.session.source is None
     rig.prober.succeed(media(10))
-    assert rig.opener.state == Loaded(a)
+    assert rig.events == [Reading(a), Loaded(a)]
+    assert not rig.opener.reading
     assert rig.session.source == a
     assert rig.session.duration == 10
-    assert rig.notified == 2
     assert rig.keyframer.calls == [a]
 
 
 @pytest.mark.req("A9")
-def test_the_session_sees_loaded_when_it_notifies(rig: Rig, tmp_path: Path) -> None:
+def test_the_session_is_loaded_and_reading_over_before_loaded_is_reported(
+    rig: Rig, tmp_path: Path
+) -> None:
     a = tmp_path / "a.mp4"
-    seen: list[Any] = []
-    rig.session.subscribe(lambda: seen.append(rig.opener.state))
+    seen: list[tuple[bool, list[Any]]] = []
+    rig.session.subscribe(lambda: seen.append((rig.opener.reading, list(rig.events))))
     rig.loaded(a)
-    assert seen
-    assert seen[-1] == Loaded(a)
-    assert Reading(a) not in seen
+    assert seen == [(False, [Reading(a)])]
+    assert rig.events == [Reading(a), Loaded(a)]
 
 
 @pytest.mark.req("A9", "F12")
@@ -91,10 +90,11 @@ def test_a_failed_probe_keeps_the_previous_source(rig: Rig, tmp_path: Path) -> N
     error = ProbeError("ffprobe failed", stderr="moov atom not found")
     rig.opener.open(b)
     rig.prober.fail(error)
-    state = rig.opener.state
-    assert isinstance(state, Failed)
-    assert state.path == b
-    assert state.error is error
+    event = rig.events[-1]
+    assert isinstance(event, Failed)
+    assert event.path == b
+    assert event.error is error
+    assert not rig.opener.reading
     assert rig.session.source == a
 
 
@@ -103,13 +103,12 @@ def test_a_late_probe_answer_for_a_previous_open_is_ignored(rig: Rig, tmp_path: 
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"
     rig.opener.open(a)
     rig.opener.open(b)
-    before = rig.notified
     rig.prober.succeed(media(10))  # a's answer
-    assert rig.opener.state == Reading(b)
+    assert rig.events == [Reading(a), Reading(b)]
+    assert rig.opener.reading
     assert rig.session.source is None
-    assert rig.notified == before
     rig.prober.succeed(media(20))  # b's answer
-    assert rig.opener.state == Loaded(b)
+    assert rig.events == [Reading(a), Reading(b), Loaded(b)]
     assert rig.session.duration == 20
 
 
@@ -119,7 +118,8 @@ def test_a_late_probe_failure_for_a_previous_open_is_ignored(rig: Rig, tmp_path:
     rig.opener.open(a)
     rig.opener.open(b)
     rig.prober.fail(ProbeError("ffprobe failed", stderr="late"))  # a's answer
-    assert rig.opener.state == Reading(b)
+    assert rig.events == [Reading(a), Reading(b)]
+    assert rig.opener.reading
 
 
 @pytest.mark.phase(3)
@@ -160,12 +160,13 @@ def test_no_scan_when_the_probe_has_keyframes(rig: Rig, tmp_path: Path) -> None:
 
 @pytest.mark.req("F4")
 def test_without_a_keyframer_a_source_still_loads(tmp_path: Path) -> None:
-    session, prober = Session(), FakeProber()
-    opener = SourceOpener(session, prober)
+    session, prober, events = Session(), FakeProber(), []
+    opener = SourceOpener(session, prober, report=events.append)
     a = tmp_path / "a.mp4"
     opener.open(a)
     prober.succeed(media(10))
-    assert opener.state == Loaded(a)
+    assert events == [Reading(a), Loaded(a)]
+    assert session.source == a
 
 
 @pytest.mark.phase(3)
@@ -175,21 +176,7 @@ def test_a_failed_keyframe_scan_is_only_logged(
 ) -> None:
     a = tmp_path / "a.mp4"
     rig.loaded(a)
-    before = rig.notified
     with caplog.at_level(logging.WARNING, logger="clipper.core.opening"):
         rig.keyframer.fail(ProbeError("ffprobe failed", stderr="boom"))
-    assert rig.opener.state == Loaded(a)
-    assert rig.notified == before
+    assert rig.events == [Reading(a), Loaded(a)]
     assert "boom" in caplog.text
-
-
-@pytest.mark.req("A9")
-def test_unsubscribe_is_idempotent(tmp_path: Path) -> None:
-    session, prober = Session(), FakeProber()
-    opener = SourceOpener(session, prober)
-    calls: list[int] = []
-    unsubscribe = opener.subscribe(lambda: calls.append(1))
-    unsubscribe()
-    unsubscribe()
-    opener.open(tmp_path / "a.mp4")
-    assert calls == []

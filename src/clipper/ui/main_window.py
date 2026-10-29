@@ -44,7 +44,15 @@ from clipper import APP_NAME
 from clipper.core.ffmpeg.jobs import CutJob, plan_cut
 from clipper.core.ffmpeg.locate import FfmpegTools
 from clipper.core.ffmpeg.runner import CutResult, CutStatus
-from clipper.core.opening import Failed, Keyframer, Loaded, Prober, Reading, SourceOpener
+from clipper.core.opening import (
+    Failed,
+    Keyframer,
+    Loaded,
+    OpenEvent,
+    Prober,
+    Reading,
+    SourceOpener,
+)
 from clipper.core.session import CutMode, Problem, Session
 from clipper.core.timecode import TimecodeError, format_time, parse_time
 from clipper.player.base import Player, SignalAttr
@@ -136,7 +144,7 @@ class MainWindow(QMainWindow):
         self.session = session
         self.player = player
         self.runner = runner
-        self.opener = SourceOpener(session, prober, keyframer)
+        self.opener = SourceOpener(session, prober, keyframer, report=self._on_open_event)
         self.dialogs = dialogs
         self.tools = tools
         self.thumbnails = thumbnails
@@ -153,7 +161,6 @@ class MainWindow(QMainWindow):
         self._build()
 
         session.subscribe(self._refresh)
-        self.opener.subscribe(self._on_open_changed)
         player.position_changed.connect(self._on_player_position)
         player.playing_changed.connect(self._on_playing_changed)
         player.error.connect(self._on_player_error)
@@ -534,8 +541,8 @@ class MainWindow(QMainWindow):
             return
         self.opener.open(path)
 
-    def _on_open_changed(self) -> None:
-        match self.opener.state:
+    def _on_open_event(self, event: OpenEvent) -> None:
+        match event:
             case Reading(path):
                 self.status.setText(self.tr("Reading {name}…").format(name=path.name))
             case Loaded(path):
@@ -552,8 +559,6 @@ class MainWindow(QMainWindow):
                     ).format(name=path.name),
                     error.stderr or str(error),
                 )
-            case None:
-                return
         self._refresh()
 
     def open_external(self, paths: Sequence[str]) -> None:
@@ -696,7 +701,7 @@ class MainWindow(QMainWindow):
 
     # ================================================================== cutting
     def start_cut(self) -> None:
-        if self.runner.is_running() or self.tools is None or isinstance(self.opener.state, Reading):
+        if self.runner.is_running() or self.tools is None or self.opener.reading:
             return
         if self.session.source is None:
             return
@@ -857,7 +862,7 @@ class MainWindow(QMainWindow):
     def _blocking_reason(self) -> str | None:
         if self.tools is None:
             return self.tr("FFmpeg was not found.")
-        if isinstance(self.opener.state, Reading):
+        if self.opener.reading:
             return self.tr("Reading the video…")
         if any(e.property("invalid") for e in (self.start_edit, self.end_edit)):
             return self.tr("Fix the highlighted time.")

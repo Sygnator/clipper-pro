@@ -136,7 +136,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`subscribe(cb) -> unsubscribe`:** `cb()` runs once per call that changes the state and never for a no-op. Unsubscribing is idempotent.
   - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise, or while keyframes are unknown, it's `start`.
   - **`set_keyframes(source, keyframes)`** (Phase 3): attaches keyframes found in the background to `media`, with one notification. The range is untouched. It's ignored when `source` isn't the loaded file.
-- **`opening.SourceOpener(session, prober, keyframer=None)`** (pure): `open(path)` probes and loads into the Session; `state` is `Reading(path)`, `Loaded(path)` or `Failed(path, error)` (None before the first open), and `subscribe(cb) -> unsubscribe` reports each change. Only the latest open's probe answer counts, and only the loaded Source's Keyframes are attached; a failed keyframe scan is only logged.
+- **`opening.SourceOpener(session, prober, keyframer=None, *, report)`** (pure): `open(path)` probes and loads into the Session. It calls `report(event)` with `Reading(path)`, then with `Loaded(path)` (after `Session.load`) or `Failed(path, error)`. `reading` is true while the latest open waits for its probe. Only the latest open's probe answer counts, and Keyframes go to `Session.set_keyframes`, which drops them for a Source that is no longer loaded. A failed keyframe scan is only logged.
 
 ### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
 - **`cache`** (Phase 3):
