@@ -212,6 +212,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | [019](019-success-without-dialog.md) | A successful cut is reported without a modal dialog | #16 | P2 | S | — | DONE |
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
 | [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
+| [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | TODO |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -252,3 +253,15 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
     - the keyframe cache is pruned at start-up, like the thumbnails, with its own budget (`KEYFRAME_CACHE_BYTES = 20 MB`, the owner's choice);
     - rejected: a CANCELLED outcome reaching `Prober.on_failure` (`Prober` has no `cancel()`), the `_in_flight` loop (at most `max_processes` entries plus stale ones), and a shared helper for the two probers (their flows differ);
     - not done: a prober-level test that cancels a scan that is already running. Killing a running process is covered by `test_process.py`, and a version that waits for the launch would depend on timing.
+- **022 (planned 2026-10-29 against `a88bfd1`):** the owner decided three things:
+  - the module lives in `core/` (`core/opening.py`, pure, so it is added to `PURE`);
+  - it owns only the domain side (the probe, `Session.load` and Keyframes), and `MainWindow` renders `Reading` / `Loaded` / `Failed`, including `player.load` and the preview page;
+  - the "a cut is running" refusals stay in the window.
+
+  The planner decided the rest:
+  - two counters, `_opening` for probe answers and `_loaded` for Keyframes;
+  - `KeyframeProber._generation` and the source check in `Session.set_keyframes` stay, because each is its own module's contract;
+  - `MainWindow`'s constructor doesn't change;
+  - `FakeProber.auto` answers from the event loop, and the harness waits with `settle()`.
+
+  One deliberate fix: the Keyframes of a Source that is still loaded are no longer dropped while another file is being read, or after that file fails to open.
