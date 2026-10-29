@@ -213,6 +213,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | [020](020-ffmpeg-run-module.md) | `FfmpegProcess` owns a run's whole lifecycle, from start to one Outcome | #23 | P2 | M | — | DONE |
 | [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
 | [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | DONE |
+| [023](023-range-editor.md) | One module, `RangeEditor`, owns the two time fields and their one path into the Session | #28 | P2 | S–M | — | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -277,3 +278,22 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
     - the opener's `_loaded` counter is gone. `Session.set_keyframes` already drops keyframes for a Source that is no longer loaded, and the one case only `_loaded` caught (a stale scan of the same file after reopening it) is cancelled by `KeyframeProber`;
     - the opener reports `Reading | Loaded | Failed` to one `report` callback and exposes `reading`. `state`, `subscribe` and the hidden state write before `Session.load` are gone;
     - `Harness.qtbot` is required, and `tests/support/builders.py::media_info` replaces the copies of `media()` in `test_session.py`, `test_opening.py` and `Harness`.
+- **023 (planned 2026-10-29 against `52b69ac`):** candidate 05 of the architecture review behind #23. The planner decided the design from the code, with no open questions for the owner:
+  - `RangeEditor` (`ui/range_editor.py`) is a `QObject` that creates both fields; `MainWindow` keeps its layout grid, the "Set to playhead" buttons and the guards (no Source, a cut is running);
+  - every change from the fields goes through one `Session.set_range` call; the editor renders its own fields from the Session and emits `validity_changed`;
+  - the `invalid` stylesheet rule stays in `window_style()`;
+  - the field tooltip moves to the `RangeEditor` translation context.
+
+  One deliberate fix: when a cut is refused because one field doesn't parse, the other field's typed time is no longer silently replaced by the old value on the next Session change. The window tests must pass unchanged.
+- **023 execution notes (2026-10-29):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step.
+  - One revision round: the executor had also deleted the `# ===== loading` section header in `main_window.py`; it is restored.
+  - Deviation, accepted: the test fixture keeps the host `QWidget` in the `Fields` dataclass. Without it the host was garbage-collected when the fixture returned, and all nine tests failed with "Internal C++ object already deleted".
+  - `scripts/translations.py update` pre-filled the moved tooltip with its old translation in both catalogues; only `type="unfinished"` had to be removed. The rest of the `.ts` diff is location-line churn.
+  - The reviewer re-ran the gate: ruff and format clean, pyright 0 errors, pytest 501 passed / 5 skipped (492 baseline + 9 in `test_range_editor.py`), self-test OK. `test_main_window.py`, `conftest.py` and `core/` are unchanged.
+  - Mutation check: putting the old `start_cut` behaviour (clear the "modified" flag before checking the other field) into `_commit` makes `test_a_failed_commit_keeps_the_other_typed_time` fail and the other eight pass.
+  - **After `/code-review` of PR #32:**
+    - a new Source now clears both fields' typed and invalid text, so a time typed for the previous video can't be applied to the next one (the deliberate fix had made that case more likely);
+    - a refused commit clears the invalid flag of every field that did parse, so a corrected field no longer stays red and keeps Cut disabled;
+    - the "Set to playhead" buttons trigger the I/O actions instead of repeating their lambdas;
+    - rejected: unsubscribing from the Session (same lifetime as `TimelineWidget`), skipping the second render after a commit, a `set_enabled` on the editor (the window owns the layout), and `set_start`/`set_end` calling the Session's own setters (one path into the Session is the plan's decision).
