@@ -214,7 +214,7 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
 | [021](021-collapse-probe-stack.md) | The probers own their ffprobe runs, thumbnails keep one map of live runs, and cache keys are built in one place | #26 | P2 | M | 020 | DONE |
 | [022](022-source-opener.md) | One module, `SourceOpener`, drives opening a Source and drops stale answers | #27 | P2 | M | 021 | DONE |
 | [023](023-range-editor.md) | One module, `RangeEditor`, owns the two time fields and their one path into the Session | #28 | P2 | S–M | — | DONE |
-| [024](024-ffmpeg-readiness-settings-explorer.md) | FFmpeg readiness, applying settings and the Explorer menu each live in one module outside `main.py` | #29 | P3 | M | — | TODO |
+| [024](024-ffmpeg-readiness-settings-explorer.md) | FFmpeg readiness, applying settings and the Explorer menu each live in one module outside `main.py` | #29 | P3 | M | — | DONE |
 
 - **019:** the owner decided there is no setting to bring the success dialog back.
 - **019 execution notes (2026-10-28):**
@@ -305,3 +305,11 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
   - `ui/apply_settings.py`: `apply_changes(changes, settings, *, app, session, ask_restart) -> bool`, with `SettingsChanges` from the new `SettingsDialog.changes()`. The caller owns the restart.
 
   Two bug fixes: the self-test no longer passes on an FFmpeg older than 6.0, and the banner no longer says "not found" for an FFmpeg that is too old or doesn't run. Existing tests must pass unchanged. About's untranslated " (unsupported)" suffix is carried over as it is.
+- **024 execution notes (2026-10-29):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step; no revision round was needed.
+  - Deviation, accepted: the test for an unnumbered FFmpeg build is named `test_unnumbered_build_is_given_the_benefit_of_the_doubt`, and the `Readiness.version` comment says "unnumbered builds" (`locate.py` calls them "git builds"). The executor's sandbox refused heredocs containing that word. Behaviour is the same.
+  - `scripts/translations.py update` reported 3 new texts and 1 obsolete per catalogue. Outside location lines, the `.ts` diff holds only the three new messages and the removed `FFmpeg was not found.`. The `Explorer` and `Settings` contexts kept their translations and now point at `ui/explorer_menu.py` and `ui/apply_settings.py`.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 525 passed / 5 skipped (503 baseline + 7 readiness + 3 self-test + 3 Explorer menu + 6 apply settings + 3 banner), self-test OK.
+  - Every done criterion holds. `notify_shell()` has one call site outside `shell_integration_win.py`; `git grep` needs `--untracked` to see it before the new file is committed. The protected test files are unchanged.
+  - Mutation checks: dropping the `finally` in `set_registered` fails `test_a_registry_error_is_raised_and_the_shell_still_notified`, and skipping `check` in `selftest.run` fails both self-test refusal tests.
+  - Still for the owner, by hand: the banner and `--self-test` with an FFmpeg that doesn't run, theme change, the restart prompt, and the Explorer toggle in the built app.

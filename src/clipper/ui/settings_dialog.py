@@ -1,15 +1,16 @@
 """The settings dialog: language, theme, default cut mode, thumbnails, Explorer menu.
 
 It only edits ``AppSettings`` (and, on Windows, the Explorer registration). Applying a
-change is the caller's job; the ``*_changed`` and ``restart_required`` flags say what to do.
+change to the running app is ``clipper.ui.apply_settings``'s job; ``changes()`` says what
+to apply.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -25,8 +26,18 @@ from PySide6.QtWidgets import (
 from clipper.core.session import CutMode
 from clipper.platform import shell_integration_win as shell
 from clipper.platform.settings import AppSettings
+from clipper.ui.explorer_menu import set_registered
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SettingsChanges:
+    """What an accepted dialog changed that the running app has to act on."""
+
+    theme_changed: bool
+    mode_changed: bool
+    restart_required: bool
 
 
 class SettingsDialog(QDialog):
@@ -145,6 +156,9 @@ class SettingsDialog(QDialog):
         self._apply_explorer_integration()
         super().accept()
 
+    def changes(self) -> SettingsChanges:
+        return SettingsChanges(self.theme_changed, self.mode_changed, self.restart_required)
+
     def _apply_explorer_integration(self) -> None:
         if self.registry is None or self.explorer_check is None:
             return
@@ -152,11 +166,7 @@ class SettingsDialog(QDialog):
         if wanted == self._was_registered:
             return
         try:
-            if wanted:
-                label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
-                shell.register(self.registry, self.exe, label)
-            else:
-                shell.unregister(self.registry)
+            set_registered(self.registry, wanted, self.exe)
         except OSError as exc:
             log.warning("could not change the Explorer integration: %s", exc)
             QMessageBox.warning(
@@ -164,5 +174,3 @@ class SettingsDialog(QDialog):
                 self.tr("Explorer menu"),
                 self.tr("Could not change the Explorer menu:\n{error}").format(error=exc),
             )
-        finally:
-            shell.notify_shell()

@@ -16,14 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from clipper import APP_NAME, __version__
-from clipper.core.ffmpeg.locate import (
-    FfmpegTools,
-    Located,
-    candidate_dirs,
-    is_supported_version,
-    locate,
-    parse_ffmpeg_version,
-)
+from clipper.core.ffmpeg.locate import Located, candidate_dirs, locate
 from clipper.platform.paths import data_dirs, resolve_app_dir
 
 log = logging.getLogger("clipper")
@@ -111,23 +104,17 @@ def explorer_integration(*, register: bool) -> int:
 
     from clipper.platform import shell_integration_win as shell
     from clipper.ui import i18n
+    from clipper.ui.explorer_menu import set_registered
 
     app = QCoreApplication(sys.argv[:1])
     translator = i18n.load_translator(i18n.system_language())
     if translator is not None:
         app.installTranslator(translator)
-    registry = shell.WinRegistry()
     try:
-        if register:
-            label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
-            shell.register(registry, shell.running_executable(), label)
-        else:
-            shell.unregister(registry)
+        set_registered(shell.WinRegistry(), register, shell.running_executable())
     except OSError as exc:
         print(f"Could not change the registry: {exc}", file=sys.stderr)
         return 1
-    finally:
-        shell.notify_shell()
     return 0
 
 
@@ -138,36 +125,14 @@ def user_name() -> str:
         return str(Path.home())
 
 
-def _usable_tools(located: Located) -> tuple[FfmpegTools | None, list[str], str | None]:
-    """The located tools if their version is supported, notes for the banner, and the
-    version as ``ffmpeg -version`` names it (for About)."""
-    from clipper.core.ffmpeg.process import run_sync
-
-    if located.tools is None:
-        return None, list(located.searched), None
-    result = run_sync([str(located.tools.ffmpeg), "-version"], timeout_s=15)
-    if result.exit_code != 0:
-        log.warning("ffmpeg -version failed: %s", result.stderr[-500:])
-        return None, [f"{located.tools.ffmpeg} (does not run)"], None
-    output = result.stdout.decode("utf-8", "replace")
-    version = parse_ffmpeg_version(output)
-    words = output.split(maxsplit=3)  # "ffmpeg version n8.1.3-23-g5c4f5744cd Copyright …"
-    label = words[2] if len(words) > 2 else None
-    if not is_supported_version(version):
-        log.warning("unsupported FFmpeg version %s at %s", version, located.tools.ffmpeg)
-        notes = [f"{located.tools.ffmpeg} (version {version}, 6.0 or newer needed)"]
-        return None, notes, f"{label} (unsupported)" if label else None
-    log.info("ffmpeg %s at %s", version, located.tools.ffmpeg)
-    return located.tools, [], label
-
-
 def run_gui(files: list[Path]) -> int:
     started = time.monotonic()
-    from PySide6.QtCore import QCoreApplication, QProcess, QTimer, QUrl
+    from PySide6.QtCore import QProcess, QTimer, QUrl
     from PySide6.QtGui import QDesktopServices
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from clipper.core.cache import DiskCache
+    from clipper.core.ffmpeg import readiness
     from clipper.core.ffmpeg.probe import KeyframeProber, Prober
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
@@ -186,6 +151,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
     from clipper.ui.about_dialog import AboutDialog
+    from clipper.ui.apply_settings import apply_changes, confirm_restart
     from clipper.ui.dialogs import QtDialogs
     from clipper.ui.main_window import MainWindow
     from clipper.ui.settings_dialog import SettingsDialog
@@ -224,7 +190,8 @@ def run_gui(files: list[Path]) -> int:
         app.installTranslator(translator)
     log.info("language %s, %d translation catalogue(s) loaded", language, len(translators))
 
-    tools, notes, ffmpeg_version = _usable_tools(find_ffmpeg())
+    ffmpeg = readiness.check(find_ffmpeg())
+    tools = ffmpeg.tools
     dialogs = QtDialogs()
     thumbnail_dir = dirs.cache_dir / "thumbnails"
     keyframe_dir = dirs.cache_dir / "keyframes"
@@ -243,7 +210,7 @@ def run_gui(files: list[Path]) -> int:
         else None,
     )
     dialogs.parent_widget = window
-    window.set_ffmpeg_search_report(notes)
+    window.set_ffmpeg_readiness(ffmpeg)
 
     def show_error(message: str, details: str) -> None:
         box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, message)
@@ -263,30 +230,21 @@ def run_gui(files: list[Path]) -> int:
         dialog = SettingsDialog(settings, registry=registry, exe=exe, parent=window)
         accepted = dialog.exec()
         dialog.deleteLater()
-        if not accepted:
-            return
-        if dialog.theme_changed:
-            apply_theme(app, ThemeMode(settings.theme))
-        # The default is for the next start; a clip that is already open keeps its mode.
-        if dialog.mode_changed and session.source is None:
-            session.set_mode(settings.default_mode)
-        if dialog.restart_required:
-            answer = QMessageBox.question(
-                window,
-                APP_NAME,
-                QCoreApplication.translate(
-                    "Settings", "Restart Clipper Pro now to apply the changes?"
-                ),
-            )
-            if answer == QMessageBox.StandardButton.Yes:
-                restart = True
-                window.close()  # Settings is disabled during a cut, so this closes now
+        if accepted and apply_changes(
+            dialog.changes(),
+            settings,
+            app=app,
+            session=session,
+            ask_restart=lambda: confirm_restart(window),
+        ):
+            restart = True
+            window.close()  # Settings is disabled during a cut, so this closes now
 
     window.settings_requested.connect(open_settings)
     licenses_dir = app_dir() / "licenses" if is_frozen() else app_dir() / "packaging" / "licenses"
 
     def open_about() -> None:
-        dialog = AboutDialog(__version__, ffmpeg_version, licenses_dir, window)
+        dialog = AboutDialog(__version__, ffmpeg.about_label, licenses_dir, window)
         dialog.exec()
         dialog.deleteLater()
 

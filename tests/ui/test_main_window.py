@@ -14,6 +14,7 @@ session_mod = require("clipper.core.session", phase=2)
 runner_mod = require("clipper.core.ffmpeg.runner", phase=2)
 probe = require("clipper.core.ffmpeg.probe", phase=2)
 timecode = require("clipper.core.timecode", phase=2)
+readiness_mod = require("clipper.core.ffmpeg.readiness", phase=2)
 
 CutMode, CutStatus, CutResult = session_mod.CutMode, runner_mod.CutStatus, runner_mod.CutResult
 
@@ -86,6 +87,46 @@ def test_missing_ffmpeg_shows_a_banner_not_a_modal(harness) -> None:
     assert h.dialogs.errors == []  # does not block start-up
     h.load()
     assert not h.child("cutButton").isEnabled()
+
+
+@pytest.mark.req("F13", "A10")
+def test_banner_names_the_places_searched(harness) -> None:
+    h = harness(tools_found=False)
+    h.window.set_ffmpeg_readiness(
+        readiness_mod.Readiness(readiness_mod.FfmpegState.NOT_FOUND, ("C:\\one", "PATH"))
+    )
+    text = h.child("ffmpegMissingBanner").text()
+    assert "not found" in text
+    assert "C:\\one, PATH" in text
+
+
+@pytest.mark.req("F13", "F14")
+def test_banner_says_when_ffmpeg_is_too_old(harness) -> None:
+    h = harness(tools_found=False)
+    path = Path("C:/old/ffmpeg.exe")
+    h.window.set_ffmpeg_readiness(
+        readiness_mod.Readiness(
+            readiness_mod.FfmpegState.UNSUPPORTED, (), ffmpeg=path, version=(5, 1), label="5.1.2"
+        )
+    )
+    text = h.child("ffmpegMissingBanner").text()
+    assert "5.1" in text
+    assert "6.0 or newer" in text
+    assert str(path) in text
+    assert "not found" not in text
+
+
+@pytest.mark.req("F13", "F14")
+def test_banner_says_when_ffmpeg_does_not_run(harness) -> None:
+    h = harness(tools_found=False)
+    path = Path("C:/bad/ffmpeg.exe")
+    h.window.set_ffmpeg_readiness(
+        readiness_mod.Readiness(readiness_mod.FfmpegState.DOES_NOT_RUN, (), ffmpeg=path)
+    )
+    text = h.child("ffmpegMissingBanner").text()
+    assert "does not run" in text
+    assert str(path) in text
+    assert "not found" not in text
 
 
 # --------------------------------------------------------------------------- loading
