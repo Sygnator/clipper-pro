@@ -1,8 +1,8 @@
 """Opening a Source: probe it, load it into the Session, then find its Keyframes.
 
-Only the latest open counts. A probe answer for an earlier open, and Keyframes for a
-Source that is no longer loaded, are dropped here. The probe and the scan answer later,
-from the event loop.
+Only the latest open counts: a probe answer for an earlier open is dropped here.
+Keyframes for a Source that is no longer loaded are dropped by ``Session.set_keyframes``.
+The probe and the scan answer later, from the event loop.
 """
 
 from __future__ import annotations
@@ -59,7 +59,6 @@ class SourceOpener:
         self._keyframer = keyframer
         self._state: OpenState | None = None
         self._opening = 0  # bumped by every open(); only the latest probe answer counts
-        self._loaded = 0  # the open whose Source the Session holds; only its Keyframes count
         self._listeners: list[Listener] = []
 
     @property
@@ -83,7 +82,7 @@ class SourceOpener:
 
         def succeeded(media: MediaInfo) -> None:
             if ticket == self._opening:
-                self._load(ticket, path, media)
+                self._load(path, media)
 
         def failed(error: ProbeError) -> None:
             if ticket == self._opening:
@@ -92,18 +91,17 @@ class SourceOpener:
         self._set_state(Reading(path))
         self._prober(path, succeeded, failed)
 
-    def _load(self, ticket: int, path: Path, media: MediaInfo) -> None:
-        self._loaded = ticket
+    def _load(self, path: Path, media: MediaInfo) -> None:
         self._state = Loaded(path)  # set first: Session listeners must not see Reading
         self._session.load(path, media)
         self._notify()
         if media.keyframes is None and self._keyframer is not None:
-            self._find_keyframes(self._keyframer, ticket, path)
+            self._find_keyframes(self._keyframer, path)
 
-    def _find_keyframes(self, keyframer: Keyframer, ticket: int, path: Path) -> None:
+    def _find_keyframes(self, keyframer: Keyframer, path: Path) -> None:
         def succeeded(keyframes: tuple[float, ...]) -> None:
-            if ticket == self._loaded:
-                self._session.set_keyframes(path, keyframes)
+            # The Session drops them if another Source has been loaded since.
+            self._session.set_keyframes(path, keyframes)
 
         def failed(error: ProbeError) -> None:
             log.warning("keyframe scan failed for %s: %s\n%s", path, error, error.stderr)
