@@ -43,9 +43,17 @@ from PySide6.QtWidgets import (
 from clipper import APP_NAME
 from clipper.core.ffmpeg.jobs import CutJob, plan_cut
 from clipper.core.ffmpeg.locate import FfmpegTools
-from clipper.core.ffmpeg.probe import ProbeError
 from clipper.core.ffmpeg.runner import CutResult, CutStatus
-from clipper.core.session import CutMode, MediaInfo, Problem, Session
+from clipper.core.opening import (
+    Failed,
+    Keyframer,
+    Loaded,
+    OpenEvent,
+    Prober,
+    Reading,
+    SourceOpener,
+)
+from clipper.core.session import CutMode, Problem, Session
 from clipper.core.timecode import TimecodeError, format_time, parse_time
 from clipper.player.base import Player, SignalAttr
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
@@ -93,12 +101,6 @@ class Dialogs(Protocol):
     def choose_output(self, suggested: Path) -> Path | None: ...
 
 
-Prober = Callable[[Path, Callable[[MediaInfo], None], Callable[[ProbeError], None]], None]
-Keyframer = Callable[
-    [Path, Callable[[tuple[float, ...]], None], Callable[[ProbeError], None]], None
-]
-
-
 def plain(text: str) -> str:
     """A menu label without its mnemonic and trailing ellipsis."""
     return text.replace("&", "").removesuffix("…")
@@ -142,13 +144,10 @@ class MainWindow(QMainWindow):
         self.session = session
         self.player = player
         self.runner = runner
-        self.prober = prober
+        self.opener = SourceOpener(session, prober, keyframer, report=self._on_open_event)
         self.dialogs = dialogs
         self.tools = tools
-        self.keyframer = keyframer
         self.thumbnails = thumbnails
-        self._probe_token = 0
-        self._probing = False
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
         self._saved_output: Path | None = None
@@ -540,54 +539,27 @@ class MainWindow(QMainWindow):
                 self.tr("Cannot open the video"), self.tr("The file does not exist."), str(path)
             )
             return
-        self._probe_token += 1
-        token = self._probe_token
-        self._probing = True
-        self.status.setText(self.tr("Reading {name}…").format(name=path.name))
+        self.opener.open(path)
+
+    def _on_open_event(self, event: OpenEvent) -> None:
+        match event:
+            case Reading(path):
+                self.status.setText(self.tr("Reading {name}…").format(name=path.name))
+            case Loaded(path):
+                self._set_saved_output(None)
+                self.player.load(path)
+                self.preview.setCurrentIndex(1)
+                self.status.setText(self.tr("Loaded {name}.").format(name=path.name))
+            case Failed(path, error):
+                self.status.setText(self.tr("Could not read {name}.").format(name=path.name))
+                self.dialogs.error(
+                    self.tr("Cannot open the video"),
+                    self.tr(
+                        "FFprobe could not read “{name}”. It may be damaged or not a video."
+                    ).format(name=path.name),
+                    error.stderr or str(error),
+                )
         self._refresh()
-
-        def succeeded(media: MediaInfo) -> None:
-            if token != self._probe_token:
-                return
-            self._probing = False
-            self.session.load(path, media)
-            self._set_saved_output(None)
-            self.player.load(path)
-            self.preview.setCurrentIndex(1)
-            self.status.setText(self.tr("Loaded {name}.").format(name=path.name))
-            self._refresh()
-            if media.keyframes is None:
-                self._find_keyframes(path, token)
-
-        def failed(error: ProbeError) -> None:
-            if token != self._probe_token:
-                return
-            self._probing = False
-            self.status.setText(self.tr("Could not read {name}.").format(name=path.name))
-            self.dialogs.error(
-                self.tr("Cannot open the video"),
-                self.tr(
-                    "FFprobe could not read “{name}”. It may be damaged or not a video."
-                ).format(name=path.name),
-                error.stderr or str(error),
-            )
-            self._refresh()
-
-        self.prober(path, succeeded, failed)
-
-    def _find_keyframes(self, path: Path, token: int) -> None:
-        """Scan for keyframes in the background; the timeline shows them when they arrive."""
-        if self.keyframer is None:
-            return
-
-        def succeeded(keyframes: tuple[float, ...]) -> None:
-            if token == self._probe_token:
-                self.session.set_keyframes(path, keyframes)
-
-        def failed(error: ProbeError) -> None:
-            log.warning("keyframe scan failed for %s: %s\n%s", path, error, error.stderr)
-
-        self.keyframer(path, succeeded, failed)
 
     def open_external(self, paths: Sequence[str]) -> None:
         """Files from the command line or a second launch: the last one wins."""
@@ -729,7 +701,7 @@ class MainWindow(QMainWindow):
 
     # ================================================================== cutting
     def start_cut(self) -> None:
-        if self.runner.is_running() or self.tools is None or self._probing:
+        if self.runner.is_running() or self.tools is None or self.opener.reading:
             return
         if self.session.source is None:
             return
@@ -890,7 +862,7 @@ class MainWindow(QMainWindow):
     def _blocking_reason(self) -> str | None:
         if self.tools is None:
             return self.tr("FFmpeg was not found.")
-        if self._probing:
+        if self.opener.reading:
             return self.tr("Reading the video…")
         if any(e.property("invalid") for e in (self.start_edit, self.end_edit)):
             return self.tr("Fix the highlighted time.")

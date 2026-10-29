@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from PySide6.QtTest import QTest
 
+from tests.support.builders import media_info
 from tests.support.fakes import (
     FakeDialogs,
     FakeKeyframer,
@@ -30,7 +31,11 @@ class Harness:
     keyframer: FakeKeyframer
     thumbnails: FakeThumbnails
     tmp: Path
-    session_mod: Any = field(repr=False)
+    qtbot: Any = field(repr=False)
+
+    def settle(self) -> None:
+        """Wait until every automatic probe answer has been delivered."""
+        self.qtbot.waitUntil(lambda: not self.prober.answering)
 
     def child(self, name: str):
         from PySide6.QtWidgets import QWidget
@@ -38,15 +43,6 @@ class Harness:
         widget = self.window.findChild(QWidget, name)
         assert widget is not None, f"MainWindow has no child named {name!r}"
         return widget
-
-    def media(self, duration: float = 100.0, keyframes=None):
-        m = self.session_mod
-        return m.MediaInfo(
-            duration=duration,
-            container="mov,mp4,m4a,3gp,3g2,mj2",
-            streams=(m.StreamInfo(kind="video", codec="h264", width=320, height=240, fps=25.0),),
-            keyframes=keyframes,
-        )
 
     def make_source(self, name: str = "film wakacyjny.mp4") -> Path:
         path = self.tmp / name
@@ -57,10 +53,11 @@ class Harness:
     def load(
         self, duration: float = 100.0, name: str = "film wakacyjny.mp4", keyframes=None
     ) -> Path:
-        """Open a file through the window and answer the probe."""
+        """Open a file through the window and wait for the probe's answer."""
         path = self.make_source(name)
-        self.prober.auto = self.media(duration, keyframes)
+        self.prober.auto = media_info(duration, keyframes)
         self.window.open_file(path)
+        self.settle()
         return path
 
 
@@ -71,6 +68,8 @@ def harness(qtbot, tmp_path: Path):
     main_window = require("clipper.ui.main_window", phase=2)
     session_mod = require("clipper.core.session", phase=2)
     locate = require("clipper.core.ffmpeg.locate", phase=2)
+
+    built: list[Harness] = []
 
     def build(tools_found: bool = True) -> Harness:
         session = session_mod.Session()
@@ -98,7 +97,7 @@ def harness(qtbot, tmp_path: Path):
         # Shortcuts and focus-out commits only work in the active window.
         window.activateWindow()
         assert QTest.qWaitForWindowActive(window, 5_000), "MainWindow never became active"
-        return Harness(
+        h = Harness(
             window,
             session,
             player,
@@ -108,7 +107,11 @@ def harness(qtbot, tmp_path: Path):
             keyframer,
             thumbnails,
             tmp_path,
-            session_mod,
+            qtbot,
         )
+        built.append(h)
+        return h
 
-    return build
+    yield build
+    for h in built:  # deliver answers still scheduled while the window is alive
+        h.settle()
