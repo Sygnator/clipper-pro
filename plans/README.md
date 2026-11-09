@@ -323,3 +323,37 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
     - `AboutDialog` takes the `Readiness` and words the version itself. The " (unsupported)" suffix is now translated (`{version} (nieobsługiwana)`), so core holds no user-facing text;
     - the self-test refusal names `MIN_MAJOR_VERSION` instead of a literal "6.0";
     - gate: pytest 526 passed / 5 skipped, with a new About test for an unsupported FFmpeg.
+
+## Linux AppImage, 1.2.0 (2026-11-09)
+
+Written by the `/improve` skill (`plan`) for issue #7 against commit `56c328b`. Owner's decisions:
+- **glibc baseline 2.35:** the AppImage is built on the `ubuntu-22.04` runner. Targets: Debian 12+ (the owner's KDE Plasma machine), Arch (a friend) and a lightweight Debian-based distro on a spare machine. If that machine's `ldd --version` is below 2.35, the baseline goes back to the owner (for example, a Debian 11 container).
+- **File manager:** only a `.desktop` file, no Dolphin/Nautilus context actions. An AppImage's own `.desktop` is invisible to the desktop until it is installed, so a **Settings check on Linux** writes `~/.local/share/applications/clipper-pro.desktop` (the Explorer check's counterpart). The Explorer check doesn't show on Linux.
+- **Show in folder** selects the clip through the freedesktop FileManager1 D-Bus interface, falling back to opening the folder.
+- **Manual checks** run in WSL2 + WSLg (no distro is installed yet: `wsl --install -d Debian`) and on the owner's Debian.
+
+Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has already been deleted by BtbN. CI passes only from the Actions cache. BtbN keeps month-end autobuilds, so plan 025 re-pins to one.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | TODO |
+| [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | TODO |
+| [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | TODO |
+| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | TODO |
+
+**Dependency notes**
+- 026 raises `clipper_phase` to `"6"` at the *start* of Phase 6, not at its end as `TEST_PLAN.md` §3 says, so the Linux tests run while the phase is built. It also adds `packaging/linux/clipper.desktop`, `APP_ID`, `launcher_path()` and the requirement IDs F26/F27.
+- 027 generates the same `.desktop` text in code (a test compares it with the packaged file byte for byte) and writes `launcher_path()` into `Exec=`.
+- 027 replaces `SettingsDialog(settings, registry=, exe=)` with `SettingsDialog(settings, menu=)`: one `FileManagerMenu` interface with an Explorer and an applications-menu adapter. Four translated strings move from the `SettingsDialog` context to `Explorer`.
+- 028 needs 025 (a cold FFmpeg download on the new runner), 026 (icon file name, phase 6) and 027 (the Settings check that makes "Open with" work). Its real verification is a `release.yml` dry run (`workflow_dispatch`) after the owner pushes the branch.
+- 026 and 027 both edit `main.py`, and 027 runs `scripts/translations.py update`; run them in sequence, never in parallel worktrees.
+
+**Considered and left out**
+- **Linux `process_start_time()`** (from `/proc/self/stat`): not needed. `Exec=… %F` makes a multi-select one launch with every file, so no burst of launches has to be ordered.
+- **Socket cleanup in `single_instance.py`** (REBUILD_PLAN Phase 6): already done (`QLocalServer.removeServer` before `listen`), and the forwarding tests pass on `ubuntu-latest` in CI.
+- **CI tests on `ubuntu-22.04`:** tests stay on `ubuntu-latest`; only the build needs the old baseline, and 028 runs the built AppImage's packaging tests there.
+- **Portable mode in the AppImage** (`<name>.AppImage.home` / `.config`): the app dir is read-only; settings use XDG folders. Can be an issue later if users ask.
+- **A `--register-menu` CLI flag for Linux:** there is no installer to call it.
+- **Mirroring the FFmpeg archive into this repo's releases:** month-end pins last about two years; revisit only if BtbN changes its retention.
+- **Flatpak, `.deb`, AppImage update information:** out of scope for 1.2.0 (ADR 0009 will list them as considered options).
+- **Version 1.2.0, its release notes and the tag:** a separate release plan after 025–028 and their manual checks, as 018 was for 1.1.0.
