@@ -2,7 +2,7 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Linux packages come in 1.2.
+> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, is built too and comes out with 1.2.
 
 ## Features
 
@@ -53,6 +53,10 @@ To check the FFmpeg pipeline without a window:
 ```sh
 uv run python -m clipper --self-test
 ```
+
+### Linux
+
+Download `ClipperPro-<version>-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-*.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
 
 ### Settings
 

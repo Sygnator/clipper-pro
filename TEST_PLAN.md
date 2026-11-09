@@ -289,6 +289,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F25 | Linux: XDG paths and a `.desktop` file with video MIME types | BP §7.4 | 6 | auto |
 | F26 | Linux: "Show in folder" selects the clip through the freedesktop FileManager1 D-Bus interface, else opens the folder | BP §7.4 | 6 | auto |
 | F27 | Linux: an applications-menu entry ("Open with" for video types) from Settings, per user, reversible, naming the .AppImage file | BP §7.4, §7.5 | 6 | auto |
+| F28 | Linux: an AppImage built on the glibc 2.35 baseline with bundled FFmpeg and licences; `--self-test` passes on it, also on Debian 12 and Arch, and it opens a window | BP §7.4 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |
@@ -313,6 +314,7 @@ Sources: BP = `BLUEPRINT.md`, RP = `REBUILD_PLAN.md`.
 
 - **A8 (console windows):** the flash is visible only in the frozen, windowed build on a real desktop. It's scripted, and run by hand on every release candidate: `scripts/check_console_flash.py` watches for new console windows while a control run (which must be caught), the built app's `--self-test` and its GUI opening a video with thumbnails on run. It needs a real desktop session, so it isn't part of CI. If a flash ever appears, the fix is `CREATE_NO_WINDOW` through `QProcess.setCreateProcessArgumentsModifier`. At that point, add a unit test that asserts the flag is set.
 - **N3:** visual and environment checks from `REBUILD_PLAN.md` §7, run with `docs/release-checklist.md`.
+- **Linux desktop checks:** the menu entry in a real desktop, the Dolphin selection and Wayland versus X11 are manual, in `docs/release-checklist.md` "Linux".
 - **Playback quality of `QtPlayer`:** UI tests use `FakePlayer`. The real adapter's seek and frame-step accuracy is measured in Phase 2 (`REBUILD_PLAN.md` §9). If it misses by more than one frame, a libmpv adapter replaces it behind the same protocol.
 
 ## 8. Rules for changing the suite

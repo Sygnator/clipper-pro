@@ -339,7 +339,7 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 | [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
 | [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | DONE |
 | [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | DONE |
-| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | TODO |
+| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | IN REVIEW |
 
 **Dependency notes**
 - 026 raises `clipper_phase` to `"6"` at the *start* of Phase 6, not at its end as `TEST_PLAN.md` §3 says, so the Linux tests run while the phase is built. It also adds `packaging/linux/clipper.desktop`, `APP_ID`, `launcher_path()` and the requirement IDs F26/F27.
@@ -390,3 +390,19 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
   - The `.ts` diff holds only the eight named strings: four moved to the `Explorer` context and four new in `ApplicationsMenu`, plus location churn. No `type="unfinished"` is left.
   - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 552 passed / 3 skipped (534 + 18, as planned), `--self-test` OK. Every registry assertion in `test_settings_dialog.py` is unchanged.
   - Note for review: on Windows the unit tests pass a `Path("/opt/…")`, which `str()` turns into `\opt\…`. `exec_value` then quotes and escapes it, and `status` does the same, so the tests stay consistent. The exact strings are pinned by the `exec_value` table test.
+- **028 (2026-11-09), local part:**
+  - Executed by a dispatched executor in a worktree at `47501bd`, then reviewed. Every hunk traces to a plan step.
+  - Step 6 (the Python fallback) was skipped because it depends on the dry run.
+  - **One revision round:** `record_system_licences` ran `dpkg -S` on the bundled copy's path under `build/AppDir`, which dpkg doesn't know. Every lookup would have failed silently, leaving a header-only `bundled-system-libraries.txt`. It now looks the library up by file name (`dpkg -S "*/<name>"`). The plan's wording ("dpkg -S <realpath>") was the advisor's error.
+  - **Deviations, accepted:**
+    - the ICO comparison set `REPO_ROOT` to the temp folder, because `draw_icon` prints a path relative to the repo. The bytes were identical;
+    - the glibc test's `check_glibc` import has a pyright ignore, since `scripts/` isn't on pyright's path;
+    - the window test writes stderr to a file, not a pipe;
+    - the container steps pass the file name through an `APPIMAGE` env var rather than interpolating `${{ }}` into the shell.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 552 passed / 6 skipped (the 3 new Linux-only tests skip on Windows), `--self-test` OK.
+  - `build_linux.py` on Windows exits with the "run it on Linux" message.
+  - New files are LF with no BOM.
+  - **Still open:**
+    - the `release.yml` dry run on `feature/7-linux-appimage`, which is the plan's real test. Untested until then: Nuitka on uv's Python, the prune list, the dpkg lookup, appimagetool, Xvfb and the containers;
+    - the Wayland plugin note (maintenance notes);
+    - the owner's manual Linux checklist.
