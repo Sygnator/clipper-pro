@@ -153,6 +153,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.session import Session
+    from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
     from clipper.platform.reveal import reveal_command, reveal_in_file_manager
@@ -167,10 +168,12 @@ def run_gui(files: list[Path]) -> int:
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
     from clipper.ui.about_dialog import AboutDialog
+    from clipper.ui.applications_menu import ApplicationsMenu
     from clipper.ui.apply_settings import apply_changes, confirm_restart
     from clipper.ui.dialogs import QtDialogs
+    from clipper.ui.explorer_menu import ExplorerMenu
     from clipper.ui.main_window import MainWindow
-    from clipper.ui.settings_dialog import SettingsDialog
+    from clipper.ui.settings_dialog import FileManagerMenu, SettingsDialog
     from clipper.ui.theme import ThemeMode, apply_theme
 
     app = QApplication(sys.argv[:1])
@@ -239,14 +242,19 @@ def run_gui(files: list[Path]) -> int:
 
     sys.excepthook = ErrorReporter(show_error)
 
-    # Registering the interpreter in dev would point Explorer at python.exe.
-    registry = shell.WinRegistry() if sys.platform == "win32" and is_frozen() else None
     exe = launcher_path()
+    # Registering the interpreter in dev would point the menu at python.
+    menu: FileManagerMenu | None = None
+    if is_frozen() and sys.platform == "win32":
+        menu = ExplorerMenu(shell.WinRegistry(), exe)
+    elif is_frozen() and sys.platform.startswith("linux"):
+        home = desktop_entry_linux.data_home(os.environ, Path.home())
+        menu = ApplicationsMenu(home, exe, app_dir() / f"{APP_ID}.png")
     restart = False
 
     def open_settings() -> None:
         nonlocal restart
-        dialog = SettingsDialog(settings, registry=registry, exe=exe, parent=window)
+        dialog = SettingsDialog(settings, menu=menu, parent=window)
         accepted = dialog.exec()
         dialog.deleteLater()
         if accepted and apply_changes(

@@ -11,8 +11,11 @@ from tests.support.phase import require
 dialog_mod = require("clipper.ui.settings_dialog", phase=5)
 settings_mod = require("clipper.platform.settings", phase=5)
 session_mod = require("clipper.core.session", phase=5)
+explorer_menu = require("clipper.ui.explorer_menu", phase=5)
 
 pytestmark = [pytest.mark.phase(5)]
+
+EXE = Path(r"C:\Apps\Clipper Pro\ClipperPro.exe")
 
 
 def child(widget: QWidget, name: str):
@@ -23,11 +26,9 @@ def child(widget: QWidget, name: str):
 
 @pytest.fixture
 def make(qtbot, tmp_path: Path):
-    def build(registry=None):
+    def build(menu=None):
         settings = settings_mod.AppSettings(tmp_path / "settings.ini")
-        dialog = dialog_mod.SettingsDialog(
-            settings, registry=registry, exe=Path(r"C:\Apps\Clipper Pro\ClipperPro.exe")
-        )
+        dialog = dialog_mod.SettingsDialog(settings, menu=menu)
         qtbot.addWidget(dialog)
         return dialog, settings
 
@@ -74,19 +75,18 @@ def test_language_change_requires_restart(make) -> None:
 def test_explorer_integration_toggle(make) -> None:
     shell = require("clipper.platform.shell_integration_win", phase=5)
     registry = MemoryRegistry()
-    dialog, _ = make(registry)
-    toggle = child(dialog, "explorerIntegrationCheck")
+    dialog, _ = make(explorer_menu.ExplorerMenu(registry, EXE))
+    toggle = child(dialog, "menuIntegrationCheck")
     assert not toggle.isChecked()
     toggle.setChecked(True)
     dialog.accept()
-    exe = Path(r"C:\Apps\Clipper Pro\ClipperPro.exe")
-    assert shell.status(registry, exe) is shell.IntegrationStatus.REGISTERED
+    assert shell.status(registry, EXE) is shell.IntegrationStatus.REGISTERED
 
 
 @pytest.mark.req("F20", "F25")
-def test_explorer_toggle_hidden_without_registry(make) -> None:
-    dialog, _ = make(registry=None)  # Linux, or a sandboxed build
-    toggle = dialog.findChild(QWidget, "explorerIntegrationCheck")
+def test_menu_check_hidden_without_a_menu(make) -> None:
+    dialog, _ = make(menu=None)  # Linux, or a sandboxed build
+    toggle = dialog.findChild(QWidget, "menuIntegrationCheck")
     assert toggle is None or not toggle.isVisibleTo(dialog)
 
 
@@ -114,14 +114,13 @@ def test_theme_change_applies_live_without_a_restart(make) -> None:
 def test_unticking_the_explorer_toggle_unregisters(make) -> None:
     shell = require("clipper.platform.shell_integration_win", phase=5)
     registry = MemoryRegistry()
-    exe = Path(r"C:\Apps\Clipper Pro\ClipperPro.exe")
-    shell.register(registry, exe, "Open in Clipper Pro")
-    dialog, _ = make(registry)
-    toggle = child(dialog, "explorerIntegrationCheck")
+    shell.register(registry, EXE, "Open in Clipper Pro")
+    dialog, _ = make(explorer_menu.ExplorerMenu(registry, EXE))
+    toggle = child(dialog, "menuIntegrationCheck")
     assert toggle.isChecked()
     toggle.setChecked(False)
     dialog.accept()
-    assert shell.status(registry, exe) is shell.IntegrationStatus.NOT_REGISTERED
+    assert shell.status(registry, EXE) is shell.IntegrationStatus.NOT_REGISTERED
 
 
 @pytest.mark.req("F20")
@@ -130,8 +129,8 @@ def test_another_installs_entries_are_left_alone(make) -> None:
     registry = MemoryRegistry()
     other = Path(r"C:\Users\me\AppData\Local\Programs\Clipper Pro\ClipperPro.exe")
     shell.register(registry, other, "Open in Clipper Pro")
-    dialog, _ = make(registry)  # this copy is at C:\Apps\...
-    assert not child(dialog, "explorerIntegrationCheck").isChecked()
+    dialog, _ = make(explorer_menu.ExplorerMenu(registry, EXE))  # this copy is at C:\Apps\...
+    assert not child(dialog, "menuIntegrationCheck").isChecked()
     dialog.accept()
     assert shell.status(registry, other) is shell.IntegrationStatus.REGISTERED
 
@@ -141,8 +140,8 @@ def test_a_stale_registration_is_explained(make) -> None:
     shell = require("clipper.platform.shell_integration_win", phase=5)
     registry = MemoryRegistry()
     shell.register(registry, Path(r"D:\old place\ClipperPro.exe"), "Open in Clipper Pro")
-    dialog, _ = make(registry)
-    assert child(dialog, "explorerStaleNote").isVisibleTo(dialog)
+    dialog, _ = make(explorer_menu.ExplorerMenu(registry, EXE))
+    assert child(dialog, "menuStaleNote").isVisibleTo(dialog)
 
 
 @pytest.mark.req("F23")
@@ -156,9 +155,46 @@ def test_a_failed_save_is_reported_and_no_restart_is_offered(
     unwritable = tmp_path / "settings.ini"
     unwritable.mkdir()
     settings = settings_mod.AppSettings(unwritable)
-    dialog = dialog_mod.SettingsDialog(settings, registry=None, exe=tmp_path / "ClipperPro.exe")
+    dialog = dialog_mod.SettingsDialog(settings, menu=None)
     qtbot.addWidget(dialog)
     choose(child(dialog, "languageCombo"), "pl")
     dialog.accept()
     assert len(warnings) == 1
     assert dialog.changes.restart_required is False
+
+
+@pytest.fixture
+def linux_menu(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    applications_menu = require("clipper.ui.applications_menu", phase=6)
+    desktop = require("clipper.platform.desktop_entry_linux", phase=6)
+    monkeypatch.setattr(desktop, "refresh_menus", lambda _home: None)
+    home = tmp_path / "data"
+
+    def build(program: str):
+        return home, applications_menu.ApplicationsMenu(home, Path(program), None), desktop
+
+    return build
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F27")
+def test_the_applications_menu_check_writes_the_entry(make, linux_menu) -> None:
+    home, menu, desktop = linux_menu("/opt/Clipper.AppImage")
+    dialog, _ = make(menu)
+    toggle = child(dialog, "menuIntegrationCheck")
+    assert not toggle.isChecked()
+    toggle.setChecked(True)
+    dialog.accept()
+    status = desktop.status(home, Path("/opt/Clipper.AppImage"))
+    assert status is desktop.IntegrationStatus.REGISTERED
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F27")
+def test_a_moved_appimage_is_explained(make, linux_menu) -> None:
+    home, _, desktop = linux_menu("/old/Clipper.AppImage")
+    desktop.install(home, Path("/old/Clipper.AppImage"), None)
+    _, menu, _ = linux_menu("/new/Clipper.AppImage")
+    dialog, _ = make(menu)
+    assert child(dialog, "menuStaleNote").isVisibleTo(dialog)
+    assert not child(dialog, "menuIntegrationCheck").isChecked()

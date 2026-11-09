@@ -71,3 +71,7 @@ _Avoid_: standalone, USB mode
 **App dir**:
 The folder holding the executable (frozen build) or the repository root (dev run). Bundled FFmpeg is looked up under it.
 _Avoid_: install dir, base path
+
+**Applications-menu entry**:
+The Linux counterpart of the Explorer integration: a `clipper-pro.desktop` file in `~/.local/share/applications`, written from Settings, that puts Clipper Pro in the applications menu and in "Open with" for video files. It names the `.AppImage` file.
+_Avoid_: shortcut, launcher, desktop integration

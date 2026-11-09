@@ -50,3 +50,11 @@ def test_a_registry_error_is_raised_and_the_shell_still_notified(notified) -> No
     with pytest.raises(OSError, match="denied"):
         menu.set_registered(DeniedRegistry(), True, EXE)
     assert len(notified) == 1
+
+
+@pytest.mark.req("F20")
+def test_explorer_menu_adapter_registers_and_reports(notified) -> None:
+    adapter = menu.ExplorerMenu(MemoryRegistry(), EXE)
+    adapter.set_registered(True)
+    assert adapter.status() is shell.IntegrationStatus.REGISTERED
+    assert len(notified) == 1

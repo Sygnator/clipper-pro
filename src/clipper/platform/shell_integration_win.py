@@ -8,9 +8,10 @@ imports on every OS; only ``WinRegistry`` and ``notify_shell`` need Windows.
 from __future__ import annotations
 
 import sys
-from enum import Enum
 from pathlib import Path
 from typing import Protocol
+
+from clipper.platform.integration import IntegrationStatus
 
 SUPPORTED_EXTENSIONS = (".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
 APP_KEY = r"Software\Classes\Applications\ClipperPro.exe"
@@ -26,12 +27,6 @@ class Registry(Protocol):
     def set_value(self, key: str, name: str, value: str) -> None: ...
 
     def delete_tree(self, key: str) -> None: ...
-
-
-class IntegrationStatus(Enum):
-    NOT_REGISTERED = "not_registered"
-    REGISTERED = "registered"
-    STALE = "stale"  # partly there, or pointing at another exe
 
 
 def context_menu_key(ext: str) -> str:

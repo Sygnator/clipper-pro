@@ -215,6 +215,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Registry protocol:** `get_value(key, name)`, `set_value(key, name, value)`, `delete_tree(key)`. Keys are relative to HKCU, and the name `""` is the default value.
   - **Real adapter:** `WinRegistry(prefix="")`.
   - **`register` rewrites everything** for the given exe (so it repairs a moved exe), and `unregister` removes only Clipper Pro's keys. `notify_shell()` tells Explorer that associations changed.
+  - `IntegrationStatus` lives in `platform/integration.py` (importable from `shell_integration_win` too).
+- **`desktop_entry_linux`** (Phase 6; importable on every OS): `MIME_TYPES`, `data_home(env, home)`, `entry_file(data_home)`, `icon_file(data_home)`, `exec_value(program)`, `entry_text(program)` (equal to `packaging/linux/clipper.desktop` for `ClipperPro`), `install(data_home, program, icon)`, `uninstall(data_home)`, `status(data_home, program) -> IntegrationStatus` and `refresh_menus(data_home)`.
 - **`single_instance`** (Phase 4):
   - **`server_name(user)`:** returns `ClipperPro-<hash>`.
   - **`SingleInstance(name)`:** has a `files_received(list)` signal and the methods `try_become_primary()`, `send_to_primary(paths, timeout_ms=2000) -> bool` and `close()`.
@@ -248,7 +250,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - Thumbnails: it requests tiles only for the visible part, at times `i · duration / 2^k` (so they're shared between zoom levels), and calls `cancel_pending()` when the visible set changes.
 - **`i18n`:** has `load_translator(language, directory=None) -> QTranslator | None` and `language_for_locale(name)`. Polish locales map to `pl` and every other locale to `en`. The catalogues are `src/clipper/i18n/clipper_{pl,en}.ts`.
 - **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always draws with Fusion (Fusion itself, or a `QProxyStyle` whose `baseStyle()` is Fusion), and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
-- **`settings_dialog.SettingsDialog(settings, registry, exe)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `explorerIntegrationCheck`, which is hidden when `registry` is `None`. After `accept()`, `restart_required` is set.
+- **`settings_dialog.SettingsDialog(settings, *, menu)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `menuIntegrationCheck`, which is hidden when `menu` is `None` (`ExplorerMenu(registry, exe)` on Windows, `ApplicationsMenu(data_home, program, icon)` on Linux; the app passes one only in the built app). After `accept()`, `restart_required` is set.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
   - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.

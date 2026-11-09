@@ -56,7 +56,7 @@ uv run python -m clipper --self-test
 
 ### Settings
 
-**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. **Help → About** shows the version, the FFmpeg build and the bundled licences.
+**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. On Linux, Settings has a check that adds Clipper Pro to the applications menu and to "Open with" for video files (it writes `~/.local/share/applications/clipper-pro.desktop`; if you move the AppImage, tick it again). **Help → About** shows the version, the FFmpeg build and the bundled licences.
 
 Settings are saved in `%APPDATA%\ClipperPro\settings.ini` on Windows and `~/.config/ClipperPro/settings.ini` on Linux. **Portable mode:** if a `settings.ini` file sits next to the executable (the portable ZIP ships an empty one), settings, cache and logs all stay in that folder instead.
 

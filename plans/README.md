@@ -338,7 +338,7 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 |------|-------|-------|----------|--------|------------|--------|
 | [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
 | [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | DONE |
-| [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | TODO |
+| [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | DONE |
 | [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | TODO |
 
 **Dependency notes**
@@ -377,3 +377,16 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
     - pytest 534 passed / 3 skipped: 526, plus 6 new, plus 2 phase-6 tests no longer skipped (`test_linux_desktop_entry.py`, and `test_paths.py::test_installed_dirs_on_linux_follow_xdg`, which the plan didn't mention);
     - the 3 remaining skips are the two packaging tests and the POSIX-only fake-ffprobe test.
   - Still for the owner, on Linux once 028 builds the AppImage: Dolphin selects the clip, Restart reopens the AppImage, and the window shows the icon.
+- **027 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree (fast-forwarded to `9d1887f` first), then reviewed. Every hunk traces to a plan step.
+  - **One revision round:**
+    - the two new `TEST_PLAN.md` §5.4 lines had been inserted inside the `shell_integration_win` block, which detached its `register rewrites everything` sub-bullet;
+    - the settings dialog's docstring had an awkward line break;
+    - `test_settings_dialog.py` had module-level `require(..., phase=6)` calls that would skip the whole phase-5 module below phase 6. They now sit in the `linux_menu` fixture, and the two Linux tests carry `phase(6)`. With `--phase 5`, 11 pass and only those 2 skip.
+  - **Deviations, accepted:**
+    - `test_install_without_an_icon_still_writes_the_entry` covers both cases (no icon, missing icon file) in one loop;
+    - the Linux dialog tests use a `linux_menu` fixture;
+    - `main.py` imports `desktop_entry_linux` on its own line (isort).
+  - The `.ts` diff holds only the eight named strings: four moved to the `Explorer` context and four new in `ApplicationsMenu`, plus location churn. No `type="unfinished"` is left.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 552 passed / 3 skipped (534 + 18, as planned), `--self-test` OK. Every registry assertion in `test_settings_dialog.py` is unchanged.
+  - Note for review: on Windows the unit tests pass a `Path("/opt/…")`, which `str()` turns into `\opt\…`. `exec_value` then quotes and escapes it, and `status` does the same, so the tests stay consistent. The exact strings are pinned by the `exec_value` table test.
