@@ -74,7 +74,12 @@ def test_appimage_layout(app: Path, tmp_path: Path) -> None:
     assert (folder / "clipper-pro.png").is_file()
     app_run = root / "AppRun"
     assert os.access(app_run, os.X_OK)
-    assert "LD_LIBRARY_PATH" not in app_run.read_text(encoding="utf-8")
+    commands = [
+        line
+        for line in app_run.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    ]
+    assert not any("LD_LIBRARY_PATH" in line for line in commands), commands
     desktop = ROOT / "packaging" / "linux" / "clipper.desktop"
     assert (root / "clipper-pro.desktop").read_text(encoding="utf-8") == desktop.read_text(
         encoding="utf-8"
