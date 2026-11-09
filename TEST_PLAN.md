@@ -222,6 +222,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Protocol:** one JSON line `{"open": [paths], "launched": t}`, answered with one byte. `t` is the sender's process start time (`process_start_time()`, from the OS), and the primary emits `launch_received(paths, t)` next to `files_received(paths)`.
   - **`LaunchChooser(burst_seconds=1.0).accept(t) -> bool`:** whether a launch replaces the file on screen. Explorer starts one launch per selected file, the right-clicked one first, and they reach the window in any order. Within a burst the earliest launch wins; a launch more than `burst_seconds` after the shown one starts a new burst. The window uses it for its own file and for every forwarded launch. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
   - **`forward_or_become_primary(paths, timeout_ms)`** is what a launch uses: like `send_to_primary`, but while it waits it keeps trying the lock. A primary that is closing (still locked, no longer listening) is taken over: it returns `False` with `is_primary` set. The app waits up to 20 s, because the primary only answers once its start-up has finished.
+- **`reveal`** (Phase 5–6): `reveal_command(path, platform)` is Explorer's `/select,` on Windows and `None` elsewhere. On Linux `reveal_in_file_manager(path, on_failure, call=None)` sends `org.freedesktop.FileManager1.ShowItems([file URI], "")` on the session bus; `on_failure` runs once when there's no bus or the call fails, and the window then opens the folder.
 
 ### 5.5 `clipper.ui.*`
 - **`main_window.MainWindow(*, session, player, runner, prober, dialogs, tools)`.** It takes no other dependencies, and every modal or slow collaborator is injected:
@@ -251,6 +252,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
   - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.
+  - **Phase 6:** `launcher_path()` is the `APPIMAGE` file when the executable runs inside that AppImage's `APPDIR`, else the executable. Restarts and the applications-menu entry use it; `app_dir()` keeps using the executable.
 
 ## 6. Requirement catalogue
 
@@ -283,6 +285,8 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F23 | Settings persisted in an INI file; portable mode when `settings.ini` sits next to the exe | BP §7.3 | 5 | auto |
 | F24 | Folder build with bundled FFmpeg and licences; `--self-test` passes on the built app | BP §7.4 | 1–4 | auto |
 | F25 | Linux: XDG paths and a `.desktop` file with video MIME types | BP §7.4 | 6 | auto |
+| F26 | Linux: "Show in folder" selects the clip through the freedesktop FileManager1 D-Bus interface, else opens the folder | BP §7.4 | 6 | auto |
+| F27 | Linux: an applications-menu entry ("Open with" for video types) from Settings, per user, reversible, naming the .AppImage file | BP §7.4, §7.5 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |

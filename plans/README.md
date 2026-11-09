@@ -337,7 +337,7 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
 | [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
-| [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | TODO |
+| [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | DONE |
 | [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | TODO |
 | [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | TODO |
 
@@ -365,3 +365,15 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
   - The new pin downloaded cold and its SHA-256 matched. `vendor/ffmpeg/BUILD.txt` names `autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-win64-gpl-shared-8.1.zip`.
   - The reviewer re-ran the gate in the worktree: ruff and format clean, pytest 526 passed / 5 skipped (the same as `master` at phase 5), and `--self-test` OK against the worktree's FFmpeg, with library isolation OK. The executor reported pyright at 0 errors.
   - The Linux asset is checked only against its GitHub digest so far. The first CI run after the push downloads it, because the cache key changes.
+- **026 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step.
+  - The first dispatch stopped correctly: its worktree had been created from `master` (`56c328b`), not the feature branch. The retry fast-forwarded its worktree to `6796cb2` first. Executors on this branch need that step until the worktree is created from the branch itself.
+  - Baselines: phase 5 gave 526 passed / 5 skipped. `--phase 6` gave exactly one failure (`test_linux_desktop_entry.py`), as the plan expected.
+  - Deviation, accepted: the one-line `reveal.py` docstring exceeded 100 columns, so it is a summary line plus a second line.
+  - `message.arguments()` came back as `[["file:///…"], ""]`, so PySide6 passes the URI list through as a list of strings. Whether it goes out on the bus as `as` is still a manual check on Linux.
+  - `packaging/linux/clipper.desktop` is 457 bytes, LF only, with a final newline.
+  - The reviewer re-ran the gate in the worktree:
+    - ruff and format clean, pyright 0 errors, `--self-test` OK;
+    - pytest 534 passed / 3 skipped: 526, plus 6 new, plus 2 phase-6 tests no longer skipped (`test_linux_desktop_entry.py`, and `test_paths.py::test_installed_dirs_on_linux_follow_xdg`, which the plan didn't mention);
+    - the 3 remaining skips are the two packaging tests and the POSIX-only fake-ffprobe test.
+  - Still for the owner, on Linux once 028 builds the AppImage: Dolphin selects the clip, Restart reopens the AppImage, and the window shows the icon.

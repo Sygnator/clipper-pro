@@ -6,6 +6,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 APP_NAME = "Clipper Pro"
+APP_ID = "clipper-pro"  # Linux: the .desktop file is APP_ID.desktop, the icon APP_ID.png
 
 try:
     __version__ = version("clipper-pro")
