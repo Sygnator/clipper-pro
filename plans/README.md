@@ -336,7 +336,7 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | TODO |
+| [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
 | [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | TODO |
 | [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | TODO |
 | [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | TODO |
@@ -357,3 +357,11 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 - **Mirroring the FFmpeg archive into this repo's releases:** month-end pins last about two years; revisit only if BtbN changes its retention.
 - **Flatpak, `.deb`, AppImage update information:** out of scope for 1.2.0 (ADR 0009 will list them as considered options).
 - **Version 1.2.0, its release notes and the tag:** a separate release plan after 025–028 and their manual checks, as 018 was for 1.1.0.
+
+**Execution notes**
+- **025 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Both hunks trace to plan steps, and there were no deviations.
+  - The old pin really was gone: the unchanged `fetch_ffmpeg.py` failed with HTTP 404 in the fresh worktree.
+  - The new pin downloaded cold and its SHA-256 matched. `vendor/ffmpeg/BUILD.txt` names `autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-win64-gpl-shared-8.1.zip`.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pytest 526 passed / 5 skipped (the same as `master` at phase 5), and `--self-test` OK against the worktree's FFmpeg, with library isolation OK. The executor reported pyright at 0 errors.
+  - The Linux asset is checked only against its GitHub digest so far. The first CI run after the push downloads it, because the cache key changes.
