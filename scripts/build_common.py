@@ -102,7 +102,12 @@ def nuitka_data_files(version: str) -> list[str]:
     # Nuitka leaves Qt's translations out; the standard dialogs need these two.
     import PySide6
 
-    qt_translations = Path(PySide6.__file__).parent / "translations"
+    # The Windows wheel keeps them in PySide6/translations, the Linux one in Qt/translations.
+    pyside_dir = Path(PySide6.__file__).parent
+    candidates = [pyside_dir / "translations", pyside_dir / "Qt" / "translations"]
+    qt_translations = next((d for d in candidates if (d / "qtbase_pl.qm").is_file()), None)
+    if qt_translations is None:
+        sys.exit(f"Qt's qtbase_pl.qm is in neither {candidates[0]} nor {candidates[1]}")
     for language in ("pl", "en"):
         qm = qt_translations / f"qtbase_{language}.qm"
         data_files.append(f"--include-data-files={qm}=PySide6/translations/{qm.name}")
