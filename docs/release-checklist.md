@@ -67,6 +67,7 @@ Run this on Debian 12 or newer (the owner's KDE Plasma) or in WSLg (`wsl --insta
 
 - [ ] The AppImage starts by double click and from a terminal.
 - [ ] It plays and cuts an MKV in both modes (`REBUILD_PLAN.md` Phase 6 exit).
+- [ ] In an X11 session (Debian 12 KDE's default), the window opens without installing `libxcb-cursor0`.
 - [ ] The window and the task bar show the icon.
 - [ ] The Settings applications-menu check adds and removes the menu entry and "Open with" for .mp4 and .mkv.
 - [ ] Three files → Open with → one window.

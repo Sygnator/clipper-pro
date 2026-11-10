@@ -56,7 +56,7 @@ uv run python -m clipper --self-test
 
 ### Linux
 
-Download `ClipperPro-<version>-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-*.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. It uses the desktop's own GLib, OpenGL, fontconfig and X11 libraries, which every Linux desktop has. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
+Download `ClipperPro-<version>-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-*.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. It uses the desktop's own GLib, OpenGL, fontconfig, X11 and sound (PulseAudio or PipeWire) libraries, which every Linux desktop has, and brings the small X11 helper libraries Qt 6 needs. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
 
 ### Settings
 

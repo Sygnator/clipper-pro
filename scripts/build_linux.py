@@ -6,8 +6,8 @@
 2. Compile packaging/ClipperPro.py with Nuitka into a standalone folder.
 3. Assemble build/AppDir: the app in usr/lib/clipper-pro/ with FFmpeg (bin/ and lib/), the
    licences and the icon; AppRun, the .desktop file and the icon at the root.
-4. Remove libraries that must come from the user's system, and record the licences of the
-   system libraries that stay bundled.
+4. Bundle the small xcb-util libraries Qt's X11 plugin needs, remove libraries that must come
+   from the user's system, and record the licences of the system libraries that stay bundled.
 5. Check the glibc ceiling (2.35) and run the app's --self-test from the AppDir.
 6. Pack dist/ClipperPro-<version>-x86_64.AppImage with the pinned appimagetool and runtime.
 7. Run --self-test on the AppImage itself.
@@ -83,6 +83,14 @@ HOST_LIBRARIES = (
     "libgmodule-2.0.so*", "libgthread-2.0.so*",
 )  # fmt: skip
 
+# Bundled on purpose (ADR 0009): Qt 6's X11 platform plugin needs them, desktops not built on
+# Qt 6 often lack them (libxcb-cursor0 especially), and they are small with stable ABIs.
+XCB_UTIL_LIBRARIES = (
+    "libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1",
+    "libxcb-render-util.so.0", "libxcb-util.so.1", "libxkbcommon-x11.so.0",
+)  # fmt: skip
+SYSTEM_LIBRARY_DIRS = (Path("/usr/lib/x86_64-linux-gnu"), Path("/lib/x86_64-linux-gnu"))
+
 APP_RUN = f"""#!/bin/sh
 # Starts Clipper Pro from the AppImage's mount point. No LD_LIBRARY_PATH on purpose:
 # the app finds its libraries through its rpath and FFmpeg through $ORIGIN/../lib, so
@@ -147,6 +155,26 @@ def assemble() -> None:
 
 
 # ---------------------------------------------------------------------- 4. libraries
+def bundle_xcb_util() -> None:
+    step("Bundling the xcb-util libraries Qt's X11 plugin needs")
+    xcb_qpa = next(APP.rglob("libQt6XcbQpa.so.6"), None)
+    if xcb_qpa is None:
+        sys.exit("libQt6XcbQpa.so.6 is not in the Nuitka output")
+    target_dir = xcb_qpa.parent
+    for name in XCB_UTIL_LIBRARIES:
+        source = next((d / name for d in SYSTEM_LIBRARY_DIRS if (d / name).exists()), None)
+        if source is None:
+            sys.exit(
+                f"{name} is missing on the build machine; "
+                "install the xcb-util packages (see release.yml)"
+            )
+        shutil.copy2(source.resolve(), target_dir / name)
+        # $ORIGIN lets the bundled libraries find each other (libxcb-cursor needs libxcb-image,
+        # libxcb-render-util and libxcb-util).
+        run(["patchelf", "--set-rpath", "$ORIGIN", target_dir / name])
+        print(f"   bundled {name}")
+
+
 def prune_host_libraries() -> None:
     step("Removing libraries that must come from the user's system")
     ffmpeg = APP / "ffmpeg"
@@ -273,6 +301,7 @@ def main() -> int:
     if not args.skip_compile:
         compile_app(version)
     assemble()
+    bundle_xcb_util()
     prune_host_libraries()
     record_system_licences()
     check_glibc_ceiling()

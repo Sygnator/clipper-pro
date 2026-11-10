@@ -15,6 +15,11 @@ pytestmark = [pytest.mark.packaging, pytest.mark.phase(4)]
 
 ROOT = Path(__file__).resolve().parents[2]
 linux_only = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="AppImage checks")
+# The libraries the AppImage bundles for Qt's X11 plugin (scripts/build_linux.py).
+XCB_UTIL_LIBRARIES = (
+    "libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1",
+    "libxcb-render-util.so.0", "libxcb-util.so.1", "libxkbcommon-x11.so.0",
+)  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -92,6 +97,10 @@ def test_appimage_layout(app: Path, tmp_path: Path) -> None:
     assert any("ffmpeg" in n for n in names), names
     assert "clipperpro-notice.txt" in names, names
     assert "bundled-system-libraries.txt" in names, names
+    for name in XCB_UTIL_LIBRARIES:
+        assert list(folder.rglob(name)), name
+    listed = (licences / "bundled-system-libraries.txt").read_text(encoding="utf-8")
+    assert "libxcb-cursor.so.0" in listed
     assert not (folder / "settings.ini").exists()  # no portable mode inside an AppImage
 
 
