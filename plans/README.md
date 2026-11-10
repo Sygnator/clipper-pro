@@ -339,7 +339,7 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
 | [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
 | [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | DONE |
 | [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | DONE |
-| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | IN REVIEW |
+| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | DONE |
 
 **Dependency notes**
 - 026 raises `clipper_phase` to `"6"` at the *start* of Phase 6, not at its end as `TEST_PLAN.md` §3 says, so the Linux tests run while the phase is built. It also adds `packaging/linux/clipper.desktop`, `APP_ID`, `launcher_path()` and the requirement IDs F26/F27.
@@ -406,3 +406,23 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
     - the `release.yml` dry run on `feature/7-linux-appimage`, which is the plan's real test. Untested until then: Nuitka on uv's Python, the prune list, the dpkg lookup, appimagetool, Xvfb and the containers;
     - the Wayland plugin note (maintenance notes);
     - the owner's manual Linux checklist.
+- **028 (2026-11-10), CI dry runs:** five `release.yml` runs on `feature/7-linux-appimage`. Each fix went through an executor and review; owner decisions are marked.
+  1. **`42669796087`:** Nuitka couldn't find Qt's `qtbase_*.qm`, because the Linux wheel keeps them in `PySide6/Qt/translations`. `build_common.nuitka_data_files` now looks in both folders (`6353955`).
+  2. **`42673498855`:** the build, glibc check, both self-tests and the window test under Xvfb passed. `test_appimage_layout` failed on AppRun's own "No LD_LIBRARY_PATH" comment; it now checks only command lines (`0fe2968`).
+  3. **`42675690342`:** the Debian 12 container lacked `libglib-2.0.so.0`. **Owner:** GLib comes from the system. It was added to `HOST_LIBRARIES`, the container lists, ADR 0009 and the README (`95dd3b4`).
+  4. **`42822623970`:** the Debian 12 container lacked `libpulse.so.0`.
+     - Instead of fixing one library per run, the reviewer read the `DT_NEEDED` entries of the PySide6 6.8.3 Linux wheels. Nuitka bundles none of Qt's system dependencies.
+     - **Owner:** bundle only the xcb-util libraries that Qt 6's X11 plugin needs (`libxcb-cursor`, `icccm`, `image`, `keysyms`, `render-util`, `util`, `xkbcommon-x11`). They go next to `libQt6XcbQpa.so.6` with an `$ORIGIN` rpath. Everything else (PulseAudio, D-Bus, Kerberos, Wayland, GLib, GL, X11/xcb core) comes from the system.
+     - The containers install a desktop's libraries, minus xcb-util, and run `scripts/check_appimage_libraries.sh`. It runs `ldd` on the app and Qt's X11/Wayland/multimedia/network/D-Bus libraries, then `--self-test` (`222d466`). That commit's message lost `$ORIGIN` to PowerShell expansion, which is cosmetic.
+  5. **`42826029924`:** green.
+     - `windows` passed; `publish` was skipped.
+     - `linux`:
+       - bundled the seven xcb-util libraries, and recorded 9 libraries from 8 packages;
+       - highest glibc needed is 2.34;
+       - both self-tests OK, AppImage 136 MB;
+       - `pytest -m packaging` 4 passed, 1 skipped;
+       - Debian 12 and Arch: "libraries: OK" and "self-test OK".
+     - Artifacts: `ClipperPro-linux` (142 MB zip) and `ClipperPro-windows`.
+  - **Not needed:** step 6 (Nuitka accepted uv's Python).
+  - **Wayland:** Nuitka's pyside6 plugin included the Wayland platform and shell-integration plugins, so native Wayland may work. Check on KDE.
+  - **Still for the owner:** the `docs/release-checklist.md` "Linux" section on this run's AppImage, plus the manual checks of 026 and 027.
