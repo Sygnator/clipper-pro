@@ -70,7 +70,8 @@ RUNTIME = (
 )
 
 # Libraries that must come from the user's system (ADR 0009): glibc, driver-specific GL,
-# core X11 (must match the X server) and font libraries (must match the system's fontconfig).
+# core X11 (must match the X server), font libraries (must match the system's fontconfig) and
+# GLib (every desktop has it; a second copy would clash with the system's GTK and theme plugins).
 HOST_LIBRARIES = (
     "libc.so*", "libm.so*", "libdl.so*", "libpthread.so*", "librt.so*", "libresolv.so*",
     "ld-linux*.so*",
@@ -78,6 +79,8 @@ HOST_LIBRARIES = (
     "libdrm.so*", "libgbm.so*",
     "libX11.so*", "libX11-xcb.so*", "libxcb.so*",
     "libfontconfig.so*", "libfreetype.so*",
+    "libglib-2.0.so*", "libgobject-2.0.so*", "libgio-2.0.so*",
+    "libgmodule-2.0.so*", "libgthread-2.0.so*",
 )  # fmt: skip
 
 APP_RUN = f"""#!/bin/sh

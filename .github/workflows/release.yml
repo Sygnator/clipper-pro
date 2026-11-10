@@ -144,7 +144,7 @@ jobs:
         run: |
           file="$(basename "$APPIMAGE")"
           docker run --rm -v "$PWD/dist:/dist:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 -w /tmp debian:12 \
-            sh -c "apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libfontconfig1 libfreetype6 libx11-6 libxcb1 libxkbcommon0 >/dev/null && /dist/$file --self-test"
+            sh -c "apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libfontconfig1 libfreetype6 libglib2.0-0 libx11-6 libxcb1 libxkbcommon0 >/dev/null && /dist/$file --self-test"
 
       - name: Self-test on Arch
         env:
@@ -152,7 +152,7 @@ jobs:
         run: |
           file="$(basename "$APPIMAGE")"
           docker run --rm -v "$PWD/dist:/dist:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 -w /tmp archlinux:latest \
-            sh -c "pacman -Sy --noconfirm --quiet libglvnd fontconfig freetype2 libx11 libxcb libxkbcommon >/dev/null && /dist/$file --self-test"
+            sh -c "pacman -Sy --noconfirm --quiet libglvnd fontconfig freetype2 glib2 libx11 libxcb libxkbcommon >/dev/null && /dist/$file --self-test"
 
       - name: Upload the build
         uses: actions/upload-artifact@v4
