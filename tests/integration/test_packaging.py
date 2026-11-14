@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from clipper.platform.desktop_entry_linux import entry_text
+
 pytestmark = [pytest.mark.packaging, pytest.mark.phase(4)]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,10 +87,7 @@ def test_appimage_layout(app: Path, tmp_path: Path) -> None:
         if not line.lstrip().startswith("#")
     ]
     assert not any("LD_LIBRARY_PATH" in line for line in commands), commands
-    desktop = ROOT / "packaging" / "linux" / "clipper.desktop"
-    assert (root / "clipper-pro.desktop").read_text(encoding="utf-8") == desktop.read_text(
-        encoding="utf-8"
-    )
+    assert (root / "clipper-pro.desktop").read_text(encoding="utf-8") == entry_text("ClipperPro")
     licences = folder / "licenses"
     assert licences.is_dir()
     names = {p.name.lower() for p in licences.iterdir()}
@@ -111,8 +110,8 @@ def test_appimage_needs_at_most_glibc_2_35(app: Path, tmp_path: Path) -> None:
     import check_glibc  # pyright: ignore[reportMissingImports]
 
     root = _extract_appimage(app, tmp_path)
-    too_new = {p: v for p, v in check_glibc.highest_needed(root).items() if v > (2, 35)}
-    assert not too_new, too_new
+    assert check_glibc.BASELINE == (2, 35)  # ADR 0009
+    assert check_glibc.report(root)  # prints the files that need more
 
 
 @linux_only

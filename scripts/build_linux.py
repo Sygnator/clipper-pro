@@ -27,7 +27,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import check_glibc
@@ -35,18 +34,20 @@ from build_common import (
     BUILD,
     DIST,
     FFMPEG,
-    LICENSES,
     REPO_ROOT,
     compile_translations,
-    nuitka_data_files,
+    copy_licences,
+    nuitka_command,
     project_version,
     render_icon,
     run,
+    self_test,
     step,
 )
 from fetch_ffmpeg import download
 
 from clipper import APP_ID
+from clipper.platform.desktop_entry_linux import entry_text
 
 APP_DIR = BUILD / "AppDir"
 APP = APP_DIR / "usr" / "lib" / APP_ID
@@ -54,7 +55,6 @@ BINARY_NAME = "ClipperPro"
 NUITKA_OUT = BUILD / "nuitka-linux"
 NUITKA_DIST = NUITKA_OUT / "ClipperPro.dist"
 ICON = BUILD / "icon" / f"{APP_ID}.png"
-DESKTOP = REPO_ROOT / "packaging" / "linux" / "clipper.desktop"
 TOOLS = BUILD / "appimage-tools"
 
 # Pinned releases (tagged, unlike BtbN's autobuilds): (url, sha256, file name).
@@ -110,19 +110,7 @@ def draw_png(target: Path) -> None:
 # ---------------------------------------------------------------------- 2. compile
 def compile_app(version: str) -> None:
     step("Compiling with Nuitka (this takes a while)")
-    run([
-        sys.executable, "-m", "nuitka",
-        "--mode=standalone",
-        "--enable-plugin=pyside6",
-        "--include-qt-plugins=multimedia",
-        *nuitka_data_files(version),
-        "--assume-yes-for-downloads",
-        f"--output-dir={NUITKA_OUT}",
-        "--output-folder-name=ClipperPro.dist",
-        f"--output-filename={BINARY_NAME}",
-        f"--report={NUITKA_OUT / 'report.xml'}",
-        REPO_ROOT / "packaging" / "ClipperPro.py",
-    ])  # fmt: skip
+    run(nuitka_command(version, NUITKA_OUT, BINARY_NAME))
 
 
 # ---------------------------------------------------------------------- 3. assemble
@@ -139,14 +127,13 @@ def assemble() -> None:
     # side, and keep the .so version symlinks as symlinks.
     shutil.copytree(FFMPEG / "bin", APP / "ffmpeg" / "bin", symlinks=True)
     shutil.copytree(FFMPEG / "lib", APP / "ffmpeg" / "lib", symlinks=True)
-    shutil.copytree(LICENSES, APP / "licenses")
-    shutil.copy2(FFMPEG / "LICENSE.txt", APP / "licenses" / "FFmpeg-LICENSE.txt")
-    shutil.copy2(FFMPEG / "BUILD.txt", APP / "licenses" / "FFmpeg-BUILD.txt")
+    copy_licences(APP)
     for icon in (APP / f"{APP_ID}.png", APP_DIR / f"{APP_ID}.png", APP_DIR / ".DirIcon"):
         shutil.copy2(ICON, icon)
-    # The checkout may have CRLF line endings on Windows; the AppDir needs LF.
-    desktop = DESKTOP.read_text(encoding="utf-8")
-    (APP_DIR / f"{APP_ID}.desktop").write_text(desktop, encoding="utf-8", newline="\n")
+    # The same entry Settings writes into the applications menu, with AppRun's binary name.
+    (APP_DIR / f"{APP_ID}.desktop").write_text(
+        entry_text(BINARY_NAME), encoding="utf-8", newline="\n"
+    )
     app_run = APP_DIR / "AppRun"
     app_run.write_text(APP_RUN, encoding="utf-8", newline="\n")
     app_run.chmod(0o755)
@@ -230,33 +217,8 @@ def record_system_licences() -> None:
 # ---------------------------------------------------------------------- 5. verify
 def check_glibc_ceiling() -> None:
     step(f"Checking the glibc ceiling ({check_glibc.BASELINE[0]}.{check_glibc.BASELINE[1]})")
-    needed = check_glibc.highest_needed(APP_DIR)
-    too_new = {p: v for p, v in needed.items() if v > check_glibc.BASELINE}
-    if too_new:
-        lines = [f"   GLIBC_{v[0]}.{v[1]}  {p.relative_to(APP_DIR)}" for p, v in too_new.items()]
-        sys.exit("Files that need a newer glibc than the baseline:\n" + "\n".join(lines))
-    if needed:
-        worst = max(needed.values())
-        print(f"   highest needed: GLIBC_{worst[0]}.{worst[1]}")
-
-
-def self_test(target: Path, expected_ffmpeg: str, env_extra: dict[str, str]) -> None:
-    step(f"Running --self-test on {target.name}")
-    env = {k: v for k, v in os.environ.items() if k != "CLIPPER_FFMPEG_DIR"}
-    env.update(env_extra)
-    with tempfile.TemporaryDirectory() as cwd:
-        proc = subprocess.run(
-            [str(target), "--self-test"],
-            capture_output=True, env=env, cwd=cwd, timeout=300, stdin=subprocess.DEVNULL,
-        )  # fmt: skip
-    output = (proc.stdout + proc.stderr).decode("utf-8", "replace").strip()
-    print("\n".join("   " + line for line in output.splitlines()))
-    if proc.returncode != 0:
-        sys.exit(f"self-test failed with exit code {proc.returncode}")
-    if "self-test OK" not in output:
-        sys.exit("self-test did not report OK")
-    if expected_ffmpeg not in output:
-        sys.exit("self-test did not use the bundled FFmpeg")
+    if not check_glibc.report(APP_DIR):
+        sys.exit("Some files need a newer glibc than the baseline")
 
 
 # ---------------------------------------------------------------------- 6. pack
@@ -305,7 +267,7 @@ def main() -> int:
     prune_host_libraries()
     record_system_licences()
     check_glibc_ceiling()
-    self_test(APP / BINARY_NAME, str(APP / "ffmpeg"), {})
+    self_test(APP / BINARY_NAME, str(APP / "ffmpeg"))
     appimage = make_appimage(version)
     self_test(appimage, f"/usr/lib/{APP_ID}/ffmpeg/", {"APPIMAGE_EXTRACT_AND_RUN": "1"})
     step("Done")

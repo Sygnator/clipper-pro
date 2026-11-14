@@ -20,9 +20,7 @@ import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -30,13 +28,14 @@ from build_common import (
     BUILD,
     DIST,
     FFMPEG,
-    LICENSES,
     REPO_ROOT,
     compile_translations,
-    nuitka_data_files,
+    copy_licences,
+    nuitka_command,
     project_version,
     render_icon,
     run,
+    self_test,
     step,
 )
 
@@ -78,27 +77,16 @@ def draw_icon(target: Path) -> None:
 def compile_app(version: str) -> None:
     step("Compiling with Nuitka (this takes a while)")
     numeric = windows_version(version)
-    data_files = nuitka_data_files(version)
-    run([
-        sys.executable, "-m", "nuitka",
-        "--mode=standalone",
-        "--enable-plugin=pyside6",
-        "--include-qt-plugins=multimedia",
+    options = [
         "--windows-console-mode=disable",
         f"--windows-icon-from-ico={ICON}",
-        *data_files,
         "--company-name=Clipper Pro",
         "--product-name=Clipper Pro",
         "--file-description=Clipper Pro video trimmer",
         f"--file-version={numeric}",
         f"--product-version={numeric}",
-        "--assume-yes-for-downloads",
-        f"--output-dir={NUITKA_OUT}",
-        "--output-folder-name=ClipperPro.dist",
-        f"--output-filename={EXE_NAME}",
-        f"--report={NUITKA_OUT / 'report.xml'}",
-        REPO_ROOT / "packaging" / "ClipperPro.py",
-    ])  # fmt: skip
+    ]
+    run(nuitka_command(version, NUITKA_OUT, EXE_NAME, options))
 
 
 # ---------------------------------------------------------------------- 3. assemble
@@ -112,28 +100,9 @@ def assemble() -> None:
         shutil.rmtree(APP)
     shutil.copytree(NUITKA_DIST, APP)
     shutil.copytree(FFMPEG / "bin", APP / "ffmpeg")
-    shutil.copytree(LICENSES, APP / "licenses")
-    shutil.copy2(FFMPEG / "LICENSE.txt", APP / "licenses" / "FFmpeg-LICENSE.txt")
-    shutil.copy2(FFMPEG / "BUILD.txt", APP / "licenses" / "FFmpeg-BUILD.txt")
+    copy_licences(APP)
     if (APP / "settings.ini").exists():  # only the portable ZIP may carry the marker
         sys.exit("settings.ini must not be in the folder build")
-
-
-# ---------------------------------------------------------------------- 4. verify
-def self_test() -> None:
-    step("Running the built app's --self-test")
-    env = {k: v for k, v in os.environ.items() if k != "CLIPPER_FFMPEG_DIR"}
-    with tempfile.TemporaryDirectory() as cwd:
-        proc = subprocess.run(
-            [str(APP / EXE_NAME), "--self-test"],
-            capture_output=True, env=env, cwd=cwd, timeout=300, stdin=subprocess.DEVNULL,
-        )  # fmt: skip
-    output = (proc.stdout + proc.stderr).decode("utf-8", "replace").strip()
-    print("\n".join("   " + line for line in output.splitlines()))
-    if proc.returncode != 0:
-        sys.exit(f"self-test failed with exit code {proc.returncode}")
-    if str(APP / "ffmpeg") not in output:
-        sys.exit("self-test did not use the bundled FFmpeg")
 
 
 # ---------------------------------------------------------------------- 5. sign
@@ -211,7 +180,7 @@ def main() -> int:
     if not args.skip_compile:
         compile_app(version)
     assemble()
-    self_test()
+    self_test(APP / EXE_NAME, str(APP / "ffmpeg"))
     if args.sign_pfx:
         sign([APP / EXE_NAME], args.sign_pfx)
     artifacts = [make_zip(version)]

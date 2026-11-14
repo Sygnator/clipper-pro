@@ -216,7 +216,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Real adapter:** `WinRegistry(prefix="")`.
   - **`register` rewrites everything** for the given exe (so it repairs a moved exe), and `unregister` removes only Clipper Pro's keys. `notify_shell()` tells Explorer that associations changed.
   - `IntegrationStatus` lives in `platform/integration.py` (importable from `shell_integration_win` too).
-- **`desktop_entry_linux`** (Phase 6; importable on every OS): `MIME_TYPES`, `data_home(env, home)`, `entry_file(data_home)`, `icon_file(data_home)`, `exec_value(program)`, `entry_text(program)` (equal to `packaging/linux/clipper.desktop` for `ClipperPro`), `install(data_home, program, icon)`, `uninstall(data_home)`, `status(data_home, program) -> IntegrationStatus` and `refresh_menus(data_home)`.
+- **`desktop_entry_linux`** (Phase 6; importable on every OS): `MIME_TYPES`, `data_home(env, home)`, `entry_file(data_home)`, `icon_file(data_home)`, `exec_value(program)`, `entry_text(program)` (the AppImage's own `.desktop` file is `entry_text("ClipperPro")`), `install(data_home, program, icon)`, `uninstall(data_home)`, `status(data_home, program) -> IntegrationStatus` and `refresh_menus(data_home)`.
 - **`single_instance`** (Phase 4):
   - **`server_name(user)`:** returns `ClipperPro-<hash>`.
   - **`SingleInstance(name)`:** has a `files_received(list)` signal and the methods `try_become_primary()`, `send_to_primary(paths, timeout_ms=2000) -> bool` and `close()`.

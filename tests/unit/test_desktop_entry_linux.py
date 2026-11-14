@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import configparser
 from pathlib import Path
 
 import pytest
@@ -10,13 +11,25 @@ desktop = require("clipper.platform.desktop_entry_linux", phase=6)
 
 pytestmark = [pytest.mark.phase(6)]
 
-ROOT = Path(__file__).resolve().parents[2]
 
-
-@pytest.mark.req("F27")
-def test_the_generated_entry_matches_the_packaged_one() -> None:
-    packaged = (ROOT / "packaging" / "linux" / "clipper.desktop").read_text(encoding="utf-8")
-    assert desktop.entry_text("ClipperPro") == packaged
+@pytest.mark.req("F25", "F27")
+def test_the_entry_registers_open_with_for_video_types() -> None:
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]  # case-sensitive keys
+    parser.read_string(desktop.entry_text("ClipperPro"))
+    entry = parser["Desktop Entry"]
+    assert entry["Type"] == "Application"
+    assert entry["Name"] == "Clipper Pro"
+    assert entry["Exec"] == "ClipperPro %F"
+    assert entry["Icon"] == "clipper-pro"
+    mime = set(filter(None, entry["MimeType"].split(";")))
+    assert {
+        "video/mp4",
+        "video/x-matroska",
+        "video/quicktime",
+        "video/x-msvideo",
+        "video/webm",
+    } <= mime
 
 
 @pytest.mark.req("F27")

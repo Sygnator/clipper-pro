@@ -9,8 +9,21 @@ import sys
 from collections.abc import Callable
 from pathlib import Path, PurePath
 
-from PySide6.QtCore import QCoreApplication, QUrl
+from PySide6.QtCore import QCoreApplication, QProcess, QUrl
 from PySide6.QtDBus import QDBusConnection, QDBusMessage, QDBusPendingCallWatcher
+
+
+def reveal(path: Path, open_folder: Callable[[], None], platform: str = sys.platform) -> None:
+    """Show ``path`` selected in the file manager. ``open_folder`` runs instead when the
+    clip was moved or deleted, or when this desktop can't select a file."""
+    if not path.exists():
+        open_folder()
+    elif (command := reveal_command(path, platform)) is not None:
+        QProcess.startDetached(*command)
+    elif platform.startswith("linux"):
+        reveal_in_file_manager(path, open_folder)
+    else:
+        open_folder()
 
 
 def reveal_command(path: Path, platform: str = sys.platform) -> tuple[str, list[str]] | None:

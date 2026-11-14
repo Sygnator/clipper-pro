@@ -156,7 +156,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
-    from clipper.platform.reveal import reveal_command, reveal_in_file_manager
+    from clipper.platform.reveal import reveal
     from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
         LaunchChooser,
@@ -284,14 +284,7 @@ def run_gui(files: list[Path]) -> int:
         def open_folder() -> None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
-        if not path.exists():  # the clip was moved or deleted: open the folder
-            open_folder()
-        elif (command := reveal_command(path)) is not None:
-            QProcess.startDetached(*command)
-        elif sys.platform.startswith("linux"):
-            reveal_in_file_manager(path, open_folder)
-        else:
-            open_folder()
+        reveal(path, open_folder)
 
     window.show_in_folder_requested.connect(show_in_folder)
 

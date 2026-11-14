@@ -50,3 +50,36 @@ def test_the_folder_opens_only_when_the_file_manager_fails(ok: bool, fallbacks: 
     reveal.reveal_in_file_manager(PurePosixPath("/tmp/a.mp4"), lambda: opened.append(1), call)
     assert len(sent) == 1
     assert len(opened) == fallbacks
+
+
+@pytest.mark.req("F9", "F10", "F26")
+@pytest.mark.parametrize(
+    ("exists", "platform", "expected"),
+    [
+        (False, "win32", "folder"),  # the clip was moved or deleted
+        (False, "linux", "folder"),
+        (True, "win32", "command"),
+        (True, "linux", "file manager"),
+        (True, "darwin", "folder"),
+    ],
+)
+def test_reveal_picks_the_way_for_the_platform(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, exists: bool, platform: str, expected: str
+) -> None:
+    path = tmp_path / "clip.mp4"
+    if exists:
+        path.write_bytes(b"")
+    used: list[str] = []
+
+    class FakeProcess:
+        @staticmethod
+        def startDetached(program: str, arguments: list[str]) -> None:
+            assert (program, arguments) == ("explorer.exe", ["/select,", str(path)])
+            used.append("command")
+
+    monkeypatch.setattr(reveal, "QProcess", FakeProcess)
+    monkeypatch.setattr(
+        reveal, "reveal_in_file_manager", lambda p, on_failure: used.append("file manager")
+    )
+    reveal.reveal(path, lambda: used.append("folder"), platform)
+    assert used == [expected]

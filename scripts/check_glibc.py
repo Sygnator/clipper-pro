@@ -45,6 +45,20 @@ def highest_needed(folder: Path) -> dict[Path, tuple[int, int]]:
     return found
 
 
+def report(folder: Path, limit: tuple[int, int] = BASELINE) -> bool:
+    """Print the highest glibc needed and every file above limit; True when none is."""
+    needed = highest_needed(folder)
+    if not needed:
+        print("   no ELF file needs glibc symbols")
+        return True
+    worst = max(needed, key=lambda p: needed[p])
+    print(f"   highest needed: GLIBC_{needed[worst][0]}.{needed[worst][1]} by {worst}")
+    failures = {p: v for p, v in needed.items() if v > limit}
+    for path, (major, minor) in failures.items():
+        print(f"   too new: GLIBC_{major}.{minor}  {path}")
+    return not failures
+
+
 def _parse_version(text: str) -> tuple[int, int]:
     major, minor = text.split(".")
     return int(major), int(minor)
@@ -53,23 +67,15 @@ def _parse_version(text: str) -> tuple[int, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--max", default="2.35", help="highest allowed glibc version")
+    parser.add_argument(
+        "--max", type=_parse_version, default=BASELINE, help="highest allowed glibc version"
+    )
     args = parser.parse_args()
-    limit = _parse_version(args.max)
 
     if shutil.which("objdump") is None:
         print("objdump not found; install binutils")
         return 2
-    needed = highest_needed(args.folder)
-    if not needed:
-        print("No ELF file needs glibc symbols.")
-        return 0
-    worst = max(needed, key=lambda p: needed[p])
-    print(f"Highest glibc needed: {needed[worst][0]}.{needed[worst][1]} by {worst}")
-    too_new = {p: v for p, v in needed.items() if v > limit}
-    for path, (major, minor) in too_new.items():
-        print(f"   too new: GLIBC_{major}.{minor}  {path}")
-    return 1 if too_new else 0
+    return 0 if report(args.folder, args.max) else 1
 
 
 if __name__ == "__main__":

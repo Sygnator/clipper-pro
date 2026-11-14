@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
@@ -93,7 +95,27 @@ def render_icon(sizes: Sequence[int]) -> list[tuple[int, bytes]]:
 
 
 # ---------------------------------------------------------------------- compile
-def nuitka_data_files(version: str) -> list[str]:
+def nuitka_command(
+    version: str, out: Path, filename: str, options: Sequence[str] = ()
+) -> list[str | Path]:
+    """The Nuitka command line both platforms share; ``options`` adds a platform's own."""
+    return [
+        sys.executable, "-m", "nuitka",
+        "--mode=standalone",
+        "--enable-plugin=pyside6",
+        "--include-qt-plugins=multimedia",
+        *_nuitka_data_files(version),
+        *options,
+        "--assume-yes-for-downloads",
+        f"--output-dir={out}",
+        "--output-folder-name=ClipperPro.dist",
+        f"--output-filename={filename}",
+        f"--report={out / 'report.xml'}",
+        REPO_ROOT / "packaging" / "ClipperPro.py",
+    ]  # fmt: skip
+
+
+def _nuitka_data_files(version: str) -> list[str]:
     """The --include-data-files options: translations, VERSION and Qt's own catalogues."""
     data_files = [f"--include-data-files={qm}=clipper/i18n/{qm.name}" for qm in I18N.glob("*.qm")]
     version_file = BUILD / "VERSION"  # read by clipper/__init__.py; Nuitka can't map
@@ -112,3 +134,32 @@ def nuitka_data_files(version: str) -> list[str]:
         qm = qt_translations / f"qtbase_{language}.qm"
         data_files.append(f"--include-data-files={qm}=PySide6/translations/{qm.name}")
     return data_files
+
+
+# ---------------------------------------------------------------------- assemble
+def copy_licences(app: Path) -> None:
+    """The licence texts, with FFmpeg's own licence and build notes, into app/licenses."""
+    shutil.copytree(LICENSES, app / "licenses")
+    shutil.copy2(FFMPEG / "LICENSE.txt", app / "licenses" / "FFmpeg-LICENSE.txt")
+    shutil.copy2(FFMPEG / "BUILD.txt", app / "licenses" / "FFmpeg-BUILD.txt")
+
+
+# ---------------------------------------------------------------------- verify
+def self_test(target: Path, expected_ffmpeg: str, env_extra: dict[str, str] | None = None) -> None:
+    """Run ``target --self-test``; it must report OK and name ``expected_ffmpeg``."""
+    step(f"Running --self-test on {target.name}")
+    env = {k: v for k, v in os.environ.items() if k != "CLIPPER_FFMPEG_DIR"}
+    env.update(env_extra or {})
+    with tempfile.TemporaryDirectory() as cwd:
+        proc = subprocess.run(
+            [str(target), "--self-test"],
+            capture_output=True, env=env, cwd=cwd, timeout=300, stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+    output = (proc.stdout + proc.stderr).decode("utf-8", "replace").strip()
+    print("\n".join("   " + line for line in output.splitlines()))
+    if proc.returncode != 0:
+        sys.exit(f"self-test failed with exit code {proc.returncode}")
+    if "self-test OK" not in output:
+        sys.exit("self-test did not report OK")
+    if expected_ffmpeg not in output:
+        sys.exit("self-test did not use the bundled FFmpeg")

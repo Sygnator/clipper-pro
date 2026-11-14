@@ -110,9 +110,10 @@ tests/
 scripts/
   fetch_ffmpeg.py         download pinned FFmpeg build, verify SHA-256, unpack to vendor/ffmpeg
   build_windows.py        Nuitka build → dist/ClipperPro/ → portable zip
+  build_linux.py          Nuitka build → build/AppDir → AppImage (Phase 6); the .desktop
+                          file comes from platform/desktop_entry_linux.py
 packaging/
   windows/clipper.iss     Inno Setup script
-  linux/clipper.desktop, AppImage recipe (Phase 6)
   licenses/               GPL/LGPL texts, FFmpeg source offer, third-party notices
 .github/workflows/        ci.yml (lint, types, tests: windows + ubuntu), release.yml
 ```
