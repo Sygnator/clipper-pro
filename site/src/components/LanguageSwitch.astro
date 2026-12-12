@@ -1,0 +1,59 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+const items = [
+  { code: "en", label: "EN" },
+  { code: "pl", label: "PL" },
+] as const;
+---
+
+<nav aria-label={t(locale, "lang.label")} class="lang">
+  {
+    items.map((item, i) => (
+      <>
+        {i > 0 && <span class="sep">/</span>}
+        <a
+          href={getRelativeLocaleUrl(item.code)}
+          hreflang={item.code}
+          lang={item.code}
+          aria-current={item.code === locale ? "true" : undefined}
+          class:list={["tool", { current: item.code === locale }]}
+        >
+          {item.label}
+        </a>
+      </>
+    ))
+  }
+</nav>
+
+<style>
+  .lang {
+    display: flex;
+    align-items: center;
+  }
+  .tool {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 10px 8px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 15px;
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tool:hover {
+    background: var(--band);
+  }
+  .current {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .sep {
+    color: var(--muted);
+  }
+</style>

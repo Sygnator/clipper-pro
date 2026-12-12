@@ -1,0 +1,88 @@
+---
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<section class="band" id="why" aria-labelledby="why-h">
+  <div class="wrap story">
+    <div>
+      <h2 id="why-h">{t(locale, "section.why")}</h2>
+      <p class="sub">{t(locale, "why.text")}</p>
+    </div>
+    <div class="bars" role="img" aria-label={t(locale, "why.aria")}>
+      <div class="row">
+        <span>{t(locale, "why.recording")}</span>
+        <div class="track2"><i style="width:100%"></i></div>
+        <b>{t(locale, "why.recordingSize")}</b>
+      </div>
+      <div class="row">
+        <span>{t(locale, "why.clip")}</span>
+        <div class="track2"><i class="hi" style="width:17.7%"></i></div>
+        <b>{t(locale, "why.clipSize")}</b>
+      </div>
+      <p class="note">{t(locale, "why.note")}</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: center;
+  }
+  @media (max-width: 900px) {
+    .story {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .bars {
+    display: grid;
+    gap: 18px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 9.5em minmax(0, 1fr) 4.5em;
+    gap: 14px;
+    align-items: center;
+    font-size: 15px;
+  }
+  .row b {
+    font-family: var(--mono);
+    font-weight: 500;
+    text-align: right;
+  }
+  .track2 {
+    height: 28px;
+    border-radius: 7px;
+    background: var(--band);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .track2 i {
+    display: block;
+    height: 100%;
+    background: var(--tick);
+    opacity: 0.5;
+  }
+  .track2 i.hi {
+    background: linear-gradient(90deg, var(--brand-a), var(--brand-b));
+    opacity: 1;
+  }
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  @media (max-width: 480px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr) 4.5em;
+    }
+    .row .track2 {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>

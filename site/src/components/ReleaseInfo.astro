@@ -1,0 +1,57 @@
+---
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<p class="meta" data-release data-template={t(locale, "release.line")} data-locale={locale} hidden></p>
+
+<script>
+  // Shows "Version X, released <date>" from the latest GitHub release. On any failure (offline,
+  // rate limit, private repository) the static line below it stays and nothing else happens.
+  const element = document.querySelector<HTMLElement>("[data-release]");
+  const KEY = "clipper-release";
+  const HOUR = 60 * 60 * 1000;
+
+  type Release = { tag: string; date: string };
+
+  function cached(): Release | null {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+      if (saved && typeof saved.tag === "string" && typeof saved.date === "string" && Date.now() - saved.at < HOUR) {
+        return { tag: saved.tag, date: saved.date };
+      }
+    } catch {}
+    return null;
+  }
+
+  async function fetchRelease(): Promise<Release | null> {
+    const response = await fetch("https://api.github.com/repos/Sygnator/clipper-pro/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (typeof data.tag_name !== "string" || typeof data.published_at !== "string") return null;
+    const release = { tag: data.tag_name, date: data.published_at };
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ ...release, at: Date.now() }));
+    } catch {}
+    return release;
+  }
+
+  async function show() {
+    if (!element) return;
+    const release = cached() ?? (await fetchRelease());
+    if (!release) return;
+    const published = new Date(release.date);
+    if (Number.isNaN(published.getTime())) return;
+    const locale = element.dataset.locale ?? "en";
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(published);
+    element.textContent = (element.dataset.template ?? "")
+      .replace("{version}", release.tag.replace(/^v/, ""))
+      .replace("{date}", date);
+    element.hidden = false;
+  }
+
+  show().catch(() => {});
+</script>

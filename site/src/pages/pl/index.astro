@@ -1,0 +1,11 @@
+---
+import Base from "../../layouts/Base.astro";
+import Home from "../../components/Home.astro";
+import { localeOf, t } from "../../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<Base title={t(locale, "meta.title")} description={t(locale, "meta.description")}>
+  <Home />
+</Base>

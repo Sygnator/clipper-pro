@@ -1,0 +1,79 @@
+---
+import { getCollection, render } from "astro:content";
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+const entries = (await getCollection("faq", (entry) => entry.id.startsWith(`${locale}/`))).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const items = await Promise.all(
+  entries.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+);
+---
+
+<section class="band bg-band" id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <h2 id="faq-h">{t(locale, "section.faq")}</h2>
+    <div class="faq">
+      {
+        items.map(({ entry, Content }) => (
+          <details open={entry.data.open}>
+            <summary>{entry.data.question}</summary>
+            <div>
+              <Content />
+            </div>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq {
+    max-width: 820px;
+    margin-top: 40px;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 20px 40px 20px 0;
+    font-weight: 600;
+    font-size: 18px;
+    position: relative;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "";
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 0.2s;
+  }
+  details[open] summary::after {
+    transform: translateY(-30%) rotate(-135deg);
+  }
+  details > div {
+    padding: 0 0 22px;
+    color: var(--muted);
+    max-width: 44em;
+  }
+  details > div :global(p + p) {
+    margin-top: 10px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    summary::after {
+      transition: none;
+    }
+  }
+</style>

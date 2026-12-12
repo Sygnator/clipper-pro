@@ -1,0 +1,82 @@
+---
+import { localeOf, t } from "../i18n";
+import { latest } from "../lib/downloads";
+import HeroDemo from "./HeroDemo.astro";
+import ReleaseInfo from "./ReleaseInfo.astro";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>{t(locale, "hero.title")}</h1>
+      <p class="lede">{t(locale, "hero.lede")}</p>
+      <div class="btns">
+        <a
+          class="btn primary"
+          id="hero-primary"
+          href={latest("setup")}
+          data-linux-href={latest("appimage")}
+          data-linux-label={t(locale, "hero.downloadLinux")}
+          data-linux-meta={t(locale, "hero.metaLinux")}
+          data-other-href="#download"
+          data-other-label={t(locale, "hero.seeDownloads")}
+          data-other-meta={t(locale, "hero.metaOther")}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"></path></svg>
+          <span id="hero-primary-label">{t(locale, "hero.download")}</span>
+        </a>
+        <a class="btn" href="#download">{t(locale, "hero.other")}</a>
+      </div>
+      <ReleaseInfo />
+      <p class="meta" id="hero-meta">{t(locale, "hero.meta")}</p>
+    </div>
+
+    <HeroDemo />
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: clamp(40px, 6vw, 88px) clamp(56px, 7vw, 96px);
+    background:
+      radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--brand-a) 16%, transparent), transparent 70%),
+      var(--bg);
+  }
+  .hero .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: center;
+  }
+  @media (max-width: 980px) {
+    .hero .wrap {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  h1 {
+    margin-bottom: 20px;
+  }
+</style>
+
+<script>
+  // The server renders the Windows download. Linux visitors get the AppImage; macOS, iOS and
+  // Android visitors, who have no build, get the list of downloads.
+  const button = document.getElementById("hero-primary") as HTMLAnchorElement | null;
+  if (button) {
+    const data = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const platform = data.userAgentData?.platform || navigator.userAgent;
+    const userAgent = navigator.userAgent;
+    const isOther = /Android|iPhone|iPad|iPod|Mac/i.test(platform) || /Android|iPhone|iPad|iPod/.test(userAgent);
+    const isLinux = !isOther && /Linux/.test(platform + " " + userAgent);
+    const choice = isOther ? "other" : isLinux ? "linux" : null;
+    if (choice) {
+      const label = document.getElementById("hero-primary-label");
+      const meta = document.getElementById("hero-meta");
+      button.href = button.dataset[`${choice}Href`] ?? button.href;
+      if (label) label.textContent = button.dataset[`${choice}Label`] ?? label.textContent;
+      if (meta) meta.textContent = button.dataset[`${choice}Meta`] ?? meta.textContent;
+    }
+  }
+</script>

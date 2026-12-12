@@ -1,0 +1,202 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Design tokens, ported from the approved mockup (plans/029-website-mockup.html). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #111215);
+  --band: light-dark(#f1f3f6, #17181b);
+  --surface: light-dark(#ffffff, #1d1e22);
+  --line: light-dark(#dde0e5, #2c2e34);
+  --ink: light-dark(#15171b, #e8eaed);
+  --muted: light-dark(#585d66, #9aa0a6);
+  --accent: light-dark(#1f6fe5, #4f97ff);
+  --accent-ink: #ffffff;
+  --accent-soft: light-dark(#e3eeff, #1a2b47);
+  --playhead: light-dark(#d32f2f, #ff5252);
+  --brand-a: #4f97ff;
+  --brand-b: #1f5fd6;
+  /* the app window in the hero follows the page theme, like the app does */
+  --win: light-dark(#e6e7ea, #202124);
+  --win-base: light-dark(#ffffff, #17181a);
+  --win-btn: light-dark(#fbfbfc, #2b2c30);
+  --win-line: light-dark(#c9ccd1, #3a3c41);
+  --tick: light-dark(#8c8f94, #6f7378);
+  --sans: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Register the tokens so bg-bg, text-ink, border-line and so on follow the theme. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-band: var(--band);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-playhead: var(--playhead);
+  --color-brand-a: var(--brand-a);
+  --color-brand-b: var(--brand-b);
+  --color-win: var(--win);
+  --color-win-base: var(--win-base);
+  --color-win-btn: var(--win-btn);
+  --color-win-line: var(--win-line);
+  --color-tick: var(--tick);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  html {
+    scroll-padding-top: 80px;
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16.5px/1.6 var(--sans);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    color: var(--accent);
+  }
+  img,
+  svg {
+    max-width: 100%;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin: 0;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: clamp(36px, 5.2vw, 60px);
+    letter-spacing: -0.03em;
+  }
+  h2 {
+    font-size: clamp(28px, 3.6vw, 42px);
+  }
+  h3 {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  p {
+    margin: 0;
+  }
+  code,
+  kbd {
+    font-family: var(--mono);
+    font-size: 0.88em;
+  }
+}
+
+/* An element with .only-dark shows in the dark theme, .only-light in the light one. */
+.only-dark {
+  display: none;
+}
+:root[data-theme="dark"] .only-dark {
+  display: revert;
+}
+:root[data-theme="dark"] .only-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .only-dark {
+    display: revert;
+  }
+  :root:not([data-theme="light"]) .only-light {
+    display: none;
+  }
+}
+
+/* Shared page pieces from the mockup. */
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: max(5vw, 16px);
+}
+.band {
+  padding-block: clamp(56px, 8vw, 112px);
+}
+.lede {
+  font-size: clamp(17px, 1.6vw, 19px);
+  color: var(--muted);
+  max-width: 34em;
+}
+.sub {
+  color: var(--muted);
+  max-width: 40em;
+  margin-top: 14px;
+}
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 17px;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface);
+}
+.btn.primary {
+  background: linear-gradient(180deg, var(--brand-a), var(--brand-b));
+  border-color: transparent;
+  color: var(--accent-ink);
+  box-shadow: 0 8px 24px -10px #1f5fd6;
+}
+.btn.primary:hover {
+  filter: brightness(1.07);
+}
+.btn:not(.primary):hover {
+  border-color: var(--accent);
+}
+.btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.meta {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}

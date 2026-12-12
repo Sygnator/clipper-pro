@@ -1,0 +1,48 @@
+---
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<button class="tool" id="theme" type="button" aria-label={t(locale, "theme.toggle")}>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"></circle>
+    <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path>
+  </svg>
+</button>
+
+<style>
+  .tool {
+    color: var(--ink);
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 10px 12px;
+    border-radius: 8px;
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .tool:hover {
+    background: var(--band);
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const button = document.getElementById("theme");
+  const isDark = () =>
+    root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  button?.addEventListener("click", () => {
+    root.dataset.theme = isDark() ? "light" : "dark";
+    try {
+      localStorage.setItem("theme", root.dataset.theme);
+    } catch {}
+  });
+</script>

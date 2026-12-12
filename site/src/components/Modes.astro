@@ -1,0 +1,138 @@
+---
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+const keyframes = [10, 30, 50, 70, 90];
+---
+
+<section class="band bg-band" id="modes" aria-labelledby="modes-h">
+  <div class="wrap">
+    <h2 id="modes-h">{t(locale, "section.modes")}</h2>
+    <p class="sub">{t(locale, "modes.sub")}</p>
+    <div class="modes">
+      <article class="mcard">
+        <h3>{t(locale, "modes.fast")} <small>{t(locale, "modes.fastSmall")}</small></h3>
+        <div class="track" aria-hidden="true">
+          {keyframes.map((left) => <span class="kf" style={`left:${left}%`}></span>)}
+          <span class="clip" style="left:30%;width:46%"></span>
+          <span class="mark" style="left:30%"></span>
+          <span class="you" style="left:38%"></span>
+          <span class="lbl" style="left:24%">{t(locale, "modes.keyframe")}</span>
+          <span class="lbl you-l" style="left:46%">{t(locale, "modes.yourStart")}</span>
+        </div>
+        <p set:html={t(locale, "modes.fastText")} />
+        <ul class="facts"><li>{t(locale, "modes.fastFact1")}</li><li>{t(locale, "modes.fastFact2")}</li></ul>
+      </article>
+      <article class="mcard">
+        <h3>{t(locale, "modes.accurate")} <small>{t(locale, "modes.accurateSmall")}</small></h3>
+        <div class="track" aria-hidden="true">
+          {keyframes.map((left) => <span class="kf" style={`left:${left}%`}></span>)}
+          <span class="clip" style="left:38%;width:38%"></span>
+          <span class="you" style="left:38%"></span>
+          <span class="lbl you-l" style="left:38%">{t(locale, "modes.yourStart")}</span>
+        </div>
+        <p>{t(locale, "modes.accurateText")}</p>
+        <ul class="facts"><li>{t(locale, "modes.accurateFact1")}</li><li>{t(locale, "modes.accurateFact2")}</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 48px;
+  }
+  @media (max-width: 820px) {
+    .modes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .mcard {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: clamp(22px, 3vw, 32px);
+  }
+  .mcard h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .mcard h3 small {
+    font-weight: 500;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .mcard p {
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  .track {
+    position: relative;
+    height: 56px;
+    margin: 26px 0 30px;
+    border-radius: 8px;
+    background: var(--band);
+    border: 1px solid var(--line);
+  }
+  .kf {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 45%;
+    background: var(--accent);
+    opacity: 0.9;
+  }
+  .clip {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    border: 2px solid var(--accent);
+  }
+  .mark {
+    position: absolute;
+    top: -8px;
+    bottom: -8px;
+    width: 0;
+    border-left: 2px dashed var(--muted);
+  }
+  .you {
+    position: absolute;
+    top: -10px;
+    bottom: -10px;
+    width: 2px;
+    background: var(--playhead);
+  }
+  .lbl {
+    position: absolute;
+    top: calc(100% + 12px);
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .lbl.you-l {
+    color: var(--playhead);
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+    padding: 0;
+    list-style: none;
+  }
+  .facts li {
+    font-size: 14px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+</style>

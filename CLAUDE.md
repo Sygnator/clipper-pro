@@ -14,6 +14,16 @@ A Windows desktop app (PySide6 + the FFmpeg CLI) for cutting video clips. The de
 .venv\Scripts\python.exe -m clipper --self-test
 ```
 
+For changes under `site/` (the website), also:
+
+```
+cd site
+npm ci
+npm run check
+npm run build
+npm test
+```
+
 ## Commits
 
 The owner makes every commit (GPG-signed), pushes and merges. Never run `git commit`, `git push`, `git tag` or `gh pr merge`; `.claude/settings.json` denies them. At each commit point, hand over ready-to-paste `git add` / `git commit -m … -m …` commands, followed by `git push -u origin <branch>`.

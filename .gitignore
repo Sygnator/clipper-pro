@@ -39,3 +39,7 @@ vendor/
 
 # Compiled translations (scripts/translations.py build)
 *.qm
+
+# The website (site/): npm packages and Astro generated types. site/dist/ is covered by dist/ above.
+node_modules/
+.astro/
