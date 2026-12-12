@@ -7,8 +7,9 @@
 3. Assemble dist/ClipperPro/: the app, FFmpeg from vendor/ffmpeg in ffmpeg/, the licences.
 4. Run the built ClipperPro.exe --self-test against the bundled FFmpeg.
 5. Optionally sign the exe (--sign-pfx, password in CLIPPER_SIGN_PASSWORD).
-6. Zip the portable build with an empty settings.ini (ADR 0008).
-7. Build the installer with Inno Setup's ISCC, if it is installed.
+6. Zip the portable build with an empty settings.ini (ADR 0008):
+   dist/ClipperPro-win64-portable.zip.
+7. Build the installer with Inno Setup's ISCC, if it is installed: dist/ClipperPro-win64-setup.exe.
 
 --skip-compile reuses the last Nuitka output, for iterating on steps 3-7.
 """
@@ -29,6 +30,8 @@ from build_common import (
     DIST,
     FFMPEG,
     REPO_ROOT,
+    WINDOWS_PORTABLE_ZIP,
+    WINDOWS_SETUP_EXE,
     compile_translations,
     copy_licences,
     nuitka_command,
@@ -127,8 +130,8 @@ def sign(files: list[Path], pfx: Path) -> None:
 
 
 # ---------------------------------------------------------------------- 6. zip
-def make_zip(version: str) -> Path:
-    target = DIST / f"ClipperPro-{version}-win64-portable.zip"
+def make_zip() -> Path:
+    target = DIST / WINDOWS_PORTABLE_ZIP
     step(f"Zipping {target.relative_to(REPO_ROOT)}")
     target.unlink(missing_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -160,9 +163,10 @@ def make_installer(version: str) -> Path | None:
     step("Building the installer")
     run([
         iscc, "/Qp", f"/DAppVersion={version}", f"/DNumericVersion={windows_version(version)}",
-        f"/DSourceDir={APP}", f"/DIconFile={ICON}", f"/O{DIST}", ISS,
+        f"/DSourceDir={APP}", f"/DIconFile={ICON}", f"/O{DIST}",
+        f"/F{Path(WINDOWS_SETUP_EXE).stem}", ISS,
     ])  # fmt: skip
-    return DIST / f"ClipperPro-{version}-win64-setup.exe"
+    return DIST / WINDOWS_SETUP_EXE
 
 
 def main() -> int:
@@ -183,7 +187,7 @@ def main() -> int:
     self_test(APP / EXE_NAME, str(APP / "ffmpeg"))
     if args.sign_pfx:
         sign([APP / EXE_NAME], args.sign_pfx)
-    artifacts = [make_zip(version)]
+    artifacts = [make_zip()]
     if (installer := make_installer(version)) is not None:
         if args.sign_pfx:
             sign([installer], args.sign_pfx)

@@ -32,7 +32,8 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
-OutputBaseFilename=ClipperPro-{#AppVersion}-win64-setup
+; build_windows.py overrides this with /F from WINDOWS_SETUP_EXE in scripts/build_common.py.
+OutputBaseFilename=ClipperPro-win64-setup
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\ClipperPro.exe
 UninstallDisplayName=Clipper Pro
