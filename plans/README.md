@@ -464,18 +464,18 @@ The owner's decisions for the public website, made one at a time in a planning s
 
 **Publication-day checklist (the owner)**
 - [ ] Release **1.2.0** first, or with the site. The fixed links exist only from 1.2.0: v1.1.0 has versioned file names and no AppImage. Alternative: upload fixed-name copies to v1.1.0 (`gh release upload`).
-- [ ] The screenshots come from the owner's footage (plan 031); no placeholders are left in the gallery.
 - [ ] Make the repository public.
 - [ ] Settings → Actions → General: "Require approval for all outside collaborators" for fork PRs (can't be set while private).
 - [ ] Settings → Pages: source "GitHub Actions". Then Settings → Secrets and variables → Actions → Variables: `PAGES_ENABLED` = `true`, and run the Pages workflow (`workflow_dispatch`). The "Clipper Pro" board may stay private.
 - [ ] Decide the **domain** before announcing: moving later breaks `github.io` links and resets search ranking.
 - [ ] Repository "About": the website URL, a description and topics (video-editor, ffmpeg, lossless, pyside6, windows, linux).
 - [ ] Search engines: Google Search Console (URL-prefix property `https://sygnator.github.io/clipper-pro/`, verified with an HTML file in `site/public/`), submit `sitemap-index.xml`; the same in Bing Webmaster Tools.
-- [ ] Decide about the old tag `v.1.0.0-alpha` (typo) and the release "ClipperPro v1.0.0-alpha".
+- [x] The old tag `v.1.0.0-alpha` (typo) is now `v1.0.0-alpha`, and the release is renamed "Clipper Pro v1.0.0-alpha" (pre-release). Done 2026-12-12.
 - [ ] Commit e-mails become public: accepted.
 - [ ] Links in 1.1.0 (About, NOTICE, the FFmpeg source offer) point to the repository and return 404 to outsiders until publication. That's a reason not to delay it.
 
 **Later (separate issues, after publication)**
+- **Screenshots** from the owner's footage (plan 031; `docs/site-screenshots.md`), then show the gallery again: one line in `site/src/components/Home.astro`. The site launches without it (owner's decision, 2026-12-12).
 - Windows code signing: SignPath Foundation (OSS), Certum Open Source or Azure Trusted Signing. `release.yml` already has the `WINDOWS_SIGNING_PFX` slot. Signing also removes the site's SmartScreen FAQ entry.
 - An update check in the app (`releases/latest`).
 - winget; AppImageHub or Flathub.
