@@ -426,3 +426,66 @@ Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has alr
   - **Not needed:** step 6 (Nuitka accepted uv's Python).
   - **Wayland:** Nuitka's pyside6 plugin included the Wayland platform and shell-integration plugins, so native Wayland may work. Check on KDE.
   - **Still for the owner:** the `docs/release-checklist.md` "Linux" section on this run's AppImage, plus the manual checks of 026 and 027.
+
+## Project website (2026-12-12)
+
+The owner's decisions for the public website, made one at a time in a planning session:
+- **Stack:** Astro (static, no JS by default, built-in i18n, content collections) with **Tailwind CSS v4**, in `site/` of this repo. No separate repo.
+- **Hosting:** GitHub Pages at `https://sygnator.github.io/clipper-pro/` (`base: "/clipper-pro"`), with a custom domain later. Its own workflow, `.github/workflows/pages.yml`, builds on PRs and on `master`, and deploys only when the repository variable `PAGES_ENABLED` is `true`. App releases don't rebuild the site.
+- **Look:** a professional product page, approved as the mockup [`029-website-mockup.html`](029-website-mockup.html):
+  - light and dark themes, following the system, with a toggle;
+  - colours from the app family, slightly refined; the app's red playhead is the one sharp accent;
+  - Instrument Sans with JetBrains Mono, self-hosted.
+- **Hero easter egg:** the app window in the hero works. You drag the handles and the playhead, the sun sets as you scrub, Fast/Accurate shows the keyframe snap, and Cut reports the space saved.
+- **Product story:** for photographers and videographers who shoot long takes and keep only what they need, losslessly, to save space. It's a section, not the headline.
+- **Languages:** English (default) and Polish (`/pl/`) from the start.
+- **Structure:** one long page, with a layout ready for subpages (a changelog later).
+- **Screenshots:** a script captures the real app (light/dark × EN/PL) from the owner's own footage, recorded later; manual shots for the Explorer menu and KDE. The first version has no video loop.
+- **Downloads:** fixed links `releases/latest/download/<name>` (PR #37). A JS island shows the latest version; without JS everything still works.
+- **README:** a user section at the top, written last, before publication.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [029](029-website-foundation.md) | `site/` is an Astro + Tailwind project that builds the page skeleton in two themes and two languages, and GitHub Actions checks it on PRs and can deploy it to Pages | #38 | P1 | M | PR #37 | TODO |
+| [030](030-website-content.md) | The website shows every section of the approved mockup in English and Polish: a working app-window demo in the hero, the cut modes, features, gallery, downloads and FAQ | #38 | P1 | M | 029 | TODO |
+| [031](031-website-screenshots-and-readme.md) | One command renders the website's screenshots, social preview images and touch icon from the real app, and the README opens with a section for users | #38 | P2 | M | 029, 030; the owner's clip for the final screenshots | TODO |
+
+**Dependency notes**
+- 029 needs PR #37 merged: its test compares the site's download names with `scripts/build_common.py`.
+- 030 fills the sections 029 leaves empty, and touches neither the layout nor the config.
+- 031 can run on a generated test video. Its screenshots get committed only after a run with the owner's footage; until then the gallery shows placeholders, which is fine for review but not for publication.
+- Each plan is one PR (`Refs #38`; the last one `Closes #38`).
+
+**SEO (built into the plans)**
+- 029: `lang`, title and description per language, canonical, `hreflang` (en, pl, x-default), Open Graph basics, `theme-color`, sitemap (`@astrojs/sitemap` with i18n), semantic headings (one `h1`), and no third-party fonts.
+- 030: keyword-bearing copy in both languages (lossless video cutting, trimming without re-encoding, photographers and videographers), and JSON-LD `SoftwareApplication` (free, GPL, Windows and Linux; no invented ratings). FAQ content is in plain HTML.
+- 031: `og:image` per language (1200×630), `twitter:card`, `apple-touch-icon`, image `alt` texts.
+- Not possible on `github.io/clipper-pro/`: a `robots.txt` (only a host's root counts). It comes with a custom domain.
+
+**Publication-day checklist (the owner)**
+- [ ] Release **1.2.0** first, or with the site. The fixed links exist only from 1.2.0: v1.1.0 has versioned file names and no AppImage. Alternative: upload fixed-name copies to v1.1.0 (`gh release upload`).
+- [ ] The screenshots come from the owner's footage (plan 031); no placeholders are left in the gallery.
+- [ ] Make the repository public.
+- [ ] Settings → Actions → General: "Require approval for all outside collaborators" for fork PRs (can't be set while private).
+- [ ] Settings → Pages: source "GitHub Actions". Then Settings → Secrets and variables → Actions → Variables: `PAGES_ENABLED` = `true`, and run the Pages workflow (`workflow_dispatch`). The "Clipper Pro" board may stay private.
+- [ ] Decide the **domain** before announcing: moving later breaks `github.io` links and resets search ranking.
+- [ ] Repository "About": the website URL, a description and topics (video-editor, ffmpeg, lossless, pyside6, windows, linux).
+- [ ] Search engines: Google Search Console (URL-prefix property `https://sygnator.github.io/clipper-pro/`, verified with an HTML file in `site/public/`), submit `sitemap-index.xml`; the same in Bing Webmaster Tools.
+- [ ] Decide about the old tag `v.1.0.0-alpha` (typo) and the release "ClipperPro v1.0.0-alpha".
+- [ ] Commit e-mails become public: accepted.
+- [ ] Links in 1.1.0 (About, NOTICE, the FFmpeg source offer) point to the repository and return 404 to outsiders until publication. That's a reason not to delay it.
+
+**Later (separate issues, after publication)**
+- Windows code signing: SignPath Foundation (OSS), Certum Open Source or Azure Trusted Signing. `release.yml` already has the `WINDOWS_SIGNING_PFX` slot. Signing also removes the site's SmartScreen FAQ entry.
+- An update check in the app (`releases/latest`).
+- winget; AppImageHub or Flathub.
+- Dependabot for `site/` (npm) and GitHub Actions.
+- A changelog subpage from `docs/releases/`. It needs a build trigger from `release.yml` (`workflow_call` or a job), because a release created by `GITHUB_TOKEN` triggers no other workflow.
+- A video loop of a real cut, from the owner's footage.
+
+**Considered and left out**
+- **A separate repo for the site:** the owner keeps it in `site/`.
+- **Plain CSS with variables instead of Tailwind:** the owner chose Tailwind. The tokens still live as CSS variables (`light-dark()`), with Tailwind utilities on top through `@theme inline`, so the themes work without JS.
+- **Automatic language redirect:** Pages can't do it without JS, and it hurts crawlers; there's a switcher instead.
+- **Rebuilding the site on `release`:** not needed while the site reads the version at run time (JS island) and links to `/latest`.
+- **Google Fonts:** self-hosted fonts instead; no third-party requests except `api.github.com` for the version line.
