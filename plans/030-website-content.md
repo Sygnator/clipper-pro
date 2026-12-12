@@ -106,6 +106,7 @@ Without JS the page must still show everything and every download must work.
 - `site/src/components/Footer.astro`: only the licence sentence (Step 1, last paragraph)
 - `site/src/assets/screenshots/README.md` (new: the folder layout, so plan 031 knows where to put files)
 - `site/tests/content.test.mjs` (new), `site/tests/built-html.test.mjs` (extend)
+- `site/tests/i18n.test.mjs`: only an explicit allowlist of the four keys whose Polish value is the same word as the English one: `modes.accurateFact2`, `download.portableOs`, `download.appimageOs`, `download.appimageTitle`
 - `plans/README.md`: the status row only
 
 **Out of scope:**

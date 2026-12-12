@@ -1,0 +1,24 @@
+---
+import { localeOf, t } from "../i18n";
+import { latest } from "../lib/downloads";
+
+const locale = localeOf(Astro.currentLocale);
+// No ratings, reviews or softwareVersion: the first two would be invented, and the version
+// would go stale between site builds.
+const data = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Clipper Pro",
+  description: t(locale, "meta.description"),
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "Windows 10, Windows 11, Linux",
+  url: new URL(Astro.url.pathname, Astro.site).href,
+  downloadUrl: latest("setup"),
+  inLanguage: locale,
+  isAccessibleForFree: true,
+  license: "https://www.gnu.org/licenses/gpl-3.0.html",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(data)} />

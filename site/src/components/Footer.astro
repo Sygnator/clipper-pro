@@ -5,22 +5,21 @@ import { REPO } from "../lib/downloads";
 import Logo from "./Logo.astro";
 
 const locale = localeOf(Astro.currentLocale);
-// The licence sentence links its first words to LICENSE; the dictionary holds plain text.
-const licence = t(locale, "footer.licence");
-const licenceName = locale === "pl" ? "GNU GPL v3 lub nowszej" : "GNU GPL v3 or later";
-const [before, after] = licence.split(licenceName);
+// On the home page the logo scrolls back to the top instead of reloading it.
+const home = getRelativeLocaleUrl(locale);
+const homeHref = Astro.url.pathname === home ? "#top" : home;
 ---
 
 <footer>
   <div class="wrap">
     <div class="fgrid">
       <div>
-        <a class="brand" href={getRelativeLocaleUrl(locale)}>
+        <a class="brand" href={homeHref}>
           <Logo id="logo-footer" size={26} />
           Clipper Pro
         </a>
         <p>
-          {before}<a href={`${REPO}/blob/master/LICENSE`}>{licenceName}</a>{after}
+          {t(locale, "footer.licenceBefore")}<a href={`${REPO}/blob/master/LICENSE`}>{t(locale, "footer.licenceLink")}</a>{t(locale, "footer.licenceAfter")}
         </p>
       </div>
       <div>

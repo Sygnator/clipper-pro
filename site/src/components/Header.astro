@@ -6,11 +6,14 @@ import LanguageSwitch from "./LanguageSwitch.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 
 const locale = localeOf(Astro.currentLocale);
+// On the home page the logo scrolls back to the top instead of reloading it.
+const home = getRelativeLocaleUrl(locale);
+const homeHref = Astro.url.pathname === home ? "#top" : home;
 ---
 
 <header>
   <div class="wrap bar">
-    <a class="brand" href={getRelativeLocaleUrl(locale)} aria-label={t(locale, "nav.home")}>
+    <a class="brand" href={homeHref} aria-label={t(locale, "nav.home")}>
       <Logo id="logo-header" />
       Clipper Pro
     </a>

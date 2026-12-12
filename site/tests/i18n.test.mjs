@@ -8,7 +8,7 @@ const root = new URL("..", import.meta.url);
 function entries(file) {
   const text = readFileSync(new URL(`src/i18n/${file}`, root), "utf8");
   const found = new Map();
-  const re = /^\s*"([a-z]+\.[a-zA-Z.]+)":\s*("(?:[^"\\]|\\.)*")?/gm;
+  const re = /^\s*"([a-z]+\.[a-zA-Z0-9.]+)":\s*("(?:[^"\\]|\\.)*")?/gm;
   let match;
   while ((match = re.exec(text))) {
     let value = match[2];
@@ -33,7 +33,16 @@ test("English and Polish have the same keys", () => {
   assert.deepEqual([...pl.keys()].sort(), [...en.keys()].sort());
 });
 
+// Words that are the same in both languages (a platform or product name, a list of formats).
+const SAME_IN_BOTH = new Set([
+  "modes.accurateFact2",
+  "download.portableOs",
+  "download.appimageOs",
+  "download.appimageTitle",
+  "demo.start",
+]);
+
 test("no Polish value is left in English", () => {
-  const same = [...en].filter(([key, value]) => pl.get(key) === value).map(([key]) => key);
+  const same = [...en].filter(([key, value]) => pl.get(key) === value && !SAME_IN_BOTH.has(key)).map(([key]) => key);
   assert.deepEqual(same, []);
 });

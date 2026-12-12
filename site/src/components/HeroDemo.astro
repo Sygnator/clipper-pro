@@ -1,0 +1,430 @@
+---
+import { localeOf, t } from "../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+const keyframes = [6.2, 18.6, 31, 43.5, 55.9, 68.3, 80.7, 93.2];
+const menu = t(locale, "demo.menu").split(",");
+const file = t(locale, "demo.file");
+---
+
+<div class="demo">
+  <figure
+    class="app"
+    id="demo"
+    aria-label={t(locale, "demo.label")}
+    data-copying={t(locale, "demo.copying")}
+    data-saved-fast={t(locale, "demo.savedFast")}
+    data-file={file}
+    data-decimal={locale === "pl" ? "," : "."}
+  >
+    <div class="title">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="20" fill="#3d8bfd"></rect><path d="M38 18v36l30-18z" fill="#fff"></path><rect x="30" y="68" width="40" height="12" fill="#fff"></rect></svg>
+      {file} - Clipper Pro
+      <span class="ctl" aria-hidden="true">&#8211; &#9633; &#10005;</span>
+    </div>
+    <div class="menu" aria-hidden="true">{menu.map((item) => <span>{item}</span>)}</div>
+    <div class="video">
+      <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3f7a"></stop><stop offset=".55" stop-color="#e07a5f"></stop><stop offset="1" stop-color="#f2c27b"></stop></linearGradient>
+          <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f86"></stop><stop offset="1" stop-color="#16213f"></stop></linearGradient>
+        </defs>
+        <rect width="320" height="120" fill="url(#sky)"></rect>
+        <circle id="d-sun" cx="214" cy="104" r="22" fill="#ffd9a0"></circle>
+        <path d="M0 98 C40 84 70 90 110 80 S190 92 230 86 S300 78 320 84 V120 H0z" fill="#5a3f6b" opacity=".75"></path>
+        <rect y="112" width="320" height="68" fill="url(#sea)"></rect>
+        <path id="d-glow" d="M190 118h48M180 128h68M198 140h34M206 152h18" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round" opacity=".7"></path>
+        <g id="d-boat"><path d="M58 132h44l-6 10H64z" fill="#0f172e"></path><path d="M78 96v34" stroke="#0f172e" stroke-width="2"></path><path d="M79 98l20 28H79z" fill="#f4efe6" opacity=".9"></path></g>
+        <rect id="d-night" width="320" height="180" fill="#0b1230" opacity="0"></rect>
+      </svg>
+    </div>
+    <div class="ctrls">
+      <button class="ib" type="button" id="d-play" aria-label={t(locale, "demo.play")} tabindex="-1"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="d-play-i" d="M3 1v10l8-5z" fill="currentColor"></path></svg></button>
+      <span class="ib" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M8 2v8L3 6z" fill="currentColor"></path></svg></span>
+      <span class="ib" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4 2v8l5-4z" fill="currentColor"></path></svg></span>
+      <span class="tc" id="d-time">00:00:31.240 / 00:02:41.000</span>
+    </div>
+    <div class="tl" id="d-tl">
+      <div class="ticks"></div>
+      <div id="d-kfs">{keyframes.map((left) => <span class="kf" style={`left:${left}%`}></span>)}</div>
+      <div class="sel" id="d-sel" style="left:7.8%;width:17.7%"></div>
+      <span class="kmark" id="d-kmark" style="left:6.2%"></span>
+      <span class="hd" id="d-in" role="slider" tabindex="-1" aria-label={t(locale, "demo.start").replace(/:$/, "")} style="left:7.8%"></span>
+      <span class="hd" id="d-out" role="slider" tabindex="-1" aria-label={t(locale, "demo.end").replace(/:$/, "")} style="left:25.5%"></span>
+      <div class="ph" id="d-ph" style="left:19.4%"></div>
+    </div>
+    <div class="range">
+      <span class="field">{t(locale, "demo.start")} <span class="tc" id="d-a">00:00:12.500</span></span>
+      <span class="field">{t(locale, "demo.end")} <span class="tc" id="d-b">00:00:41.000</span></span>
+      <span class="mode" id="d-mode">{t(locale, "demo.fast")}</span>
+      <button class="cut" type="button" id="d-cut" tabindex="-1">{t(locale, "demo.cut")}</button>
+    </div>
+    <div class="status" id="d-status" aria-live="polite"><span class="prog" id="d-prog"></span><span id="d-msg">{t(locale, "demo.ready")}</span></div>
+  </figure>
+  <p class="hint" id="d-hint" hidden set:html={t(locale, "demo.hint")} />
+</div>
+
+<style>
+  /* app window mock */
+  .app {
+    margin: 0;
+    border-radius: 14px;
+    background: var(--win);
+    border: 1px solid var(--win-line);
+    box-shadow:
+      0 40px 80px -40px rgba(10, 30, 70, 0.45),
+      0 2px 0 rgba(255, 255, 255, 0.04) inset;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  .app:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .title svg {
+    width: 16px;
+    height: 16px;
+  }
+  .title .ctl {
+    margin-left: auto;
+    display: flex;
+    gap: 14px;
+    opacity: 0.7;
+  }
+  .menu {
+    display: flex;
+    gap: 14px;
+    padding: 0 12px 8px;
+    color: var(--ink);
+    font-size: 13px;
+    opacity: 0.85;
+  }
+  .video {
+    margin: 0 10px;
+    border-radius: 6px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    background: #0e1a2b;
+  }
+  .video svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .ctrls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 6px;
+  }
+  .ib {
+    width: 30px;
+    height: 26px;
+    border-radius: 5px;
+    background: var(--win-btn);
+    border: 1px solid var(--win-line);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    padding: 0;
+  }
+  button.ib {
+    cursor: pointer;
+  }
+  .ib svg {
+    width: 12px;
+    height: 12px;
+  }
+  .tc {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .ctrls .tc {
+    margin-left: 6px;
+    color: var(--ink);
+  }
+  .tl {
+    position: relative;
+    margin: 4px 12px 0;
+    height: 64px;
+    border-radius: 6px;
+    background: var(--win-base);
+    border: 1px solid var(--win-line);
+    overflow: hidden;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .ticks {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(6.25% - 1px),
+      var(--tick) calc(6.25% - 1px) 6.25%
+    );
+    mask: linear-gradient(transparent 62%, #000 62%);
+    -webkit-mask: linear-gradient(transparent 62%, #000 62%);
+    opacity: 0.7;
+  }
+  /* the script replaces the keyframe ticks, so they carry no scope attribute */
+  .tl :global(.kf) {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 40%;
+    background: var(--accent);
+    opacity: 0.9;
+  }
+  .sel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border-inline: 2px solid var(--accent);
+  }
+  .hd {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 34px;
+    margin: -17px 0 0 -6px;
+    border-radius: 4px;
+    background: var(--accent);
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .hd::after {
+    content: "";
+    position: absolute;
+    inset: -8px -10px;
+  }
+  .kmark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed var(--ink);
+    opacity: 0.55;
+  }
+  .ph {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--playhead);
+  }
+  .ph::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -5px;
+    border: 6px solid transparent;
+    border-top-color: var(--playhead);
+  }
+  .range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 12px;
+    color: var(--ink);
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .field .tc {
+    background: var(--win-base);
+    border: 1px solid var(--win-line);
+    border-radius: 5px;
+    padding: 3px 7px;
+  }
+  .mode {
+    background: var(--win-btn);
+    border: 1px solid var(--win-line);
+    border-radius: 5px;
+    padding: 3px 8px;
+  }
+  .cut {
+    margin-left: auto;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-weight: 600;
+  }
+  button.cut {
+    font: inherit;
+    cursor: pointer;
+  }
+  button.cut {
+    border: 0;
+    font-weight: 600;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--win-line);
+    color: var(--muted);
+    font-size: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .prog {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 0;
+    background: var(--accent);
+  }
+  .hint {
+    margin-top: 14px;
+    font-size: 14px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .hint :global(kbd) {
+    display: inline-block;
+    min-width: 1.9em;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--surface);
+    text-align: center;
+    color: var(--ink);
+  }
+  @media (max-width: 520px) {
+    .menu,
+    .title .ctl {
+      display: none;
+    }
+    .range {
+      font-size: 12px;
+    }
+  }
+</style>
+
+<script>
+  // Hero demo: the app window works. Drag the handles or the playhead, scrub to set the sun,
+  // press Cut. Without JS it stays a still picture.
+  const demo = document.getElementById("demo");
+  if (demo) {
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const text = demo.dataset;
+    const str = (key: string) => (text[key] ?? "");
+    const DUR = 161, FPS = 30, KF = 10; // seconds, frames per second, keyframe every 10 s
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const s = { a: 12.5, b: 41, t: 31.24, playing: false, cutting: false };
+    const tl = $("d-tl");
+    const pct = (v: number) => (v / DUR) * 100 + "%";
+    const kfBefore = (v: number) => Math.floor(v / KF) * KF;
+    const tc = (v: number) => {
+      const ms = Math.round(v * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+      return [h, m, sec].map((n) => String(n).padStart(2, "0")).join(":") + "." + String(ms % 1000).padStart(3, "0");
+    };
+    const short = (v: number) =>
+      Math.floor(v / 60) + ":" + (v % 60).toFixed(1).padStart(4, "0").replace(".", str("decimal"));
+    $("d-kfs").innerHTML = Array.from(
+      { length: Math.floor(DUR / KF) + 1 },
+      (_, i) => '<span class="kf" style="left:' + pct(i * KF) + '"></span>',
+    ).join("");
+
+    const render = () => {
+      $("d-sel").style.left = pct(s.a); $("d-sel").style.width = pct(s.b - s.a);
+      $("d-in").style.left = pct(s.a); $("d-out").style.left = pct(s.b); $("d-ph").style.left = pct(s.t);
+      $("d-kmark").style.left = pct(kfBefore(s.a)); $("d-kmark").hidden = kfBefore(s.a) === s.a;
+      $("d-a").textContent = tc(s.a); $("d-b").textContent = tc(s.b);
+      $("d-time").textContent = tc(s.t) + " / " + tc(DUR);
+      $("d-in").setAttribute("aria-valuenow", s.a.toFixed(2)); $("d-out").setAttribute("aria-valuenow", s.b.toFixed(2));
+      // the "video": the sun sets and the boat drifts as the playhead moves
+      const p = s.t / DUR;
+      $("d-sun").setAttribute("cy", String(70 + 62 * p));
+      $("d-night").setAttribute("opacity", (0.6 * p * p).toFixed(3));
+      $("d-glow").setAttribute("opacity", (0.75 * (1 - p)).toFixed(3));
+      $("d-boat").setAttribute("transform", "translate(" + (150 * p).toFixed(1) + " 0)");
+    };
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    const setA = (v: number) => { s.a = clamp(v, 0, s.b - 0.5); };
+    const setB = (v: number) => { s.b = clamp(v, s.a + 0.5, DUR); };
+    const setT = (v: number) => { s.t = clamp(v, 0, DUR); };
+    const say = (m: string) => { $("d-msg").textContent = m; };
+
+    let drag: ((v: number) => void) | null = null;
+    const at = (e: PointerEvent) => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * DUR; };
+    tl.addEventListener("pointerdown", (e) => {
+      if (s.cutting) return;
+      const id = (e.target as HTMLElement).id;
+      drag = id === "d-in" ? setA : id === "d-out" ? setB : setT;
+      tl.setPointerCapture(e.pointerId); drag(at(e)); render(); e.preventDefault();
+    });
+    tl.addEventListener("pointermove", (e) => { if (drag) { drag(at(e)); render(); } });
+    tl.addEventListener("pointerup", () => { drag = null; });
+    tl.addEventListener("pointercancel", () => { drag = null; });
+
+    let last = 0;
+    const tick = (now: number) => {
+      if (!s.playing) return;
+      setT(s.t + ((now - last) / 1000) * 4); last = now; // plays at 4x, so the sunset is visible
+      if (s.t >= DUR) s.playing = false;
+      render(); requestAnimationFrame(tick);
+    };
+    const play = () => {
+      s.playing = !s.playing;
+      $("d-play-i").setAttribute("d", s.playing ? "M2 1h3v10H2zM7 1h3v10H7z" : "M3 1v10l8-5z");
+      if (s.playing) { if (s.t >= DUR) s.t = 0; last = performance.now(); requestAnimationFrame(tick); }
+    };
+    const cut = () => {
+      if (s.cutting) return;
+      s.cutting = true; s.playing = false;
+      const start = kfBefore(s.a), len = s.b - start, ms = still ? 0 : 700;
+      say(str("copying"));
+      const bar = $("d-prog"), t0 = performance.now();
+      const step = (now: number) => {
+        const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+        bar.style.width = k * 100 + "%";
+        if (k < 1) { requestAnimationFrame(step); return; }
+        s.cutting = false; bar.style.width = "0";
+        say(
+          str("savedFast")
+            .replace("{file}", str("file"))
+            .replace("{len}", short(len))
+            .replace("{dur}", short(DUR))
+            .replace("{pct}", String(Math.round(100 - (len / DUR) * 100))),
+        );
+      };
+      requestAnimationFrame(step);
+    };
+    $("d-play").addEventListener("click", play);
+    $("d-cut").addEventListener("click", cut);
+
+    demo.tabIndex = 0;
+    demo.addEventListener("keydown", (e) => {
+      const k = e.key, f = 1 / FPS;
+      if (k === " ") play();
+      else if (k === "i" || k === "I") setA(s.t);
+      else if (k === "o" || k === "O") setB(s.t);
+      else if (k === "ArrowLeft") setT(s.t - (e.shiftKey ? 1 : f));
+      else if (k === "ArrowRight") setT(s.t + (e.shiftKey ? 1 : f));
+      else if (k === "Home") setT(0);
+      else if (k === "End") setT(DUR);
+      else if (k === "Enter" && e.ctrlKey) cut();
+      else return;
+      e.preventDefault(); render();
+    });
+    $("d-hint").hidden = false;
+    render();
+  }
+</script>

@@ -447,8 +447,8 @@ The owner's decisions for the public website, made one at a time in a planning s
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
 | [029](029-website-foundation.md) | `site/` is an Astro + Tailwind project that builds the page skeleton in two themes and two languages, and GitHub Actions checks it on PRs and can deploy it to Pages | #38 | P1 | M | PR #37 | DONE |
-| [030](030-website-content.md) | The website shows every section of the approved mockup in English and Polish: a working app-window demo in the hero, the cut modes, features, gallery, downloads and FAQ | #38 | P1 | M | 029 | TODO |
-| [031](031-website-screenshots-and-readme.md) | One command renders the website's screenshots, social preview images and touch icon from the real app, and the README opens with a section for users | #38 | P2 | M | 029, 030; the owner's clip for the final screenshots | TODO |
+| [030](030-website-content.md) | The website shows every section of the approved mockup in English and Polish: a working app-window demo in the hero, the cut modes, features, gallery, downloads and FAQ | #38 | P1 | M | 029 | DONE |
+| [031](031-website-screenshots-and-readme.md) | One command renders the website's screenshots, social preview images and touch icon from the real app, and the README opens with a section for users | #38 | P2 | M | 029, 030; the owner's clip for the final screenshots | DONE (final images wait for the owner's footage) |
 
 **Dependency notes**
 - 029 needs PR #37 merged: its test compares the site's download names with `scripts/build_common.py`.
@@ -501,6 +501,31 @@ The owner's decisions for the public website, made one at a time in a planning s
     - `Footer.astro` links the licence name by splitting `footer.licence` on a hard-coded phrase. 030 replaces this with three keys.
   - **`npm audit`:** 4 moderate advisories in build-time dependencies (`svgo` via astro, `css-select`, `css-what`). Nothing ships to visitors: the output is static HTML and CSS. They can wait for Dependabot.
   - **Not checked by anyone yet:** the look in a browser (both themes, the toggle, no-JS, 400 px). It's a manual check in the PR.
+
+- **030 (2026-12-12):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `8bca589`, then reviewed. One REVISE round:
+    - the i18n key regex skipped keys with digits (`modes.fastFact1` and others); it now covers them;
+    - the Accurate copy now says AVI gets MP3 audio (`src/clipper/core/ffmpeg/jobs.py:44`).
+  - **The reviewer re-ran the gates:** `npm run check` 0 errors, warnings and hints; build OK; `npm test` 30 pass. The executor's Python gate: clean, 559 passed / 6 skipped.
+  - **Facts checked against the code by the executor:** `clipper.iss` `PrivilegesRequired=lowest` and `MinVersion=10.0.17763`; `VIDEO_EXTENSIONS` in `src/clipper/core/session.py`; the WebM and H.264 codecs in `jobs.py`.
+  - **Astro 7 APIs:** `z` comes from `astro/zod`, because `astro:content` re-exports it as deprecated. Glob-imported images work with `<Image>`.
+  - **Accepted deviations:**
+    - the demo's saved file name is `demo.file`, without the mockup's `clip_` prefix;
+    - the styles for rendered Markdown and for generated keyframe ticks are `:global` inside their own components, because `global.css` belongs to 029.
+  - **Not checked by anyone yet:** the look and the demo in a browser. Owner: `npm run dev`, before the commit.
+
+- **031 (2026-12-12):**
+  - Executed by a dispatched executor (sonnet), then reviewed.
+  - **STOP, then a plan amendment:** on Windows, `QVideoWidget` draws on a native surface that neither `grab()` nor `grabWindow(winId)` sees. Step 3 now composites two layers: `window.grab()`, plus the real frame from `player.widget().videoSink()`. The blank check runs before scaling.
+  - **Desktop grab:** while diagnosing, the executor grabbed a desktop region, which caught the owner's browser. It deleted the file at once. The plan now forbids desktop grabs.
+  - **Gates after the move into the main checkout:**
+    - ruff, format and pyright clean; pytest 559 passed / 6 skipped;
+    - site check 0 errors; `npm test` 33 pass.
+  - **Images:**
+    - the screenshots and the OG images were rendered from an FFmpeg test pattern, so they're for local preview only;
+    - the owner renders the final ones from real footage, in a neutral folder, because the Output file field shows the path (`docs/site-screenshots.md`).
+    - `apple-touch-icon.png` is final.
+  - **README:** the screenshot is an HTML comment until the real shots are committed.
 
 **Considered and left out**
 - **A separate repo for the site:** the owner keeps it in `site/`.

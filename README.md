@@ -2,7 +2,23 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, is built too and comes out with 1.2.
+Free, with no account, no ads and no telemetry. Cut a clip out of a video in seconds, on Windows and Linux.
+
+<!-- screenshot: site/src/assets/screenshots/en/dark/main.png -->
+
+Website and downloads: https://sygnator.github.io/clipper-pro/
+
+## Download
+
+Free, with no account, no ads and no telemetry. FFmpeg is included, so there is nothing else to install.
+
+- [**ClipperPro-win64-setup.exe**](https://github.com/Sygnator/clipper-pro/releases/latest/download/ClipperPro-win64-setup.exe): the installer (Windows, recommended). It installs for your user only, no admin rights needed, and can add **Open in Clipper Pro** to the Explorer menu for video files.
+- [**ClipperPro-win64-portable.zip**](https://github.com/Sygnator/clipper-pro/releases/latest/download/ClipperPro-win64-portable.zip): the portable ZIP. Unzip it anywhere, even to a USB stick, and run `ClipperPro.exe`. Settings, cache and logs stay in that folder.
+- [**ClipperPro-x86_64.AppImage**](https://github.com/Sygnator/clipper-pro/releases/latest/download/ClipperPro-x86_64.AppImage): one file for most Linux distributions. Make it executable and run it.
+
+Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit; or Linux x86_64 with glibc 2.35 or newer (Debian 12, Ubuntu 22.04, Fedora 36, Arch or later) and FUSE 3, or run it with `--appimage-extract-and-run`.
+
+To check a download, compare the file's SHA-256 with `SHA256SUMS` from the same release. All versions and release notes are on [GitHub Releases](https://github.com/Sygnator/clipper-pro/releases).
 
 ## Features
 
@@ -37,22 +53,7 @@ A desktop app for trimming one video at a time with FFmpeg. Open or drop a video
 
 The **Playback** and **Clip** menus show the same keys, and on the timeline Ctrl+wheel zooms and the wheel scrolls.
 
-## Getting started (Windows or Linux)
-
-You need [uv](https://docs.astral.sh/uv/). On Windows: `winget install astral-sh.uv`.
-
-```sh
-uv sync                                         # Python 3.12 + dependencies into .venv
-uv run python scripts/fetch_ffmpeg.py           # pinned FFmpeg 8.1 build into vendor/ffmpeg
-uv run python scripts/translations.py build     # compile the Polish/English UI strings
-uv run python -m clipper                        # start the app
-```
-
-To check the FFmpeg pipeline without a window:
-
-```sh
-uv run python -m clipper --self-test
-```
+## Using Clipper Pro
 
 ### Linux
 
@@ -78,6 +79,25 @@ The entries are per user (`HKCU\Software\Classes`), need no admin rights and poi
 FFmpeg is looked up in `CLIPPER_FFMPEG_DIR`, then `ffmpeg/` next to the app, then `vendor/ffmpeg/bin`, then `PATH`. It must be version 6 or newer. Logs are written to `%LOCALAPPDATA%\ClipperPro\logs` on Windows and `~/.local/state/ClipperPro/logs` on Linux.
 
 ## Development
+
+> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, is built too and comes out with 1.2.
+
+### Running from source
+
+You need [uv](https://docs.astral.sh/uv/). On Windows: `winget install astral-sh.uv`.
+
+```sh
+uv sync                                         # Python 3.12 + dependencies into .venv
+uv run python scripts/fetch_ffmpeg.py           # pinned FFmpeg 8.1 build into vendor/ffmpeg
+uv run python scripts/translations.py build     # compile the Polish/English UI strings
+uv run python -m clipper                        # start the app
+```
+
+To check the FFmpeg pipeline without a window:
+
+```sh
+uv run python -m clipper --self-test
+```
 
 ```sh
 uv run pytest                  # unit, integration (real FFmpeg) and UI tests

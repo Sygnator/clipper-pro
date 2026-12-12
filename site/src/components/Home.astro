@@ -1,36 +1,18 @@
 ---
-import { localeOf, t } from "../i18n";
-import { REPO } from "../lib/downloads";
 import Hero from "./Hero.astro";
-
-const locale = localeOf(Astro.currentLocale);
+import Why from "./Why.astro";
+import Modes from "./Modes.astro";
+import Features from "./Features.astro";
+import Downloads from "./Downloads.astro";
+import Faq from "./Faq.astro";
+import StructuredData from "./StructuredData.astro";
 ---
 
 <Hero />
-
-<section class="band" id="why" aria-labelledby="why-h">
-  <div class="wrap"><h2 id="why-h">{t(locale, "section.why")}</h2></div>
-</section>
-
-<section class="band bg-band" id="modes" aria-labelledby="modes-h">
-  <div class="wrap"><h2 id="modes-h">{t(locale, "section.modes")}</h2></div>
-</section>
-
-<section class="band" id="features" aria-labelledby="feat-h">
-  <div class="wrap"><h2 id="feat-h">{t(locale, "section.features")}</h2></div>
-</section>
-
-<section class="band bg-band" id="gallery" aria-labelledby="gal-h">
-  <div class="wrap"><h2 id="gal-h">{t(locale, "section.gallery")}</h2></div>
-</section>
-
-<section class="band" id="download" aria-labelledby="dl-h">
-  <div class="wrap">
-    <h2 id="dl-h">{t(locale, "section.download")}</h2>
-    <p class="sub"><a href={`${REPO}/releases`}>{t(locale, "footer.releases")}</a></p>
-  </div>
-</section>
-
-<section class="band bg-band" id="faq" aria-labelledby="faq-h">
-  <div class="wrap"><h2 id="faq-h">{t(locale, "section.faq")}</h2></div>
-</section>
+<Why />
+<Modes />
+<Features />
+{/* The gallery (Gallery.astro) returns once the real screenshots exist: docs/site-screenshots.md */}
+<Downloads />
+<Faq />
+<StructuredData />

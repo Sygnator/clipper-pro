@@ -1,0 +1,85 @@
+---
+import { getCollection, render } from "astro:content";
+import { localeOf, t } from "../i18n";
+import FeatureIcon from "./FeatureIcon.astro";
+
+const locale = localeOf(Astro.currentLocale);
+const entries = (await getCollection("features", (entry) => entry.id.startsWith(`${locale}/`))).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const features = await Promise.all(
+  entries.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+);
+---
+
+<section class="band" id="features" aria-labelledby="feat-h">
+  <div class="wrap">
+    <h2 id="feat-h">{t(locale, "section.features")}</h2>
+    <p class="sub">{t(locale, "features.sub")}</p>
+    <div class="feats">
+      {
+        features.map(({ entry, Content }) => (
+          <div class="feat">
+            <FeatureIcon name={entry.data.icon} />
+            <h3>{entry.data.title}</h3>
+            <Content />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .feats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px 48px;
+    margin-top: 56px;
+  }
+  @media (max-width: 900px) {
+    .feats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .feats {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .feat {
+    border-top: 2px solid var(--line);
+    padding-top: 20px;
+  }
+  .feat > :global(svg) {
+    width: 28px;
+    height: 28px;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  /* the bodies are rendered Markdown, so they carry no scope attribute */
+  .feat :global(p) {
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .feat :global(kbd) {
+    display: inline-block;
+    min-width: 1.9em;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--surface);
+    text-align: center;
+    color: var(--ink);
+  }
+  .feat :global(.keys) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--muted);
+    align-items: center;
+  }
+</style>

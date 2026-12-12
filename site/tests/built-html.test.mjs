@@ -64,3 +64,83 @@ test("the main button without JS downloads the Windows installer", () => {
     ),
   );
 });
+
+// Content added by plan 030.
+const DOWNLOAD = "https://github.com/Sygnator/clipper-pro/releases/latest/download/";
+
+for (const [name, lang] of [
+  ["index.html", "en"],
+  ["pl/index.html", "pl"],
+]) {
+  const html = pages.find((page) => page.name === name)?.html ?? "";
+
+  test(`${name}: links the four release files`, () => {
+    for (const file of [
+      "ClipperPro-win64-setup.exe",
+      "ClipperPro-win64-portable.zip",
+      "ClipperPro-x86_64.AppImage",
+      "SHA256SUMS",
+    ]) {
+      assert.ok(html.includes(DOWNLOAD + file), `missing ${file}`);
+    }
+  });
+
+  test(`${name}: has every section`, () => {
+    for (const id of ["demo", "why", "modes", "features", "download", "faq"]) {
+      assert.ok(html.includes(`id="${id}"`), `missing id ${id}`);
+    }
+  });
+
+  test(`${name}: has five FAQ entries`, () => {
+    assert.equal(html.match(/<details[\s>]/g)?.length, 5);
+  });
+
+  test(`${name}: structured data parses and invents nothing`, () => {
+    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(match, "no JSON-LD block");
+    const data = JSON.parse(match[1]);
+    assert.equal(data["@type"], "SoftwareApplication");
+    assert.equal(data.offers.price, "0");
+    assert.equal(data.inLanguage, lang);
+    assert.ok(!("aggregateRating" in data));
+    assert.ok(!("review" in data));
+  });
+
+  test(`${name}: the demo starts in its initial state`, () => {
+    assert.ok(html.includes("00:00:12.500"));
+    assert.ok(html.includes("00:00:41.000"));
+  });
+
+  test(`${name}: is not the mockup`, () => {
+    assert.ok(!html.includes("Mockup"));
+  });
+}
+
+test("the Polish page uses the app's own Polish words", () => {
+  const html = pages.find((page) => page.name === "pl/index.html")?.html ?? "";
+  assert.ok(html.includes("Przytnij"));
+  assert.ok(html.includes("Szybki (bez strat)"));
+});
+
+// Social preview and touch icon (plan 031).
+for (const [name, lang] of [
+  ["index.html", "en"],
+  ["pl/index.html", "pl"],
+]) {
+  const html = pages.find((page) => page.name === name)?.html ?? "";
+
+  test(`${name}: og:image, twitter card and touch icon`, () => {
+    const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? "";
+    assert.match(image, new RegExp(`^https://.+/clipper-pro/og-${lang}\.png$`));
+    assert.ok(html.includes('property="og:image:width" content="1200"'));
+    assert.ok(html.includes('property="og:image:height" content="630"'));
+    assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
+    assert.ok(html.includes('rel="apple-touch-icon" href="/clipper-pro/apple-touch-icon.png"'));
+  });
+}
+
+test("the social images and the touch icon are in the build", () => {
+  for (const file of ["og-en.png", "og-pl.png", "apple-touch-icon.png"]) {
+    assert.ok(existsSync(join(dist, file)), `${file} is missing from dist`);
+  }
+});

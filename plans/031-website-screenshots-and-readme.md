@@ -166,15 +166,22 @@ In the child:
 
 ### Step 3: The three captures
 
-Capture the window from the screen, not with `QWidget.grab()`. A video surface may render outside Qt's widget painting, and `grab()` can then return a black video area. Use `window.screen().grabWindow(window.winId())` and save it as PNG:
+**How to capture (amended 2026-12-12 after a first run).** On Windows with Qt 6, `QVideoWidget` draws its frames on its own native surface. Neither `grab()` nor `screen().grabWindow(window.winId())` sees that surface; both return the drop-hint page in the video area. So capture in two layers:
+1. `image = window.grab().toImage()` (Qt's own rendering of the window: menus, timeline, fields, status bar).
+2. Take the frame the app's player is showing: `sink = window.player.widget().videoSink()` (`widget()` is `QtPlayer`'s public accessor and returns the `QVideoWidget`; if `MainWindow` names the player differently, find it in `main_window.py`), then `frame = sink.videoFrame().toImage()`. If `frame.isNull()`, wait 100 ms and retry, for up to 3 s, then exit non-zero with `no video frame from the player`.
+3. Paint it with `QPainter` on `image`, over the video widget's rectangle (`video.mapTo(window, QPoint(0, 0))`, `video.size()`, both multiplied by `image.devicePixelRatio()`): fill the rectangle black, then draw the frame scaled with `Qt.KeepAspectRatio` and `Qt.SmoothTransformation`, centred. This is how `QVideoWidget` shows it.
+
+This is the real decoded frame from the app's own player, not a fake. **Never grab a region of the desktop** (`grabWindow(0, x, y, w, h)` or a screen capture): it captures whatever covers the window, such as other apps or notifications.
+
+Save the result as PNG:
 - `main.png`: right after Step 2.
 - `zoom.png`:
   - `window.snap_check.setChecked(True)`;
   - `window.timeline.set_zoom(min(4.0, window.timeline.max_zoom), anchor=start)`;
   - wait 1 s, then capture.
-- `settings.png`: `SettingsDialog(settings, menu=None, parent=window)`, `dialog.show()`, wait 0.5 s, then capture **the dialog only**: `dialog.screen().grabWindow(dialog.winId())`. Close it.
+- `settings.png`: `SettingsDialog(settings, menu=None, parent=window)`, `dialog.show()`, wait 0.5 s, then capture **the dialog only**: `dialog.grab()`. It has no video, so no second layer. Close it.
 
-After each capture, check it isn't blank. Take the pixel colours of a 20×20 grid over the video area (the top 55 % of `main.png`, inset 10 %). If fewer than 5 distinct colours, exit with `the video area is blank: the capture missed the video frame`, non-zero.
+After each window capture, and **before any scaling**, check it isn't blank. Take the pixel colours of a 20×20 grid over the video widget's rectangle, inset 10 %. If there are fewer than 5 distinct colours, exit non-zero with `the video area is blank: the capture missed the video frame`. Before scaling matters: smoothing adds colours and can hide a blank area.
 
 If the captures are wider than 1600 px (a high-DPI screen), scale them to 1600 px wide with `Qt.SmoothTransformation`.
 
@@ -277,7 +284,7 @@ Restructure `README.md`. Keep all existing text; this step adds and moves, it do
 ## STOP conditions
 
 Stop and report back (do not improvise) if:
-- The video area is blank in the captures on Windows even with `grabWindow` (report the platform and Qt version). Don't fall back to faking a frame.
+- The player's video sink gives no frame (`videoFrame().toImage()` stays null), or the video area is blank after compositing (report the platform and Qt version). Don't fall back to faking a frame, and never grab a desktop region.
 - Building `MainWindow` needs arguments or calls that differ from the `run_gui` excerpt.
 - `set_zoom`, `snap_check` or `SettingsDialog(settings, menu=None, parent=…)` don't exist as described.
 - The README restructure would require deleting text (other than duplicated headings), or a relative link would break.

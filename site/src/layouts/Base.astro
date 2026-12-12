@@ -2,7 +2,7 @@
 import { getRelativeLocaleUrl } from "astro:i18n";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
-import { localeOf } from "../i18n";
+import { localeOf, t } from "../i18n";
 import { url } from "../lib/url";
 import "../styles/global.css";
 
@@ -18,6 +18,7 @@ const enUrl = new URL(getRelativeLocaleUrl("en"), Astro.site).href;
 const plUrl = new URL(getRelativeLocaleUrl("pl"), Astro.site).href;
 const ogLocale = locale === "pl" ? "pl_PL" : "en_US";
 const ogAlternate = locale === "pl" ? "en_US" : "pl_PL";
+const ogImage = new URL(url(`og-${locale}.png`), Astro.site).href;
 ---
 
 <!doctype html>
@@ -38,9 +39,15 @@ const ogAlternate = locale === "pl" ? "en_US" : "pl_PL";
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={ogLocale} />
     <meta property="og:locale:alternate" content={ogAlternate} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={t(locale, "meta.title")} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111215" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href={url("favicon.svg")} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={url("apple-touch-icon.png")} />
     <link rel="sitemap" href={url("sitemap-index.xml")} />
     <script is:inline>
       try {

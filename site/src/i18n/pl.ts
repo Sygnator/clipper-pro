@@ -11,7 +11,7 @@ export const pl: Record<keyof typeof en, string> = {
   "nav.sections": "Sekcje",
   "theme.toggle": "Przełącz motyw jasny lub ciemny",
   "lang.label": "Język",
-  "hero.title": "Wytnij fragment z dowolnego filmu w kilka sekund.",
+  "hero.title": "Wytnij klip z dowolnego filmu w kilka sekund.",
   "hero.lede":
     "Zaznacz początek i koniec na osi czasu i zapisz. Bezstratnie w kilka sekund albo co do klatki z ponownym kodowaniem. Darmowy i otwarty, na Windows i Linux.",
   "hero.download": "Pobierz na Windows",
@@ -23,8 +23,10 @@ export const pl: Record<keyof typeof en, string> = {
   "section.gallery": "Zobacz, jak działa",
   "section.download": "Pobierz Clipper Pro",
   "section.faq": "Pytania",
-  "footer.licence":
-    "Wolne oprogramowanie na licencji GNU GPL v3 lub nowszej. Uruchamia FFmpeg (wersję GPL) jako osobny program. Aplikacja zawiera wszystkie licencje i ofertę udostępnienia źródeł FFmpeg w folderze licenses.",
+  "footer.licenceBefore": "Wolne oprogramowanie na licencji ",
+  "footer.licenceLink": "GNU GPL v3 lub nowszej",
+  "footer.licenceAfter":
+    ". Uruchamia FFmpeg (wersję GPL) jako osobny program. Aplikacja zawiera wszystkie licencje i ofertę udostępnienia źródeł FFmpeg w folderze licenses.",
   "footer.project": "Projekt",
   "footer.source": "Kod źródłowy",
   "footer.releases": "Wydania",
@@ -33,5 +35,83 @@ export const pl: Record<keyof typeof en, string> = {
   "footer.questions": "Pytania",
   "footer.issues": "Zgłoś problem",
   "footer.name":
-    "„Clipper Pro” i jego logo oznaczają ten projekt i jego oficjalne wydania. GPL obejmuje kod, a nie nazwę: zmodyfikowana wersja musi mieć inną nazwę i logo.",
+    "„Clipper Pro” i jego logo oznaczają ten projekt i jego oficjalne wydania.",
+  "hero.downloadLinux": "Pobierz na Linuksa",
+  "hero.metaLinux": "AppImage dla Linuksa x86_64.",
+  "hero.seeDownloads": "Zobacz wersje do pobrania",
+  "hero.metaOther": "Clipper Pro działa na Windows i Linuksie.",
+  "release.line": "Wersja {version}, wydana {date}.",
+  "demo.label":
+    "Okno Clipper Pro: podgląd filmu, oś czasu ze znacznikami klatek kluczowych i zaznaczonym zakresem oraz pola początku, końca i trybu",
+  "demo.file": "zachod-slonca-w-porcie.mp4",
+  "demo.menu": "Plik,Odtwarzanie,Klip,Pomoc",
+  "demo.play": "Odtwarzaj lub wstrzymaj",
+  "demo.start": "Start:",
+  "demo.end": "Koniec:",
+  "demo.fast": "Szybki (bez strat)",
+  "demo.cut": "Przytnij",
+  "demo.ready": "Gotowe",
+  "demo.copying": "Kopiowanie…",
+  "demo.savedFast": "Zapisano {file}: {len} z {dur}, około {pct}% mniej miejsca, oryginalna jakość.",
+  "demo.hint":
+    "Śmiało, przeciągnij uchwyty. Albo kliknij okno i użyj <kbd>I</kbd>, <kbd>O</kbd>, <kbd>Spacji</kbd> i <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, jak w aplikacji.",
+  "why.text":
+    "Fotografowie i filmowcy nagrywają długie ujęcia, żeby złapać kilka dobrych sekund, a długie ujęcia zapełniają dyski. Clipper Pro wycina potrzebny fragment bez ponownego kodowania, więc klip zachowuje oryginalną jakość z aparatu, a resztę możesz usunąć.",
+  "why.recording": "Nagranie, 2:41",
+  "why.clip": "Twój klip, 0:28,5",
+  "why.recordingSize": "1,9 GB",
+  "why.clipSize": "0,34 GB",
+  "why.aria":
+    "Przykład: nagranie 2 min 41 s o rozmiarze 1,9 GB daje klip 28,5 s o rozmiarze około 0,34 GB",
+  "why.note":
+    "Przykładowe wartości. Klip wycięty bez strat zajmuje mniej więcej taką część miejsca, jaką część nagrania obejmuje.",
+  "modes.sub":
+    "Film zapisany jest jako klatki kluczowe i zmiany pomiędzy nimi. Clipper Pro pokazuje klatki kluczowe na osi czasu, więc z góry widzisz, gdzie zacznie się klip.",
+  "modes.fast": "Szybki",
+  "modes.fastSmall": "kopia bez strat",
+  "modes.fastText":
+    "Bez ponownego kodowania, więc klip zapisuje się w kilka sekund w oryginalnej jakości. Zaczyna się od klatki kluczowej przed Twoim punktem początkowym. Oś czasu zaznacza tę klatkę przerywaną linią, a opcja <b>Przyciągaj początek do klatek kluczowych</b> przesuwa tam uchwyt, więc klip zaczyna się dokładnie tam, gdzie widzisz.",
+  "modes.fastFact1": "Sekundy, nawet przy długich filmach",
+  "modes.fastFact2": "Oryginalna jakość",
+  "modes.accurate": "Dokładny",
+  "modes.accurateSmall": "ponowne kodowanie",
+  "modes.accurateText":
+    "Zaczyna się dokładnie od wybranej klatki. Klip jest kodowany ponownie: H.264 (dźwięk AAC, a w AVI MP3), a dla WebM VP9 i Opus, więc trwa to dłużej.",
+  "modes.accurateFact1": "Początek co do klatki",
+  "modes.accurateFact2": "MP4, MKV, MOV, WebM",
+  "modes.keyframe": "klatka kluczowa",
+  "modes.yourStart": "Twój początek",
+  "features.sub": "Otwórz film, obejrzyj go, zaznacz zakres i zapisz. Bez plików projektu i bez importowania.",
+  "gallery.label": "Zrzuty ekranu",
+  "gallery.prev": "Poprzedni zrzut",
+  "gallery.next": "Następny zrzut",
+  "gallery.placeholder": "Zrzut ekranu wkrótce",
+  "download.sub":
+    "Darmowy, bez konta, reklam i telemetrii. FFmpeg jest w zestawie, więc nie trzeba nic doinstalowywać.",
+  "download.setupOs": "Windows, polecany",
+  "download.setupTitle": "Instalator",
+  "download.setupText":
+    "Instaluje tylko dla Twojego użytkownika, bez uprawnień administratora. Może dodać <b>Otwórz w Clipper Pro</b> do menu Eksploratora dla plików wideo.",
+  "download.setupButton": "Pobierz instalator",
+  "download.portableOs": "Windows",
+  "download.portableTitle": "Wersja przenośna ZIP",
+  "download.portableText":
+    "Rozpakuj w dowolnym miejscu, nawet na pendrive, i uruchom <code>ClipperPro.exe</code>. Ustawienia, pamięć podręczna i logi zostają w tym folderze.",
+  "download.portableButton": "Pobierz ZIP",
+  "download.appimageOs": "Linux",
+  "download.appimageTitle": "AppImage",
+  "download.appimageText":
+    "Jeden plik dla większości dystrybucji. Nadaj mu prawo do uruchamiania i uruchom. W Ustawieniach możesz dodać go do menu aplikacji.",
+  "download.appimageButton": "Pobierz AppImage",
+  "download.reqTitle": "Wymagania",
+  "download.reqWindows": "Windows 10 (wersja 1809 lub nowsza) albo Windows 11, 64-bit.",
+  "download.reqLinux":
+    "Linux x86_64 z glibc 2.35 lub nowszym: Debian 12, Ubuntu 22.04, Fedora 36, Arch i nowsze. FUSE 3 albo uruchomienie z <code>--appimage-extract-and-run</code>.",
+  "download.reqFiles": "Otwiera <code>.mp4 .mov .mkv .avi .webm .m4v</code>.",
+  "download.allVersions": "Wszystkie wersje i informacje o wydaniach",
+  "download.verifyTitle": "Sprawdź pobrany plik",
+  "download.verifyText": "Porównaj SHA-256 pliku z {sums} z tego samego wydania.",
+  "copy.copy": "Kopiuj",
+  "copy.done": "Skopiowano",
+  "copy.failed": "Zaznacz i skopiuj",
 };
