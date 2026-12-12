@@ -56,7 +56,7 @@ uv run python -m clipper --self-test
 
 ### Linux
 
-Download `ClipperPro-<version>-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-*.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. It uses the desktop's own GLib, OpenGL, fontconfig, X11 and sound (PulseAudio or PipeWire) libraries, which every Linux desktop has, and brings the small X11 helper libraries Qt 6 needs. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
+Download `ClipperPro-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-x86_64.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. It uses the desktop's own GLib, OpenGL, fontconfig, X11 and sound (PulseAudio or PipeWire) libraries, which every Linux desktop has, and brings the small X11 helper libraries Qt 6 needs. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
 
 ### Settings
 
@@ -85,7 +85,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run pyright
 ```
 
-- **Windows release:** `uv run python scripts/build_windows.py` compiles the app with Nuitka (MSVC needed) into `dist/ClipperPro/`, bundles FFmpeg and the licences, runs the built app's `--self-test`, and writes `dist/ClipperPro-<version>-win64-portable.zip`. With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed it also writes `dist/ClipperPro-<version>-win64-setup.exe`. A `v*` tag runs the same build in `.github/workflows/release.yml` and publishes both files. Before a release, go through [`docs/release-checklist.md`](docs/release-checklist.md).
+- **Windows release:** `uv run python scripts/build_windows.py` compiles the app with Nuitka (MSVC needed) into `dist/ClipperPro/`, bundles FFmpeg and the licences, runs the built app's `--self-test`, and writes `dist/ClipperPro-win64-portable.zip`. With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed it also writes `dist/ClipperPro-win64-setup.exe`. A `v*` tag runs the same build in `.github/workflows/release.yml` and publishes both files, the Linux AppImage and `SHA256SUMS`. The file names carry no version, so `https://github.com/Sygnator/clipper-pro/releases/latest/download/<file>` always points at the latest stable release. Before a release, go through [`docs/release-checklist.md`](docs/release-checklist.md).
 - **Phases:** the test suite is the contract for every phase. [`TEST_PLAN.md`](TEST_PLAN.md) describes it. Tests for later phases are skipped until `clipper_phase` in `pyproject.toml` is raised.
 - **Translations:** after changing UI strings, run `uv run python scripts/translations.py update`, then translate the new entries in `src/clipper/i18n/clipper_pl.ts`, using Qt Linguist (`uv run pyside6-linguist`) or a text editor.
 - **Design docs:** the decisions behind the design are in [`docs/adr/`](docs/adr), and the domain terms are in [`GLOSSARY.md`](GLOSSARY.md).

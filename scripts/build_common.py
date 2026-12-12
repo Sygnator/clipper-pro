@@ -18,6 +18,12 @@ FFMPEG = REPO_ROOT / "vendor" / "ffmpeg"
 LICENSES = REPO_ROOT / "packaging" / "licenses"
 I18N = REPO_ROOT / "src" / "clipper" / "i18n"
 
+# Release file names carry no version, so .../releases/latest/download/<name> stays a fixed
+# link for the website. The version is in the installer, the exe and Help -> About.
+WINDOWS_PORTABLE_ZIP = "ClipperPro-win64-portable.zip"
+WINDOWS_SETUP_EXE = "ClipperPro-win64-setup.exe"
+LINUX_APPIMAGE = "ClipperPro-x86_64.AppImage"
+
 
 def step(message: str) -> None:
     print(f"\n==> {message}", flush=True)

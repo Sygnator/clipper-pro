@@ -9,7 +9,7 @@
 4. Bundle the small xcb-util libraries Qt's X11 plugin needs, remove libraries that must come
    from the user's system, and record the licences of the system libraries that stay bundled.
 5. Check the glibc ceiling (2.35) and run the app's --self-test from the AppDir.
-6. Pack dist/ClipperPro-<version>-x86_64.AppImage with the pinned appimagetool and runtime.
+6. Pack dist/ClipperPro-x86_64.AppImage with the pinned appimagetool and runtime.
 7. Run --self-test on the AppImage itself.
 
 Needs Ubuntu 22.04 (the glibc baseline) with patchelf, binutils and the Qt runtime libraries
@@ -34,6 +34,7 @@ from build_common import (
     BUILD,
     DIST,
     FFMPEG,
+    LINUX_APPIMAGE,
     REPO_ROOT,
     compile_translations,
     copy_licences,
@@ -236,11 +237,11 @@ def fetch_tool(url: str, sha256: str, name: str) -> Path:
     return target
 
 
-def make_appimage(version: str) -> Path:
+def make_appimage() -> Path:
     appimagetool = fetch_tool(*APPIMAGETOOL)
     runtime = fetch_tool(*RUNTIME)
     DIST.mkdir(exist_ok=True)
-    target = DIST / f"ClipperPro-{version}-x86_64.AppImage"
+    target = DIST / LINUX_APPIMAGE
     step(f"Packing {target.relative_to(REPO_ROOT)}")
     target.unlink(missing_ok=True)
     # The runner has no FUSE, so appimagetool (itself an AppImage) must extract and run.
@@ -268,7 +269,7 @@ def main() -> int:
     record_system_licences()
     check_glibc_ceiling()
     self_test(APP / BINARY_NAME, str(APP / "ffmpeg"))
-    appimage = make_appimage(version)
+    appimage = make_appimage()
     self_test(appimage, f"/usr/lib/{APP_ID}/ffmpeg/", {"APPIMAGE_EXTRACT_AND_RUN": "1"})
     step("Done")
     print(f"   {appimage.relative_to(REPO_ROOT)}  ({appimage.stat().st_size / 2**20:.0f} MB)")

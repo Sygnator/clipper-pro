@@ -4,7 +4,7 @@
 # and Wayland platform plugins, Qt Multimedia, Qt Network and Qt D-Bus need must be found,
 # then --self-test must pass (ADR 0009).
 #
-#     sh scripts/check_appimage_libraries.sh /path/to/ClipperPro-<version>-x86_64.AppImage
+#     sh scripts/check_appimage_libraries.sh /path/to/ClipperPro-x86_64.AppImage
 set -eu
 app="$1"
 work="$(mktemp -d)"
