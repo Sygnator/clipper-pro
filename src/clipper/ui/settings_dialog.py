@@ -1,15 +1,15 @@
-"""The settings dialog: language, theme, default cut mode, thumbnails, Explorer menu.
+"""The settings dialog: language, theme, default cut mode, thumbnails, file-manager menu.
 
-It only edits ``AppSettings`` (and, on Windows, the Explorer registration). Applying a
-change to the running app is ``clipper.ui.apply_settings``'s job; after ``accept()``,
-``changes`` says what to apply.
+It only edits ``AppSettings`` (and the file-manager menu entry: Explorer on Windows, the
+applications menu on Linux). Applying a change to the running app is
+``clipper.ui.apply_settings``'s job; after ``accept()``, ``changes`` says what to apply.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Protocol
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -24,9 +24,8 @@ from PySide6.QtWidgets import (
 )
 
 from clipper.core.session import CutMode
-from clipper.platform import shell_integration_win as shell
+from clipper.platform.integration import IntegrationStatus
 from clipper.platform.settings import AppSettings
-from clipper.ui.explorer_menu import set_registered
 
 log = logging.getLogger(__name__)
 
@@ -40,19 +39,36 @@ class SettingsChanges:
     restart_required: bool
 
 
+class FileManagerMenu(Protocol):
+    """A per-user menu entry for video files that Settings can turn on and off: the Explorer
+    menu on Windows, the applications menu on Linux. Each adapter translates its own text."""
+
+    def status(self) -> IntegrationStatus: ...
+
+    def set_registered(self, wanted: bool) -> None:
+        """Add or remove the entry, then tell the desktop. Raises ``OSError``."""
+        ...
+
+    def check_text(self) -> str: ...
+
+    def stale_text(self) -> str: ...
+
+    def failure_title(self) -> str: ...
+
+    def failure_text(self, error: OSError) -> str: ...
+
+
 class SettingsDialog(QDialog):
     def __init__(
         self,
         settings: AppSettings,
         *,
-        registry: shell.Registry | None,
-        exe: Path,
+        menu: FileManagerMenu | None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.settings = settings
-        self.registry = registry
-        self.exe = exe
+        self.menu = menu
         self.changes = SettingsChanges(
             theme_changed=False, mode_changed=False, restart_required=False
         )
@@ -91,25 +107,18 @@ class SettingsDialog(QDialog):
         form.addRow(self.tr("Default cut mode:"), self.mode_combo)
         form.addRow(self.thumbnails_check)
 
-        self.explorer_check: QCheckBox | None = None
+        self.menu_check: QCheckBox | None = None
         self._was_registered = False
-        if registry is not None:
-            current = shell.status(registry, exe)
-            self._was_registered = current is shell.IntegrationStatus.REGISTERED
-            self.explorer_check = QCheckBox(
-                self.tr("Add “Open in Clipper Pro” to the Explorer menu for video files")
-            )
-            self.explorer_check.setObjectName("explorerIntegrationCheck")
-            self.explorer_check.setChecked(self._was_registered)
-            form.addRow(self.explorer_check)
-            if current is shell.IntegrationStatus.STALE:  # moved, or another copy registered
-                stale = QLabel(
-                    self.tr(
-                        "The Explorer menu opens another copy of Clipper Pro. "
-                        "Tick this to use this copy instead."
-                    )
-                )
-                stale.setObjectName("explorerStaleNote")
+        if menu is not None:
+            current = menu.status()
+            self._was_registered = current is IntegrationStatus.REGISTERED
+            self.menu_check = QCheckBox(menu.check_text())
+            self.menu_check.setObjectName("menuIntegrationCheck")
+            self.menu_check.setChecked(self._was_registered)
+            form.addRow(self.menu_check)
+            if current is IntegrationStatus.STALE:  # moved, or another copy registered
+                stale = QLabel(menu.stale_text())
+                stale.setObjectName("menuStaleNote")
                 stale.setWordWrap(True)
                 form.addRow(stale)
 
@@ -153,21 +162,17 @@ class SettingsDialog(QDialog):
                 self.tr("The settings could not be saved to {path}.").format(path=s.path),
             )
         self.changes = SettingsChanges(theme_changed, mode_changed, restart)
-        self._apply_explorer_integration()
+        self._apply_menu_integration()
         super().accept()
 
-    def _apply_explorer_integration(self) -> None:
-        if self.registry is None or self.explorer_check is None:
+    def _apply_menu_integration(self) -> None:
+        if self.menu is None or self.menu_check is None:
             return
-        wanted = self.explorer_check.isChecked()
+        wanted = self.menu_check.isChecked()
         if wanted == self._was_registered:
             return
         try:
-            set_registered(self.registry, wanted, self.exe)
+            self.menu.set_registered(wanted)
         except OSError as exc:
-            log.warning("could not change the Explorer integration: %s", exc)
-            QMessageBox.warning(
-                self,
-                self.tr("Explorer menu"),
-                self.tr("Could not change the Explorer menu:\n{error}").format(error=exc),
-            )
+            log.warning("could not change the file-manager menu: %s", exc)
+            QMessageBox.warning(self, self.menu.failure_title(), self.menu.failure_text(exc))

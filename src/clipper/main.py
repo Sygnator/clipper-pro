@@ -15,7 +15,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from clipper import APP_NAME, __version__
+from clipper import APP_ID, APP_NAME, __version__
 from clipper.core.ffmpeg.locate import Located, candidate_dirs, locate
 from clipper.platform.paths import data_dirs, resolve_app_dir
 
@@ -42,9 +42,25 @@ def executable_path() -> Path:
     return Path(sys.argv[0] if is_frozen() else sys.executable).resolve()
 
 
+def launcher_path() -> Path:
+    """What the user starts: the .AppImage file when running from one, else the executable.
+
+    Inside an AppImage the executable lives under a temporary mount point (``APPDIR``) that
+    disappears when the app exits, so restarting and the applications-menu entry must name
+    the ``APPIMAGE`` file instead. The variables are only trusted when this executable is
+    really inside ``APPDIR``: a child of another AppImage inherits them.
+    """
+    exe = executable_path()
+    appimage, appdir = os.environ.get("APPIMAGE"), os.environ.get("APPDIR")
+    if is_frozen() and sys.platform.startswith("linux") and appimage and appdir:
+        if exe.is_relative_to(Path(appdir).resolve()):
+            return Path(appimage)
+    return exe
+
+
 def relaunch_command() -> tuple[str, list[str]]:
     if is_frozen():
-        return str(executable_path()), []
+        return str(launcher_path()), []
     return sys.executable, ["-m", "clipper"]
 
 
@@ -128,7 +144,7 @@ def user_name() -> str:
 def run_gui(files: list[Path]) -> int:
     started = time.monotonic()
     from PySide6.QtCore import QProcess, QTimer, QUrl
-    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtGui import QDesktopServices, QIcon
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from clipper.core.cache import DiskCache
@@ -137,9 +153,10 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.session import Session
+    from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
-    from clipper.platform.reveal import reveal_command
+    from clipper.platform.reveal import reveal
     from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
         LaunchChooser,
@@ -151,16 +168,22 @@ def run_gui(files: list[Path]) -> int:
     from clipper.player.qt_player import QtPlayer
     from clipper.ui import i18n
     from clipper.ui.about_dialog import AboutDialog
+    from clipper.ui.applications_menu import ApplicationsMenu
     from clipper.ui.apply_settings import apply_changes, confirm_restart
     from clipper.ui.dialogs import QtDialogs
+    from clipper.ui.explorer_menu import ExplorerMenu
     from clipper.ui.main_window import MainWindow
-    from clipper.ui.settings_dialog import SettingsDialog
+    from clipper.ui.settings_dialog import FileManagerMenu, SettingsDialog
     from clipper.ui.theme import ThemeMode, apply_theme
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("ClipperPro")
     app.setApplicationVersion(__version__)
+    app.setDesktopFileName(APP_ID)  # ties the window to APP_ID.desktop on Wayland
+    icon = app_dir() / f"{APP_ID}.png"  # only the Linux build ships it; Windows uses the exe's
+    if icon.is_file():
+        app.setWindowIcon(QIcon(str(icon)))
 
     # A second launch (Explorer starts one per selected file) hands its files to the
     # window that is already open, before doing any slow start-up work.
@@ -219,14 +242,19 @@ def run_gui(files: list[Path]) -> int:
 
     sys.excepthook = ErrorReporter(show_error)
 
-    # Registering the interpreter in dev would point Explorer at python.exe.
-    registry = shell.WinRegistry() if sys.platform == "win32" and is_frozen() else None
-    exe = executable_path()
+    exe = launcher_path()
+    # Registering the interpreter in dev would point the menu at python.
+    menu: FileManagerMenu | None = None
+    if is_frozen() and sys.platform == "win32":
+        menu = ExplorerMenu(shell.WinRegistry(), exe)
+    elif is_frozen() and sys.platform.startswith("linux"):
+        home = desktop_entry_linux.data_home(os.environ, Path.home())
+        menu = ApplicationsMenu(home, exe, app_dir() / f"{APP_ID}.png")
     restart = False
 
     def open_settings() -> None:
         nonlocal restart
-        dialog = SettingsDialog(settings, registry=registry, exe=exe, parent=window)
+        dialog = SettingsDialog(settings, menu=menu, parent=window)
         accepted = dialog.exec()
         dialog.deleteLater()
         if accepted and apply_changes(
@@ -253,11 +281,10 @@ def run_gui(files: list[Path]) -> int:
     )
 
     def show_in_folder(path: Path) -> None:
-        command = reveal_command(path) if path.exists() else None
-        if command is not None:
-            QProcess.startDetached(*command)
-        else:  # no file manager command here, or the clip was moved: open the folder
+        def open_folder() -> None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+        reveal(path, open_folder)
 
     window.show_in_folder_requested.connect(show_in_folder)
 

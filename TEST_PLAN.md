@@ -215,6 +215,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Registry protocol:** `get_value(key, name)`, `set_value(key, name, value)`, `delete_tree(key)`. Keys are relative to HKCU, and the name `""` is the default value.
   - **Real adapter:** `WinRegistry(prefix="")`.
   - **`register` rewrites everything** for the given exe (so it repairs a moved exe), and `unregister` removes only Clipper Pro's keys. `notify_shell()` tells Explorer that associations changed.
+  - `IntegrationStatus` lives in `platform/integration.py` (importable from `shell_integration_win` too).
+- **`desktop_entry_linux`** (Phase 6; importable on every OS): `MIME_TYPES`, `data_home(env, home)`, `entry_file(data_home)`, `icon_file(data_home)`, `exec_value(program)`, `entry_text(program)` (the AppImage's own `.desktop` file is `entry_text("ClipperPro")`), `install(data_home, program, icon)`, `uninstall(data_home)`, `status(data_home, program) -> IntegrationStatus` and `refresh_menus(data_home)`.
 - **`single_instance`** (Phase 4):
   - **`server_name(user)`:** returns `ClipperPro-<hash>`.
   - **`SingleInstance(name)`:** has a `files_received(list)` signal and the methods `try_become_primary()`, `send_to_primary(paths, timeout_ms=2000) -> bool` and `close()`.
@@ -222,6 +224,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **Protocol:** one JSON line `{"open": [paths], "launched": t}`, answered with one byte. `t` is the sender's process start time (`process_start_time()`, from the OS), and the primary emits `launch_received(paths, t)` next to `files_received(paths)`.
   - **`LaunchChooser(burst_seconds=1.0).accept(t) -> bool`:** whether a launch replaces the file on screen. Explorer starts one launch per selected file, the right-clicked one first, and they reach the window in any order. Within a burst the earliest launch wins; a launch more than `burst_seconds` after the shown one starts a new burst. The window uses it for its own file and for every forwarded launch. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
   - **`forward_or_become_primary(paths, timeout_ms)`** is what a launch uses: like `send_to_primary`, but while it waits it keeps trying the lock. A primary that is closing (still locked, no longer listening) is taken over: it returns `False` with `is_primary` set. The app waits up to 20 s, because the primary only answers once its start-up has finished.
+- **`reveal`** (Phase 5–6): `reveal_command(path, platform)` is Explorer's `/select,` on Windows and `None` elsewhere. On Linux `reveal_in_file_manager(path, on_failure, call=None)` sends `org.freedesktop.FileManager1.ShowItems([file URI], "")` on the session bus; `on_failure` runs once when there's no bus or the call fails, and the window then opens the folder.
 
 ### 5.5 `clipper.ui.*`
 - **`main_window.MainWindow(*, session, player, runner, prober, dialogs, tools)`.** It takes no other dependencies, and every modal or slow collaborator is injected:
@@ -247,10 +250,11 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - Thumbnails: it requests tiles only for the visible part, at times `i · duration / 2^k` (so they're shared between zoom levels), and calls `cancel_pending()` when the visible set changes.
 - **`i18n`:** has `load_translator(language, directory=None) -> QTranslator | None` and `language_for_locale(name)`. Polish locales map to `pl` and every other locale to `en`. The catalogues are `src/clipper/i18n/clipper_{pl,en}.ts`.
 - **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always draws with Fusion (Fusion itself, or a `QProxyStyle` whose `baseStyle()` is Fusion), and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
-- **`settings_dialog.SettingsDialog(settings, registry, exe)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `explorerIntegrationCheck`, which is hidden when `registry` is `None`. After `accept()`, `restart_required` is set.
+- **`settings_dialog.SettingsDialog(settings, *, menu)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `menuIntegrationCheck`, which is hidden when `menu` is `None` (`ExplorerMenu(registry, exe)` on Windows, `ApplicationsMenu(data_home, program, icon)` on Linux; the app passes one only in the built app). After `accept()`, `restart_required` is set.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
   - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.
+  - **Phase 6:** `launcher_path()` is the `APPIMAGE` file when the executable runs inside that AppImage's `APPDIR`, else the executable. Restarts and the applications-menu entry use it; `app_dir()` keeps using the executable.
 
 ## 6. Requirement catalogue
 
@@ -283,6 +287,9 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F23 | Settings persisted in an INI file; portable mode when `settings.ini` sits next to the exe | BP §7.3 | 5 | auto |
 | F24 | Folder build with bundled FFmpeg and licences; `--self-test` passes on the built app | BP §7.4 | 1–4 | auto |
 | F25 | Linux: XDG paths and a `.desktop` file with video MIME types | BP §7.4 | 6 | auto |
+| F26 | Linux: "Show in folder" selects the clip through the freedesktop FileManager1 D-Bus interface, else opens the folder | BP §7.4 | 6 | auto |
+| F27 | Linux: an applications-menu entry ("Open with" for video types) from Settings, per user, reversible, naming the .AppImage file | BP §7.4, §7.5 | 6 | auto |
+| F28 | Linux: an AppImage built on the glibc 2.35 baseline with bundled FFmpeg and licences; `--self-test` passes on it, also on Debian 12 and Arch, and it opens a window | BP §7.4 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |
@@ -307,6 +314,7 @@ Sources: BP = `BLUEPRINT.md`, RP = `REBUILD_PLAN.md`.
 
 - **A8 (console windows):** the flash is visible only in the frozen, windowed build on a real desktop. It's scripted, and run by hand on every release candidate: `scripts/check_console_flash.py` watches for new console windows while a control run (which must be caught), the built app's `--self-test` and its GUI opening a video with thumbnails on run. It needs a real desktop session, so it isn't part of CI. If a flash ever appears, the fix is `CREATE_NO_WINDOW` through `QProcess.setCreateProcessArgumentsModifier`. At that point, add a unit test that asserts the flag is set.
 - **N3:** visual and environment checks from `REBUILD_PLAN.md` §7, run with `docs/release-checklist.md`.
+- **Linux desktop checks:** the menu entry in a real desktop, the Dolphin selection and Wayland versus X11 are manual, in `docs/release-checklist.md` "Linux".
 - **Playback quality of `QtPlayer`:** UI tests use `FakePlayer`. The real adapter's seek and frame-step accuracy is measured in Phase 2 (`REBUILD_PLAN.md` §9). If it misses by more than one frame, a libmpv adapter replaces it behind the same protocol.
 
 ## 8. Rules for changing the suite

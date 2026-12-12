@@ -20,35 +20,32 @@ import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
-import tempfile
-import tomllib
 import zipfile
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-BUILD = REPO_ROOT / "build"
-DIST = REPO_ROOT / "dist"
+from build_common import (
+    BUILD,
+    DIST,
+    FFMPEG,
+    REPO_ROOT,
+    compile_translations,
+    copy_licences,
+    nuitka_command,
+    project_version,
+    render_icon,
+    run,
+    self_test,
+    step,
+)
+
 APP = DIST / "ClipperPro"
 EXE_NAME = "ClipperPro.exe"
 NUITKA_OUT = BUILD / "nuitka"
 NUITKA_DIST = NUITKA_OUT / "ClipperPro.dist"
 ICON = BUILD / "icon" / "clipper.ico"
-FFMPEG = REPO_ROOT / "vendor" / "ffmpeg"
-LICENSES = REPO_ROOT / "packaging" / "licenses"
 ISS = REPO_ROOT / "packaging" / "windows" / "clipper.iss"
-I18N = REPO_ROOT / "src" / "clipper" / "i18n"
 TIMESTAMP_URL = "http://timestamp.digicert.com"
-
-
-def step(message: str) -> None:
-    print(f"\n==> {message}", flush=True)
-
-
-def project_version() -> str:
-    with (REPO_ROOT / "pyproject.toml").open("rb") as f:
-        return tomllib.load(f)["project"]["version"]
 
 
 def windows_version(version: str) -> str:
@@ -57,67 +54,11 @@ def windows_version(version: str) -> str:
     return ".".join(str(n) for n in [*numbers, 0, 0, 0][:4])
 
 
-def run(argv: list[str | Path], **kwargs: object) -> None:
-    print("   " + " ".join(f'"{a}"' if " " in str(a) else str(a) for a in argv), flush=True)
-    subprocess.run([str(a) for a in argv], check=True, **kwargs)  # type: ignore[arg-type]
-
-
 # ---------------------------------------------------------------------- 1. inputs
-def compile_translations() -> None:
-    step("Compiling translations")
-    run([sys.executable, REPO_ROOT / "scripts" / "translations.py", "build"])
-
-
 def draw_icon(target: Path) -> None:
-    """The app icon: a play button above a timeline with in/out handles, in the accent blue."""
+    """The app icon (build_common.render_icon) packed into an ICO."""
     step(f"Drawing the icon into {target.relative_to(REPO_ROOT)}")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
-    from PySide6.QtGui import (
-        QColor,
-        QGuiApplication,
-        QImage,
-        QLinearGradient,
-        QPainter,
-        QPolygonF,
-    )
-
-    _app = QGuiApplication.instance() or QGuiApplication([])
-    images: list[tuple[int, bytes]] = []
-    for size in (16, 24, 32, 48, 64, 128, 256):
-        image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(Qt.GlobalColor.transparent)
-        p = QPainter(image)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        s = float(size)
-        gradient = QLinearGradient(0, 0, 0, s)
-        gradient.setColorAt(0, QColor("#4f97ff"))
-        gradient.setColorAt(1, QColor("#1f5fd6"))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(gradient)
-        p.drawRoundedRect(QRectF(s * 0.04, s * 0.04, s * 0.92, s * 0.92), s * 0.2, s * 0.2)
-        p.setBrush(QColor("white"))
-        p.drawPolygon(
-            QPolygonF(
-                [
-                    QPointF(s * 0.38, s * 0.18),
-                    QPointF(s * 0.38, s * 0.54),
-                    QPointF(s * 0.68, s * 0.36),
-                ]
-            )
-        )
-        p.setBrush(QColor(255, 255, 255, 110))
-        p.drawRoundedRect(QRectF(s * 0.14, s * 0.68, s * 0.72, s * 0.12), s * 0.04, s * 0.04)
-        p.setBrush(QColor("white"))
-        p.drawRect(QRectF(s * 0.30, s * 0.68, s * 0.40, s * 0.12))
-        for x in (0.27, 0.67):
-            p.drawRoundedRect(QRectF(s * x, s * 0.62, s * 0.06, s * 0.24), s * 0.02, s * 0.02)
-        p.end()
-        data = QByteArray()
-        buffer = QBuffer(data)
-        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-        image.save(buffer, "PNG")
-        images.append((size, bytes(data.data())))
+    images = render_icon((16, 24, 32, 48, 64, 128, 256))
 
     # An ICO file is a directory of PNG images (Vista and later read them).
     header = struct.pack("<HHH", 0, 1, len(images))
@@ -136,37 +77,16 @@ def draw_icon(target: Path) -> None:
 def compile_app(version: str) -> None:
     step("Compiling with Nuitka (this takes a while)")
     numeric = windows_version(version)
-    data_files = [f"--include-data-files={qm}=clipper/i18n/{qm.name}" for qm in I18N.glob("*.qm")]
-    version_file = BUILD / "VERSION"  # read by clipper/__init__.py; Nuitka can't map
-    version_file.write_text(version, encoding="utf-8")  # an editable install's metadata
-    data_files.append(f"--include-data-files={version_file}=clipper/VERSION")
-    # Nuitka leaves Qt's translations out; the standard dialogs need these two.
-    import PySide6
-
-    qt_translations = Path(PySide6.__file__).parent / "translations"
-    for language in ("pl", "en"):
-        qm = qt_translations / f"qtbase_{language}.qm"
-        data_files.append(f"--include-data-files={qm}=PySide6/translations/{qm.name}")
-    run([
-        sys.executable, "-m", "nuitka",
-        "--mode=standalone",
-        "--enable-plugin=pyside6",
-        "--include-qt-plugins=multimedia",
+    options = [
         "--windows-console-mode=disable",
         f"--windows-icon-from-ico={ICON}",
-        *data_files,
         "--company-name=Clipper Pro",
         "--product-name=Clipper Pro",
         "--file-description=Clipper Pro video trimmer",
         f"--file-version={numeric}",
         f"--product-version={numeric}",
-        "--assume-yes-for-downloads",
-        f"--output-dir={NUITKA_OUT}",
-        "--output-folder-name=ClipperPro.dist",
-        f"--output-filename={EXE_NAME}",
-        f"--report={NUITKA_OUT / 'report.xml'}",
-        REPO_ROOT / "packaging" / "ClipperPro.py",
-    ])  # fmt: skip
+    ]
+    run(nuitka_command(version, NUITKA_OUT, EXE_NAME, options))
 
 
 # ---------------------------------------------------------------------- 3. assemble
@@ -180,28 +100,9 @@ def assemble() -> None:
         shutil.rmtree(APP)
     shutil.copytree(NUITKA_DIST, APP)
     shutil.copytree(FFMPEG / "bin", APP / "ffmpeg")
-    shutil.copytree(LICENSES, APP / "licenses")
-    shutil.copy2(FFMPEG / "LICENSE.txt", APP / "licenses" / "FFmpeg-LICENSE.txt")
-    shutil.copy2(FFMPEG / "BUILD.txt", APP / "licenses" / "FFmpeg-BUILD.txt")
+    copy_licences(APP)
     if (APP / "settings.ini").exists():  # only the portable ZIP may carry the marker
         sys.exit("settings.ini must not be in the folder build")
-
-
-# ---------------------------------------------------------------------- 4. verify
-def self_test() -> None:
-    step("Running the built app's --self-test")
-    env = {k: v for k, v in os.environ.items() if k != "CLIPPER_FFMPEG_DIR"}
-    with tempfile.TemporaryDirectory() as cwd:
-        proc = subprocess.run(
-            [str(APP / EXE_NAME), "--self-test"],
-            capture_output=True, env=env, cwd=cwd, timeout=300, stdin=subprocess.DEVNULL,
-        )  # fmt: skip
-    output = (proc.stdout + proc.stderr).decode("utf-8", "replace").strip()
-    print("\n".join("   " + line for line in output.splitlines()))
-    if proc.returncode != 0:
-        sys.exit(f"self-test failed with exit code {proc.returncode}")
-    if str(APP / "ffmpeg") not in output:
-        sys.exit("self-test did not use the bundled FFmpeg")
 
 
 # ---------------------------------------------------------------------- 5. sign
@@ -279,7 +180,7 @@ def main() -> int:
     if not args.skip_compile:
         compile_app(version)
     assemble()
-    self_test()
+    self_test(APP / EXE_NAME, str(APP / "ffmpeg"))
     if args.sign_pfx:
         sign([APP / EXE_NAME], args.sign_pfx)
     artifacts = [make_zip(version)]

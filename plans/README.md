@@ -323,3 +323,106 @@ Plans for issues on the board. The issue owns the status; this table keeps the h
     - `AboutDialog` takes the `Readiness` and words the version itself. The " (unsupported)" suffix is now translated (`{version} (nieobsługiwana)`), so core holds no user-facing text;
     - the self-test refusal names `MIN_MAJOR_VERSION` instead of a literal "6.0";
     - gate: pytest 526 passed / 5 skipped, with a new About test for an unsupported FFmpeg.
+
+## Linux AppImage, 1.2.0 (2026-11-09)
+
+Written by the `/improve` skill (`plan`) for issue #7 against commit `56c328b`. Owner's decisions:
+- **glibc baseline 2.35:** the AppImage is built on the `ubuntu-22.04` runner. Targets: Debian 12+ (the owner's KDE Plasma machine), Arch (a friend) and a lightweight Debian-based distro on a spare machine. If that machine's `ldd --version` is below 2.35, the baseline goes back to the owner (for example, a Debian 11 container).
+- **File manager:** only a `.desktop` file, no Dolphin/Nautilus context actions. An AppImage's own `.desktop` is invisible to the desktop until it is installed, so a **Settings check on Linux** writes `~/.local/share/applications/clipper-pro.desktop` (the Explorer check's counterpart). The Explorer check doesn't show on Linux.
+- **Show in folder** selects the clip through the freedesktop FileManager1 D-Bus interface, falling back to opening the folder.
+- **Manual checks** run in WSL2 + WSLg (no distro is installed yet: `wsl --install -d Debian`) and on the owner's Debian.
+
+Found while planning: the pinned FFmpeg tag `autobuild-2026-10-22-13-06` has already been deleted by BtbN. CI passes only from the Actions cache. BtbN keeps month-end autobuilds, so plan 025 re-pins to one.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [025](025-repin-ffmpeg-month-end.md) | The pinned FFmpeg build is a month-end BtbN autobuild that stays downloadable | #7 | P1 | S | — | DONE |
+| [026](026-linux-runtime.md) | On Linux the app restarts the AppImage, shows its icon, and selects a finished clip in the file manager | #7 | P1 | M | — | DONE |
+| [027](027-linux-applications-menu.md) | A Settings check adds Clipper Pro to the Linux applications menu and "Open with" | #7 | P1 | M | 026 | DONE |
+| [028](028-appimage-build-and-release.md) | A tag builds, tests and publishes a Linux AppImage next to the Windows build | #7 | P1 | L | 025, 026, 027 | DONE |
+
+**Dependency notes**
+- 026 raises `clipper_phase` to `"6"` at the *start* of Phase 6, not at its end as `TEST_PLAN.md` §3 says, so the Linux tests run while the phase is built. It also adds `packaging/linux/clipper.desktop`, `APP_ID`, `launcher_path()` and the requirement IDs F26/F27.
+- 027 generates the same `.desktop` text in code (a test compares it with the packaged file byte for byte) and writes `launcher_path()` into `Exec=`.
+- 027 replaces `SettingsDialog(settings, registry=, exe=)` with `SettingsDialog(settings, menu=)`: one `FileManagerMenu` interface with an Explorer and an applications-menu adapter. Four translated strings move from the `SettingsDialog` context to `Explorer`.
+- 028 needs 025 (a cold FFmpeg download on the new runner), 026 (icon file name, phase 6) and 027 (the Settings check that makes "Open with" work). Its real verification is a `release.yml` dry run (`workflow_dispatch`) after the owner pushes the branch.
+- 026 and 027 both edit `main.py`, and 027 runs `scripts/translations.py update`; run them in sequence, never in parallel worktrees.
+
+**Considered and left out**
+- **Linux `process_start_time()`** (from `/proc/self/stat`): not needed. `Exec=… %F` makes a multi-select one launch with every file, so no burst of launches has to be ordered.
+- **Socket cleanup in `single_instance.py`** (REBUILD_PLAN Phase 6): already done (`QLocalServer.removeServer` before `listen`), and the forwarding tests pass on `ubuntu-latest` in CI.
+- **CI tests on `ubuntu-22.04`:** tests stay on `ubuntu-latest`; only the build needs the old baseline, and 028 runs the built AppImage's packaging tests there.
+- **Portable mode in the AppImage** (`<name>.AppImage.home` / `.config`): the app dir is read-only; settings use XDG folders. Can be an issue later if users ask.
+- **A `--register-menu` CLI flag for Linux:** there is no installer to call it.
+- **Mirroring the FFmpeg archive into this repo's releases:** month-end pins last about two years; revisit only if BtbN changes its retention.
+- **Flatpak, `.deb`, AppImage update information:** out of scope for 1.2.0 (ADR 0009 will list them as considered options).
+- **Version 1.2.0, its release notes and the tag:** a separate release plan after 025–028 and their manual checks, as 018 was for 1.1.0.
+
+**Execution notes**
+- **025 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Both hunks trace to plan steps, and there were no deviations.
+  - The old pin really was gone: the unchanged `fetch_ffmpeg.py` failed with HTTP 404 in the fresh worktree.
+  - The new pin downloaded cold and its SHA-256 matched. `vendor/ffmpeg/BUILD.txt` names `autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-win64-gpl-shared-8.1.zip`.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pytest 526 passed / 5 skipped (the same as `master` at phase 5), and `--self-test` OK against the worktree's FFmpeg, with library isolation OK. The executor reported pyright at 0 errors.
+  - The Linux asset is checked only against its GitHub digest so far. The first CI run after the push downloads it, because the cache key changes.
+- **026 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree, then reviewed. Every hunk traces to a plan step.
+  - The first dispatch stopped correctly: its worktree had been created from `master` (`56c328b`), not the feature branch. The retry fast-forwarded its worktree to `6796cb2` first. Executors on this branch need that step until the worktree is created from the branch itself.
+  - Baselines: phase 5 gave 526 passed / 5 skipped. `--phase 6` gave exactly one failure (`test_linux_desktop_entry.py`), as the plan expected.
+  - Deviation, accepted: the one-line `reveal.py` docstring exceeded 100 columns, so it is a summary line plus a second line.
+  - `message.arguments()` came back as `[["file:///…"], ""]`, so PySide6 passes the URI list through as a list of strings. Whether it goes out on the bus as `as` is still a manual check on Linux.
+  - `packaging/linux/clipper.desktop` is 457 bytes, LF only, with a final newline.
+  - The reviewer re-ran the gate in the worktree:
+    - ruff and format clean, pyright 0 errors, `--self-test` OK;
+    - pytest 534 passed / 3 skipped: 526, plus 6 new, plus 2 phase-6 tests no longer skipped (`test_linux_desktop_entry.py`, and `test_paths.py::test_installed_dirs_on_linux_follow_xdg`, which the plan didn't mention);
+    - the 3 remaining skips are the two packaging tests and the POSIX-only fake-ffprobe test.
+  - Still for the owner, on Linux once 028 builds the AppImage: Dolphin selects the clip, Restart reopens the AppImage, and the window shows the icon.
+- **027 (2026-11-09):**
+  - Executed by a dispatched executor in a worktree (fast-forwarded to `9d1887f` first), then reviewed. Every hunk traces to a plan step.
+  - **One revision round:**
+    - the two new `TEST_PLAN.md` §5.4 lines had been inserted inside the `shell_integration_win` block, which detached its `register rewrites everything` sub-bullet;
+    - the settings dialog's docstring had an awkward line break;
+    - `test_settings_dialog.py` had module-level `require(..., phase=6)` calls that would skip the whole phase-5 module below phase 6. They now sit in the `linux_menu` fixture, and the two Linux tests carry `phase(6)`. With `--phase 5`, 11 pass and only those 2 skip.
+  - **Deviations, accepted:**
+    - `test_install_without_an_icon_still_writes_the_entry` covers both cases (no icon, missing icon file) in one loop;
+    - the Linux dialog tests use a `linux_menu` fixture;
+    - `main.py` imports `desktop_entry_linux` on its own line (isort).
+  - The `.ts` diff holds only the eight named strings: four moved to the `Explorer` context and four new in `ApplicationsMenu`, plus location churn. No `type="unfinished"` is left.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 552 passed / 3 skipped (534 + 18, as planned), `--self-test` OK. Every registry assertion in `test_settings_dialog.py` is unchanged.
+  - Note for review: on Windows the unit tests pass a `Path("/opt/…")`, which `str()` turns into `\opt\…`. `exec_value` then quotes and escapes it, and `status` does the same, so the tests stay consistent. The exact strings are pinned by the `exec_value` table test.
+- **028 (2026-11-09), local part:**
+  - Executed by a dispatched executor in a worktree at `47501bd`, then reviewed. Every hunk traces to a plan step.
+  - Step 6 (the Python fallback) was skipped because it depends on the dry run.
+  - **One revision round:** `record_system_licences` ran `dpkg -S` on the bundled copy's path under `build/AppDir`, which dpkg doesn't know. Every lookup would have failed silently, leaving a header-only `bundled-system-libraries.txt`. It now looks the library up by file name (`dpkg -S "*/<name>"`). The plan's wording ("dpkg -S <realpath>") was the advisor's error.
+  - **Deviations, accepted:**
+    - the ICO comparison set `REPO_ROOT` to the temp folder, because `draw_icon` prints a path relative to the repo. The bytes were identical;
+    - the glibc test's `check_glibc` import has a pyright ignore, since `scripts/` isn't on pyright's path;
+    - the window test writes stderr to a file, not a pipe;
+    - the container steps pass the file name through an `APPIMAGE` env var rather than interpolating `${{ }}` into the shell.
+  - The reviewer re-ran the gate in the worktree: ruff and format clean, pyright 0 errors, pytest 552 passed / 6 skipped (the 3 new Linux-only tests skip on Windows), `--self-test` OK.
+  - `build_linux.py` on Windows exits with the "run it on Linux" message.
+  - New files are LF with no BOM.
+  - **Still open:**
+    - the `release.yml` dry run on `feature/7-linux-appimage`, which is the plan's real test. Untested until then: Nuitka on uv's Python, the prune list, the dpkg lookup, appimagetool, Xvfb and the containers;
+    - the Wayland plugin note (maintenance notes);
+    - the owner's manual Linux checklist.
+- **028 (2026-11-10), CI dry runs:** five `release.yml` runs on `feature/7-linux-appimage`. Each fix went through an executor and review; owner decisions are marked.
+  1. **`42669796087`:** Nuitka couldn't find Qt's `qtbase_*.qm`, because the Linux wheel keeps them in `PySide6/Qt/translations`. `build_common.nuitka_data_files` now looks in both folders (`6353955`).
+  2. **`42673498855`:** the build, glibc check, both self-tests and the window test under Xvfb passed. `test_appimage_layout` failed on AppRun's own "No LD_LIBRARY_PATH" comment; it now checks only command lines (`0fe2968`).
+  3. **`42675690342`:** the Debian 12 container lacked `libglib-2.0.so.0`. **Owner:** GLib comes from the system. It was added to `HOST_LIBRARIES`, the container lists, ADR 0009 and the README (`95dd3b4`).
+  4. **`42822623970`:** the Debian 12 container lacked `libpulse.so.0`.
+     - Instead of fixing one library per run, the reviewer read the `DT_NEEDED` entries of the PySide6 6.8.3 Linux wheels. Nuitka bundles none of Qt's system dependencies.
+     - **Owner:** bundle only the xcb-util libraries that Qt 6's X11 plugin needs (`libxcb-cursor`, `icccm`, `image`, `keysyms`, `render-util`, `util`, `xkbcommon-x11`). They go next to `libQt6XcbQpa.so.6` with an `$ORIGIN` rpath. Everything else (PulseAudio, D-Bus, Kerberos, Wayland, GLib, GL, X11/xcb core) comes from the system.
+     - The containers install a desktop's libraries, minus xcb-util, and run `scripts/check_appimage_libraries.sh`. It runs `ldd` on the app and Qt's X11/Wayland/multimedia/network/D-Bus libraries, then `--self-test` (`222d466`). That commit's message lost `$ORIGIN` to PowerShell expansion, which is cosmetic.
+  5. **`42826029924`:** green.
+     - `windows` passed; `publish` was skipped.
+     - `linux`:
+       - bundled the seven xcb-util libraries, and recorded 9 libraries from 8 packages;
+       - highest glibc needed is 2.34;
+       - both self-tests OK, AppImage 136 MB;
+       - `pytest -m packaging` 4 passed, 1 skipped;
+       - Debian 12 and Arch: "libraries: OK" and "self-test OK".
+     - Artifacts: `ClipperPro-linux` (142 MB zip) and `ClipperPro-windows`.
+  - **Not needed:** step 6 (Nuitka accepted uv's Python).
+  - **Wayland:** Nuitka's pyside6 plugin included the Wayland platform and shell-integration plugins, so native Wayland may work. Check on KDE.
+  - **Still for the owner:** the `docs/release-checklist.md` "Linux" section on this run's AppImage, plus the manual checks of 026 and 027.

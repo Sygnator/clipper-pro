@@ -6,9 +6,10 @@ The build is BtbN's GPL *shared* build of the FFmpeg 8.1 release branch. The arc
 SHA-256 is pinned below and checked before anything is unpacked. Only the executables,
 their shared libraries and the licence files are kept.
 
-BtbN prunes old autobuild releases. When the pinned URL starts returning 404, pick a newer
-`autobuild-*` tag from https://github.com/BtbN/FFmpeg-Builds/releases, copy the asset
-names and the digests GitHub shows for them, and update BUILD below in one commit.
+BtbN prunes its daily autobuilds after a few weeks but keeps the last autobuild of each
+month. Pin a month-end tag (``autobuild-YYYY-MM-<last day>-…``) so the URL keeps working.
+To move the pin, run ``gh release view <tag> -R BtbN/FFmpeg-Builds --json assets``, copy the
+two asset names and their digests, and update BUILD below in one commit.
 """
 
 from __future__ import annotations
@@ -36,15 +37,15 @@ class Asset:
     sha256: str
 
 
-TAG = "autobuild-2026-10-22-13-06"
+TAG = "autobuild-2026-10-31-12-59"
 BUILD = {
     "win32": Asset(
-        "ffmpeg-n8.1.3-23-g5c4f5744cd-win64-gpl-shared-8.1.zip",
-        "da8e09a49faf8eb45dd41bf11d04ab49816df42b72c0850c65843a31f81d2b70",
+        "ffmpeg-n8.1.3-27-g8dca1586f4-win64-gpl-shared-8.1.zip",
+        "3adc00b67118a8c4bdd6624a000e139df283b1eeb8b126fcec4849bd5b778dd4",
     ),
     "linux": Asset(
-        "ffmpeg-n8.1.3-23-g5c4f5744cd-linux64-gpl-shared-8.1.tar.xz",
-        "3987e33e8ce0f7b2483c5c161cc2391525d27a0d7ab633861a478142ebe0d15e",
+        "ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-shared-8.1.tar.xz",
+        "202fe67679a0860b155817a0907ffcc5c1ea82e186acaa21cb87d307f54fd59a",
     ),
 }
 

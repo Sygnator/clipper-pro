@@ -2,7 +2,7 @@
 
 A desktop app for trimming one video at a time with FFmpeg. Open or drop a video, preview it, mark the start and end, and save the clip, either losslessly in seconds or frame-exact with a re-encode.
 
-> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Linux packages come in 1.2.
+> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, is built too and comes out with 1.2.
 
 ## Features
 
@@ -54,9 +54,13 @@ To check the FFmpeg pipeline without a window:
 uv run python -m clipper --self-test
 ```
 
+### Linux
+
+Download `ClipperPro-<version>-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-*.AppImage`) and run it. It needs glibc 2.35 or newer (Debian 12+, Ubuntu 22.04+, Fedora 36+, Arch) and FUSE 3 (`fusermount3`); on a system without it, run it with `--appimage-extract-and-run`. It uses the desktop's own GLib, OpenGL, fontconfig, X11 and sound (PulseAudio or PipeWire) libraries, which every Linux desktop has, and brings the small X11 helper libraries Qt 6 needs. In Settings, the applications-menu check adds Clipper Pro to the menu and to "Open with" for video files.
+
 ### Settings
 
-**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. **Help → About** shows the version, the FFmpeg build and the bundled licences.
+**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. On Linux, Settings has a check that adds Clipper Pro to the applications menu and to "Open with" for video files (it writes `~/.local/share/applications/clipper-pro.desktop`; if you move the AppImage, tick it again). **Help → About** shows the version, the FFmpeg build and the bundled licences.
 
 Settings are saved in `%APPDATA%\ClipperPro\settings.ini` on Windows and `~/.config/ClipperPro/settings.ini` on Linux. **Portable mode:** if a `settings.ini` file sits next to the executable (the portable ZIP ships an empty one), settings, cache and logs all stay in that folder instead.
 

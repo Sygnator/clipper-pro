@@ -50,11 +50,58 @@
     </message>
 </context>
 <context>
+    <name>ApplicationsMenu</name>
+    <message>
+        <location filename="../ui/applications_menu.py" line="43"/>
+        <source>Add Clipper Pro to the applications menu and to “Open with” for video files</source>
+        <translation>Add Clipper Pro to the applications menu and to “Open with” for video files</translation>
+    </message>
+    <message>
+        <location filename="../ui/applications_menu.py" line="50"/>
+        <source>The applications menu opens another copy of Clipper Pro, or one that was moved. Tick this to use this copy instead.</source>
+        <translation>The applications menu opens another copy of Clipper Pro, or one that was moved. Tick this to use this copy instead.</translation>
+    </message>
+    <message>
+        <location filename="../ui/applications_menu.py" line="53"/>
+        <source>Applications menu</source>
+        <translation>Applications menu</translation>
+    </message>
+    <message>
+        <location filename="../ui/applications_menu.py" line="56"/>
+        <source>Could not change the applications menu:
+{error}</source>
+        <translation>Could not change the applications menu:
+{error}</translation>
+    </message>
+</context>
+<context>
     <name>Explorer</name>
     <message>
-        <location filename="../ui/explorer_menu.py" line="22"/>
+        <location filename="../ui/explorer_menu.py" line="23"/>
         <source>Open in Clipper Pro</source>
         <translation>Open in Clipper Pro</translation>
+    </message>
+    <message>
+        <location filename="../ui/explorer_menu.py" line="48"/>
+        <source>Add “Open in Clipper Pro” to the Explorer menu for video files</source>
+        <translation>Add “Open in Clipper Pro” to the Explorer menu for video files</translation>
+    </message>
+    <message>
+        <location filename="../ui/explorer_menu.py" line="55"/>
+        <source>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</source>
+        <translation>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</translation>
+    </message>
+    <message>
+        <location filename="../ui/explorer_menu.py" line="58"/>
+        <source>Explorer menu</source>
+        <translation>Explorer menu</translation>
+    </message>
+    <message>
+        <location filename="../ui/explorer_menu.py" line="61"/>
+        <source>Could not change the Explorer menu:
+{error}</source>
+        <translation>Could not change the Explorer menu:
+{error}</translation>
     </message>
 </context>
 <context>
@@ -606,93 +653,71 @@ The unfinished clip will be deleted.</translation>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../ui/settings_dialog.py" line="59"/>
-        <location filename="../ui/settings_dialog.py" line="152"/>
+        <location filename="../ui/settings_dialog.py" line="76"/>
+        <location filename="../ui/settings_dialog.py" line="162"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="63"/>
-        <location filename="../ui/settings_dialog.py" line="69"/>
+        <location filename="../ui/settings_dialog.py" line="80"/>
+        <location filename="../ui/settings_dialog.py" line="86"/>
         <source>System default</source>
         <translation>System default</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="70"/>
+        <location filename="../ui/settings_dialog.py" line="87"/>
         <source>Light</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="71"/>
+        <location filename="../ui/settings_dialog.py" line="88"/>
         <source>Dark</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="78"/>
+        <location filename="../ui/settings_dialog.py" line="95"/>
         <source>Fast (lossless copy)</source>
         <translation>Fast (lossless copy)</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="79"/>
+        <location filename="../ui/settings_dialog.py" line="96"/>
         <source>Accurate (re-encode)</source>
         <translation>Accurate (re-encode)</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="83"/>
+        <location filename="../ui/settings_dialog.py" line="100"/>
         <source>Show thumbnails on the timeline</source>
         <translation>Show thumbnails on the timeline</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="85"/>
+        <location filename="../ui/settings_dialog.py" line="102"/>
         <source>They can take a long time to load on 4K videos.</source>
         <translation>They can take a long time to load on 4K videos.</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="89"/>
+        <location filename="../ui/settings_dialog.py" line="106"/>
         <source>Language:</source>
         <translation>Language:</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="90"/>
+        <location filename="../ui/settings_dialog.py" line="107"/>
         <source>Theme:</source>
         <translation>Theme:</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="91"/>
+        <location filename="../ui/settings_dialog.py" line="108"/>
         <source>Default cut mode:</source>
         <translation>Default cut mode:</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="101"/>
-        <source>Add “Open in Clipper Pro” to the Explorer menu for video files</source>
-        <translation>Add “Open in Clipper Pro” to the Explorer menu for video files</translation>
-    </message>
-    <message>
-        <location filename="../ui/settings_dialog.py" line="111"/>
-        <source>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</source>
-        <translation>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</translation>
-    </message>
-    <message>
-        <location filename="../ui/settings_dialog.py" line="116"/>
+        <location filename="../ui/settings_dialog.py" line="126"/>
         <source>Language and thumbnails change after a restart.</source>
         <translation>Language and thumbnails change after a restart.</translation>
     </message>
     <message>
-        <location filename="../ui/settings_dialog.py" line="153"/>
+        <location filename="../ui/settings_dialog.py" line="163"/>
         <source>The settings could not be saved to {path}.</source>
         <translation>The settings could not be saved to {path}.</translation>
-    </message>
-    <message>
-        <location filename="../ui/settings_dialog.py" line="171"/>
-        <source>Explorer menu</source>
-        <translation>Explorer menu</translation>
-    </message>
-    <message>
-        <location filename="../ui/settings_dialog.py" line="172"/>
-        <source>Could not change the Explorer menu:
-{error}</source>
-        <translation>Could not change the Explorer menu:
-{error}</translation>
     </message>
 </context>
 <context>

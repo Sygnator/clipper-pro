@@ -40,6 +40,35 @@ def test_built_app_uses_the_real_exe_folder(monkeypatch: pytest.MonkeyPatch, tmp
     assert cli.relaunch_command() == (str(exe), [])
 
 
+@pytest.mark.req("F23", "F27")
+def test_an_appimage_restarts_the_appimage_file(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """The binary sits in a mount point that disappears on exit; the .AppImage file stays."""
+    mount = tmp_path / ".mount_Clipper"
+    binary = mount / "usr" / "lib" / "clipper-pro" / "ClipperPro"
+    appimage = tmp_path / "Pobrane" / "Clipper Pro.AppImage"
+    monkeypatch.setattr(cli, "is_frozen", lambda: True)
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    monkeypatch.setattr(cli.sys, "argv", [str(binary)])
+    monkeypatch.setenv("APPDIR", str(mount))
+    monkeypatch.setenv("APPIMAGE", str(appimage))
+    assert cli.launcher_path() == appimage
+    assert cli.relaunch_command() == (str(appimage), [])
+    assert cli.app_dir() == binary.resolve().parent  # the bundled files stay in the mount
+
+
+@pytest.mark.req("F23", "F27")
+def test_inherited_appimage_variables_are_ignored(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    binary = tmp_path / "ClipperPro" / "ClipperPro"
+    monkeypatch.setattr(cli, "is_frozen", lambda: True)
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    monkeypatch.setattr(cli.sys, "argv", [str(binary)])
+    monkeypatch.setenv("APPDIR", str(tmp_path / ".mount_Other"))
+    monkeypatch.setenv("APPIMAGE", str(tmp_path / "Other.AppImage"))
+    assert cli.launcher_path() == binary.resolve()
+
+
 @pytest.mark.req("F23")
 def test_relaunch_from_source_runs_the_package() -> None:
     assert cli.relaunch_command()[1] == ["-m", "clipper"]

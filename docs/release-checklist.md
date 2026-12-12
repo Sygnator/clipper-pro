@@ -60,3 +60,20 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] The portable ZIP writes its choices to `settings.ini` next to the exe and creates nothing under `%APPDATA%\ClipperPro`.
 - [ ] **Help → About** shows the version, the FFmpeg version and build, and lists every file in `licenses\`; **Open the licences folder** and the links work.
 - [ ] **Help → Open the log folder** opens the folder with today's log.
+
+## Linux (Phase 6)
+
+Run this on Debian 12 or newer (the owner's KDE Plasma) or in WSLg (`wsl --install -d Debian`; then `sudo apt install libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 fuse3 dbus-x11` if a library is missing), using the AppImage from the release workflow.
+
+- [ ] The AppImage starts by double click and from a terminal.
+- [ ] It plays and cuts an MKV in both modes (`REBUILD_PLAN.md` Phase 6 exit).
+- [ ] In an X11 session (Debian 12 KDE's default), the window opens without installing `libxcb-cursor0`.
+- [ ] The window and the task bar show the icon.
+- [ ] The Settings applications-menu check adds and removes the menu entry and "Open with" for .mp4 and .mkv.
+- [ ] Three files → Open with → one window.
+- [ ] Show in folder selects the clip in Dolphin.
+- [ ] Settings → language → Restart reopens the AppImage.
+- [ ] The theme follows the desktop's dark mode.
+- [ ] The UI is in Polish on a Polish system.
+- [ ] The logs are in `~/.local/state/ClipperPro/logs`.
+- [ ] **Help → About** lists the licences, including `bundled-system-libraries.txt`.

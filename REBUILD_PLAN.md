@@ -110,9 +110,10 @@ tests/
 scripts/
   fetch_ffmpeg.py         download pinned FFmpeg build, verify SHA-256, unpack to vendor/ffmpeg
   build_windows.py        Nuitka build → dist/ClipperPro/ → portable zip
+  build_linux.py          Nuitka build → build/AppDir → AppImage (Phase 6); the .desktop
+                          file comes from platform/desktop_entry_linux.py
 packaging/
   windows/clipper.iss     Inno Setup script
-  linux/clipper.desktop, AppImage recipe (Phase 6)
   licenses/               GPL/LGPL texts, FFmpeg source offer, third-party notices
 .github/workflows/        ci.yml (lint, types, tests: windows + ubuntu), release.yml
 ```
@@ -343,6 +344,7 @@ Each phase ends with a working, tested app on `master`. The work happens on feat
   - Portable detection is covered by unit tests in tmp dirs.
 
 ### Phase 6: Linux (M) (§7.7 step 6) (target: 1.2.0)
+Status: built by plans 025–028 (issue #7); released with 1.2.0.
 - Linux paths in `locate.py` and `paths.py`, which should already work from Phase 1. Socket cleanup in `single_instance.py`.
 - An AppImage built in CI on the oldest supported Ubuntu LTS runner, bundling BtbN `linux64-gpl-shared` FFmpeg and `clipper.desktop` with `MimeType=video/mp4;video/x-matroska;video/quicktime;video/x-msvideo;video/webm;`.
 - `release.yml` adds the Linux job, which also runs `--self-test` on the AppImage.
