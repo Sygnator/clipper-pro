@@ -17,6 +17,9 @@ ffprobe.exe
 # Claude Code local settings
 .claude/settings.local.json
 
+# Third-party Claude Code skills: installed locally from skills-lock.json, not redistributed
+.claude/skills/
+
 # Editors / OS
 .vscode/
 .idea/
