@@ -1,0 +1,292 @@
+---
+import { localeOf, t } from "../i18n";
+import { latest } from "../lib/downloads";
+
+const locale = localeOf(Astro.currentLocale);
+const keyframes = [6.2, 18.6, 31, 43.5, 55.9, 68.3, 80.7, 93.2];
+---
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>{t(locale, "hero.title")}</h1>
+      <p class="lede">{t(locale, "hero.lede")}</p>
+      <div class="btns">
+        <a class="btn primary" href={latest("setup")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"></path></svg>
+          <span>{t(locale, "hero.download")}</span>
+        </a>
+        <a class="btn" href="#download">{t(locale, "hero.other")}</a>
+      </div>
+      <p class="meta">{t(locale, "hero.meta")}</p>
+    </div>
+
+    <div class="demo">
+      <figure class="app" aria-label="The Clipper Pro window: a video preview, a timeline with keyframe ticks and a selected range, and the start, end and mode controls">
+        <div class="title">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="20" fill="#3d8bfd"></rect><path d="M38 18v36l30-18z" fill="#fff"></path><rect x="30" y="68" width="40" height="12" fill="#fff"></rect></svg>
+          harbour-sunset.mp4 - Clipper Pro
+          <span class="ctl" aria-hidden="true">&#8211; &#9633; &#10005;</span>
+        </div>
+        <div class="menu" aria-hidden="true"><span>File</span><span>Playback</span><span>Clip</span><span>Help</span></div>
+        <div class="video">
+          <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3f7a"></stop><stop offset=".55" stop-color="#e07a5f"></stop><stop offset="1" stop-color="#f2c27b"></stop></linearGradient>
+              <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f86"></stop><stop offset="1" stop-color="#16213f"></stop></linearGradient>
+            </defs>
+            <rect width="320" height="120" fill="url(#sky)"></rect>
+            <circle cx="214" cy="104" r="22" fill="#ffd9a0"></circle>
+            <path d="M0 98 C40 84 70 90 110 80 S190 92 230 86 S300 78 320 84 V120 H0z" fill="#5a3f6b" opacity=".75"></path>
+            <rect y="112" width="320" height="68" fill="url(#sea)"></rect>
+            <path d="M190 118h48M180 128h68M198 140h34M206 152h18" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round" opacity=".7"></path>
+            <g><path d="M58 132h44l-6 10H64z" fill="#0f172e"></path><path d="M78 96v34" stroke="#0f172e" stroke-width="2"></path><path d="M79 98l20 28H79z" fill="#f4efe6" opacity=".9"></path></g>
+          </svg>
+        </div>
+        <div class="ctrls">
+          <span class="ib" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 1v10l8-5z" fill="currentColor"></path></svg></span>
+          <span class="ib" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M8 2v8L3 6z" fill="currentColor"></path></svg></span>
+          <span class="ib" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4 2v8l5-4z" fill="currentColor"></path></svg></span>
+          <span class="tc">00:00:31.240 / 00:02:41.000</span>
+        </div>
+        <div class="tl">
+          <div class="ticks"></div>
+          <div>{keyframes.map((left) => <span class="kf" style={`left:${left}%`}></span>)}</div>
+          <div class="sel" style="left:7.8%;width:17.7%"></div>
+          <span class="kmark" style="left:6.2%"></span>
+          <span class="hd" style="left:7.8%"></span>
+          <span class="hd" style="left:25.5%"></span>
+          <div class="ph" style="left:19.4%"></div>
+        </div>
+        <div class="range">
+          <span class="field">Start <span class="tc">00:00:12.500</span></span>
+          <span class="field">End <span class="tc">00:00:41.000</span></span>
+          <span class="mode">Fast (lossless copy) &#9662;</span>
+          <span class="cut">Cut</span>
+        </div>
+        <div class="status"><span>Ready</span></div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: clamp(40px, 6vw, 88px) clamp(56px, 7vw, 96px);
+    background:
+      radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--brand-a) 16%, transparent), transparent 70%),
+      var(--bg);
+  }
+  .hero .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: center;
+  }
+  @media (max-width: 980px) {
+    .hero .wrap {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  h1 {
+    margin-bottom: 20px;
+  }
+
+  /* app window mock */
+  .app {
+    margin: 0;
+    border-radius: 14px;
+    background: var(--win);
+    border: 1px solid var(--win-line);
+    box-shadow:
+      0 40px 80px -40px rgba(10, 30, 70, 0.45),
+      0 2px 0 rgba(255, 255, 255, 0.04) inset;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .title svg {
+    width: 16px;
+    height: 16px;
+  }
+  .title .ctl {
+    margin-left: auto;
+    display: flex;
+    gap: 14px;
+    opacity: 0.7;
+  }
+  .menu {
+    display: flex;
+    gap: 14px;
+    padding: 0 12px 8px;
+    color: var(--ink);
+    font-size: 13px;
+    opacity: 0.85;
+  }
+  .video {
+    margin: 0 10px;
+    border-radius: 6px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    background: #0e1a2b;
+  }
+  .video svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .ctrls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 6px;
+  }
+  .ib {
+    width: 30px;
+    height: 26px;
+    border-radius: 5px;
+    background: var(--win-btn);
+    border: 1px solid var(--win-line);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+  }
+  .ib svg {
+    width: 12px;
+    height: 12px;
+  }
+  .tc {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .ctrls .tc {
+    margin-left: 6px;
+    color: var(--ink);
+  }
+  .tl {
+    position: relative;
+    margin: 4px 12px 0;
+    height: 64px;
+    border-radius: 6px;
+    background: var(--win-base);
+    border: 1px solid var(--win-line);
+    overflow: hidden;
+  }
+  .ticks {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(6.25% - 1px),
+      var(--tick) calc(6.25% - 1px) 6.25%
+    );
+    mask: linear-gradient(transparent 62%, #000 62%);
+    -webkit-mask: linear-gradient(transparent 62%, #000 62%);
+    opacity: 0.7;
+  }
+  .kf {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 40%;
+    background: var(--accent);
+    opacity: 0.9;
+  }
+  .sel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border-inline: 2px solid var(--accent);
+  }
+  .hd {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 34px;
+    margin: -17px 0 0 -6px;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+  .kmark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed var(--ink);
+    opacity: 0.55;
+  }
+  .ph {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--playhead);
+  }
+  .ph::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -5px;
+    border: 6px solid transparent;
+    border-top-color: var(--playhead);
+  }
+  .range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 12px;
+    color: var(--ink);
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .field .tc {
+    background: var(--win-base);
+    border: 1px solid var(--win-line);
+    border-radius: 5px;
+    padding: 3px 7px;
+  }
+  .mode {
+    background: var(--win-btn);
+    border: 1px solid var(--win-line);
+    border-radius: 5px;
+    padding: 3px 8px;
+  }
+  .cut {
+    margin-left: auto;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 6px;
+    padding: 5px 16px;
+    font-weight: 600;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--win-line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  @media (max-width: 520px) {
+    .menu,
+    .title .ctl {
+      display: none;
+    }
+    .range {
+      font-size: 12px;
+    }
+  }
+</style>

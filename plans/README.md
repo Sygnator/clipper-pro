@@ -446,7 +446,7 @@ The owner's decisions for the public website, made one at a time in a planning s
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [029](029-website-foundation.md) | `site/` is an Astro + Tailwind project that builds the page skeleton in two themes and two languages, and GitHub Actions checks it on PRs and can deploy it to Pages | #38 | P1 | M | PR #37 | TODO |
+| [029](029-website-foundation.md) | `site/` is an Astro + Tailwind project that builds the page skeleton in two themes and two languages, and GitHub Actions checks it on PRs and can deploy it to Pages | #38 | P1 | M | PR #37 | DONE |
 | [030](030-website-content.md) | The website shows every section of the approved mockup in English and Polish: a working app-window demo in the hero, the cut modes, features, gallery, downloads and FAQ | #38 | P1 | M | 029 | TODO |
 | [031](031-website-screenshots-and-readme.md) | One command renders the website's screenshots, social preview images and touch icon from the real app, and the README opens with a section for users | #38 | P2 | M | 029, 030; the owner's clip for the final screenshots | TODO |
 
@@ -482,6 +482,25 @@ The owner's decisions for the public website, made one at a time in a planning s
 - Dependabot for `site/` (npm) and GitHub Actions.
 - A changelog subpage from `docs/releases/`. It needs a build trigger from `release.yml` (`workflow_call` or a job), because a release created by `GITHUB_TOKEN` triggers no other workflow.
 - A video loop of a real cut, from the owner's footage.
+
+**Execution notes**
+- **029 (2026-12-12):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `b83a2e4`, then reviewed. Every file traces to a plan step, and nothing is outside the in-scope list.
+  - **Installed versions:** astro 7.5.1, tailwindcss and @tailwindcss/vite 4.3.5, @astrojs/sitemap 3.7.8, @astrojs/check 0.9, typescript 6.0.3, Fontsource Instrument Sans and JetBrains Mono 5.3.1. Every config key in the plan worked as written.
+  - **The reviewer re-ran the gates in the worktree:**
+    - `npm ci`, `npm run check` (0 errors, warnings and hints), `npm run build` (2 pages and the sitemap), `npm test` (11 pass);
+    - ruff and format clean, pyright 0 errors, pytest 559 passed / 6 skipped (the same as `master` with #37).
+  - **Also checked:**
+    - the theme script comes before the stylesheet;
+    - font URLs in the CSS carry the base (`/clipper-pro/_astro/...`);
+    - the sitemap lists both languages with `hreflang`;
+    - there are no Google Fonts requests.
+  - **Deviation, accepted:** the test script is `node --test "tests/*.test.mjs"`, because on Node 26 `node --test tests/` reports MODULE_NOT_FOUND. Node 24 (CI) supports the glob.
+  - **Known gaps, handed to 030:**
+    - the static hero window is in English on the Polish page (030 localises it through the `demo.*` keys);
+    - `Footer.astro` links the licence name by splitting `footer.licence` on a hard-coded phrase. 030 replaces this with three keys.
+  - **`npm audit`:** 4 moderate advisories in build-time dependencies (`svgo` via astro, `css-select`, `css-what`). Nothing ships to visitors: the output is static HTML and CSS. They can wait for Dependabot.
+  - **Not checked by anyone yet:** the look in a browser (both themes, the toggle, no-JS, 400 px). It's a manual check in the PR.
 
 **Considered and left out**
 - **A separate repo for the site:** the owner keeps it in `site/`.

@@ -1,0 +1,35 @@
+export const en = {
+  "meta.title": "Clipper Pro: cut video clips losslessly, for Windows and Linux",
+  "meta.description":
+    "Free, open-source video trimmer. Mark the start and end on a timeline and save the clip in seconds without re-encoding, or frame-exact with a re-encode. For Windows and Linux.",
+  "nav.features": "Features",
+  "nav.download": "Download",
+  "nav.faq": "FAQ",
+  "nav.home": "Clipper Pro, home",
+  "nav.sections": "Sections",
+  "theme.toggle": "Switch between light and dark theme",
+  "lang.label": "Language",
+  "hero.title": "Cut a clip out of any video in seconds.",
+  "hero.lede":
+    "Mark the start and the end on the timeline and save. Losslessly in seconds, or frame-exact with a re-encode. Free and open source, for Windows and Linux.",
+  "hero.download": "Download for Windows",
+  "hero.other": "Other downloads",
+  "hero.meta": "Windows 10 and 11, 64-bit. Linux AppImage.",
+  "section.why": "Keep the moment, not the whole recording.",
+  "section.modes": "Two ways to cut. You choose speed or precision.",
+  "section.features": "Made for the one job of cutting a clip.",
+  "section.gallery": "See it in action",
+  "section.download": "Download Clipper Pro",
+  "section.faq": "Questions",
+  "footer.licence":
+    "Free software under the GNU GPL v3 or later. It runs FFmpeg, a GPL build, as a separate program. The app carries every licence and the FFmpeg source offer in its licenses folder.",
+  "footer.project": "Project",
+  "footer.source": "Source code",
+  "footer.releases": "Releases",
+  "footer.licences": "Licences",
+  "footer.help": "Help",
+  "footer.questions": "Questions",
+  "footer.issues": "Report a problem",
+  "footer.name":
+    "\"Clipper Pro\" and its logo identify this project and its official builds. The GPL covers the code, not the name: a modified version must use a different name and logo.",
+} as const;

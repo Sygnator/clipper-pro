@@ -103,12 +103,13 @@ Without JS the page must still show everything and every download must work.
 - `site/src/content.config.ts` (new), `site/src/content/features/{en,pl}/*.md` (new, 6 per locale), `site/src/content/faq/{en,pl}/*.md` (new, 5 per locale)
 - `site/src/components/`: `Hero.astro`, `HeroDemo.astro` (new), `Why.astro`, `Modes.astro`, `Features.astro`, `FeatureIcon.astro`, `Gallery.astro`, `Downloads.astro`, `Faq.astro`, `ReleaseInfo.astro`, `StructuredData.astro` (all new except `Hero.astro`), `Home.astro`
 - `site/src/data/screenshots.ts` (new)
+- `site/src/components/Footer.astro`: only the licence sentence (Step 1, last paragraph)
 - `site/src/assets/screenshots/README.md` (new: the folder layout, so plan 031 knows where to put files)
 - `site/tests/content.test.mjs` (new), `site/tests/built-html.test.mjs` (extend)
 - `plans/README.md`: the status row only
 
 **Out of scope:**
-- `site/astro.config.mjs`, `global.css` tokens, `url.ts`, `downloads.ts`, the layout and header: plan 029 owns them. If one seems to need a change, STOP.
+- `site/astro.config.mjs`, `global.css` tokens, `url.ts`, `downloads.ts`, the layout and header, and the footer apart from its licence sentence: plan 029 owns them. If one seems to need a change, STOP.
 - Screenshot images, the Open Graph image, the `apple-touch-icon`, and `scripts/site_screenshots.py`: plan 031.
 - Anything outside `site/` and the plans index.
 - A video loop: the owner decided the first version has none.
@@ -196,6 +197,14 @@ Add these keys to `en.ts` and `pl.ts`. Values may contain the inline tags `<b>`,
 | `copy.failed` | `Select and copy` | `Zaznacz i skopiuj` |
 
 `{sums}` in `download.verifyText` becomes a link with the text `SHA256SUMS` to `latest("sums")`. Split the string on `{sums}` in the component; don't use `set:html` with a URL inside.
+
+**Footer licence sentence (found in the review of 029):** `Footer.astro` links the licence name by splitting `footer.licence` on a hard-coded phrase. If the wording changes, the sentence silently breaks. Replace the key `footer.licence` with three keys, and render `{before}<a href={`${REPO}/blob/master/LICENSE`}>{link}</a>{after}` without any string splitting:
+
+| Key | English | Polish |
+|---|---|---|
+| `footer.licenceBefore` | `Free software under the ` | `Wolne oprogramowanie na licencji ` |
+| `footer.licenceLink` | `GNU GPL v3 or later` | `GNU GPL v3 lub nowszej` |
+| `footer.licenceAfter` | `. It runs FFmpeg, a GPL build, as a separate program. The app carries every licence and the FFmpeg source offer in its licenses folder.` | `. Uruchamia FFmpeg (wersję GPL) jako osobny program. Aplikacja zawiera wszystkie licencje i ofertę udostępnienia źródeł FFmpeg w folderze licenses.` |
 
 `npm run check` will fail on `pl.ts` until every key exists in both files. That's the parity check working.
 

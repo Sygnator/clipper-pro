@@ -1,0 +1,80 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { localeOf, t } from "../i18n";
+import Logo from "./Logo.astro";
+import LanguageSwitch from "./LanguageSwitch.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+
+const locale = localeOf(Astro.currentLocale);
+---
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href={getRelativeLocaleUrl(locale)} aria-label={t(locale, "nav.home")}>
+      <Logo id="logo-header" />
+      Clipper Pro
+    </a>
+    <nav aria-label={t(locale, "nav.sections")} class="sections">
+      <a href="#features">{t(locale, "nav.features")}</a>
+      <a href="#download">{t(locale, "nav.download")}</a>
+      <a href="#faq">{t(locale, "nav.faq")}</a>
+    </nav>
+    <div class="tools">
+      <LanguageSwitch />
+      <ThemeToggle />
+    </div>
+  </div>
+</header>
+
+<style>
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: 64px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--ink);
+    text-decoration: none;
+    margin-right: auto;
+  }
+  .sections {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .sections a {
+    color: var(--ink);
+    text-decoration: none;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 15px;
+  }
+  .sections a:hover {
+    background: var(--band);
+  }
+  .tools {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  @media (max-width: 760px) {
+    .sections {
+      display: none;
+    }
+  }
+</style>
