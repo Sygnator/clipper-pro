@@ -38,8 +38,9 @@ jobs:
       - run: npm run build
       - run: npm test
 
+      # Only when it will be deployed: an artifact counts against the repository's storage quota.
       - name: Upload the site
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist

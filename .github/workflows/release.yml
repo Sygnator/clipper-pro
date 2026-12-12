@@ -85,6 +85,9 @@ jobs:
             dist/ClipperPro-win64-portable.zip
             dist/ClipperPro-win64-setup.exe
           if-no-files-found: error
+          # The artifacts only carry the files to the publish job (or to the owner, after a dry
+          # run); the release keeps the published copies. 90 days of ~330 MB builds fill the quota.
+          retention-days: 14
 
   linux:
     runs-on: ubuntu-22.04  # the oldest runner: its glibc 2.35 is the AppImage's baseline (ADR 0009)
@@ -152,6 +155,7 @@ jobs:
           name: ClipperPro-linux
           path: dist/ClipperPro-x86_64.AppImage
           if-no-files-found: error
+          retention-days: 14
 
   publish:
     needs: [windows, linux]
