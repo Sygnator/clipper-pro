@@ -218,3 +218,30 @@ def test_update_check_starts_unchecked_when_off(make, tmp_path: Path) -> None:
     (tmp_path / "settings.ini").write_text("[General]\nupdate_check=false\n", encoding="utf-8")
     dialog, _ = make()
     assert not child(dialog, "updateCheck").isChecked()
+
+
+@pytest.mark.req("F31")
+def test_trash_source_box_reflects_the_setting(make) -> None:
+    dialog, settings = make()
+    assert child(dialog, "trashSourceCheck").isChecked() is False
+    settings.trash_source = True
+    settings.sync()
+    dialog2, _ = make()
+    assert child(dialog2, "trashSourceCheck").isChecked() is True
+
+
+@pytest.mark.req("F31")
+def test_trash_source_choice_is_saved(make) -> None:
+    dialog, settings = make()
+    child(dialog, "trashSourceCheck").setChecked(True)
+    dialog.accept()
+    assert settings.trash_source is True
+    assert dialog.changes.trash_source_changed is True
+
+
+@pytest.mark.req("F31")
+def test_accepting_unchanged_leaves_trash_source_off(make) -> None:
+    dialog, settings = make()
+    dialog.accept()
+    assert settings.trash_source is False
+    assert dialog.changes.trash_source_changed is False

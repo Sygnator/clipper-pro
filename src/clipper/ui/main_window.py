@@ -7,11 +7,12 @@ runner, prober, dialogs), which is what lets the UI tests drive it with fakes.
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -61,8 +62,9 @@ from clipper.core.opening import (
     Reading,
     SourceOpener,
 )
-from clipper.core.session import CutMode, Problem, Session
+from clipper.core.session import CutMode, Problem, Session, is_same_file
 from clipper.core.timecode import format_time
+from clipper.platform.trash import move_to_trash
 from clipper.player.base import Player, SignalAttr
 from clipper.ui.range_editor import RangeEditor
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
@@ -73,6 +75,9 @@ from clipper.ui.update_notice import UpdateNotice
 log = logging.getLogger(__name__)
 
 PROGRESS_STEPS = 1000
+# A killed keyframe or thumbnail job can hold the source for a moment after it is released.
+TRASH_ATTEMPTS = 10
+TRASH_RETRY_MS = 300
 
 
 def window_style(tokens: ThemeTokens) -> str:
@@ -152,6 +157,8 @@ class MainWindow(QMainWindow):
         ffmpeg: Readiness,
         keyframer: Keyframer | None = None,
         thumbnails: ThumbnailSource | None = None,
+        trash: Callable[[Path], bool] = move_to_trash,
+        trash_source: bool = False,
     ) -> None:
         super().__init__()
         self.session = session
@@ -164,6 +171,11 @@ class MainWindow(QMainWindow):
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
         self._saved_output: Path | None = None
+        self._trash = trash
+        self._trash_source_default = trash_source
+        self._trash_after = False
+        self._running_source: Path | None = None
+        self._trash_ticket = 0
         self._shortcuts_dialog: ShortcutsDialog | None = None
 
         self.setWindowTitle(APP_NAME)
@@ -353,7 +365,11 @@ class MainWindow(QMainWindow):
         self.cut_button.clicked.connect(self.start_cut)
         self.cancel_button = named(QPushButton(self.tr("Cancel")), "cancelButton")
         self.cancel_button.clicked.connect(self._cancel)
+        self.trash_check = named(QCheckBox(self._trash_text()), "trashSourceCheck")
+        self.trash_check.setToolTip(self._trash_tooltip())
+        self.trash_check.setChecked(self._trash_source_default)
         run_row.addWidget(self.progress, 1)
+        run_row.addWidget(self.trash_check)
         run_row.addWidget(self.cut_button)
         run_row.addWidget(self.cancel_button)
         root.addLayout(run_row)
@@ -405,6 +421,9 @@ class MainWindow(QMainWindow):
             "openAction",
             self._choose_source,
             QKeySequence.StandardKey.Open,
+        )
+        self.close_action = action(
+            self.tr("&Close video"), "closeAction", self.close_file, "Ctrl+W"
         )
         self.settings_action = action(
             self.tr("&Settings…"), "settingsAction", self.settings_requested.emit, "Ctrl+,"
@@ -472,7 +491,14 @@ class MainWindow(QMainWindow):
         )
 
         self._menus = (
-            menu(self.tr("&File"), self.open_action, self.settings_action, None, quit_action),
+            menu(
+                self.tr("&File"),
+                self.open_action,
+                self.close_action,
+                self.settings_action,
+                None,
+                quit_action,
+            ),
             menu(
                 self.tr("&Playback"),
                 self.play_action,
@@ -558,7 +584,88 @@ class MainWindow(QMainWindow):
                 self.tr("Cannot open the video"), self.tr("The file does not exist."), str(path)
             )
             return
+        self._trash_ticket += 1  # pending moves to the trash stop: the old source stays
         self.opener.open(path)
+
+    def close_file(self) -> None:
+        """File → Close: release the video and go back to the "no file" state."""
+        if self.runner.is_running():
+            return
+        name = self.session.source.name if self.session.source is not None else None
+        self._release_source()
+        if name is not None:
+            self.status.setText(self.tr("Closed {name}.").format(name=name))
+
+    def _release_source(self) -> None:
+        """Let go of the file: the player, the probe and the Keyframe scan, then the
+        Session (the timeline cancels its thumbnail jobs when the Source goes away)."""
+        self.player.unload()
+        self.opener.close()
+        self.session.clear()
+        self.preview.setCurrentIndex(0)
+        self.progress.setValue(0)
+        self._refresh()
+
+    def set_trash_source(self, checked: bool) -> None:
+        """Settings changed the default: tick or untick the box next to Cut."""
+        self.trash_check.setChecked(checked)
+
+    def _trash_text(self) -> str:
+        """Short, because the box sits next to Cut; its tooltip explains."""
+        if sys.platform == "win32":
+            return self.tr("Source to Recycle Bin")
+        return self.tr("Source to trash")
+
+    def _trash_tooltip(self) -> str:
+        if sys.platform == "win32":
+            return self.tr(
+                "After a successful cut, the source video goes to the Recycle Bin, "
+                "where you can restore it. The clip is kept."
+            )
+        return self.tr(
+            "After a successful cut, the source video goes to the trash, "
+            "where you can restore it. The clip is kept."
+        )
+
+    def _trashed_text(self) -> str:
+        if sys.platform == "win32":
+            return self.tr("The source was moved to the Recycle Bin.")
+        return self.tr("The source was moved to the trash.")
+
+    def _not_trashed_text(self) -> str:
+        if sys.platform == "win32":
+            return self.tr("The source could not be moved to the Recycle Bin.")
+        return self.tr("The source could not be moved to the trash.")
+
+    def _not_trashed_details(self, source: Path) -> str:
+        if sys.platform == "win32":
+            text = self.tr(
+                "The clip was saved, but “{name}” could not be moved to the Recycle Bin. "
+                "It was left where it was."
+            )
+        else:
+            text = self.tr(
+                "The clip was saved, but “{name}” could not be moved to the trash. "
+                "It was left where it was."
+            )
+        return text.format(name=source.name)
+
+    def _move_to_trash(self, source: Path, output: Path, ticket: int, attempts: int) -> None:
+        if ticket != self._trash_ticket:  # another file was opened meanwhile: keep the source
+            return
+        saved = self.tr("Saved {path}").format(path=output)
+        if self._trash(source):
+            self.status.setText(f"{saved}. {self._trashed_text()}")
+            return
+        if attempts > 1:
+            QTimer.singleShot(  # pyright: ignore[reportUnknownMemberType]
+                TRASH_RETRY_MS, lambda: self._move_to_trash(source, output, ticket, attempts - 1)
+            )
+            return
+        self.status.setText(f"{saved}. {self._not_trashed_text()}")
+        self.dialogs.error(
+            self.tr("Source not moved"), self._not_trashed_details(source), str(source)
+        )
 
     def _on_open_event(self, event: OpenEvent) -> None:
         match event:
@@ -726,6 +833,8 @@ class MainWindow(QMainWindow):
         self.progress.setValue(0)
         self.status.setText(self.tr("Cutting…"))
         self._running_mode = job.mode
+        self._running_source = self.session.source
+        self._trash_after = self.trash_check.isChecked()
         self._set_saved_output(None)
         self.runner.start(job)
         self._refresh_actions()
@@ -757,6 +866,18 @@ class MainWindow(QMainWindow):
             self.status.setText(self.tr("Saved {path}").format(path=result.output))
             self._set_saved_output(result.output)
             QApplication.alert(self)  # flashes the taskbar button only if the window isn't active
+            source = self._running_source
+            output = result.output
+            if (
+                self._trash_after
+                and source is not None
+                and output is not None
+                and output.is_file()
+                and not is_same_file(output, source)
+            ):
+                self._release_source()
+                self._trash_ticket += 1
+                self._move_to_trash(source, output, self._trash_ticket, TRASH_ATTEMPTS)
         elif result.status is CutStatus.CANCELLED:
             self.progress.setValue(0)
             self.status.setText(self.tr("Cancelled. No file was written."))
@@ -817,6 +938,12 @@ class MainWindow(QMainWindow):
                 self.tr("Length: {length}").format(length=format_time(max(0.0, s.end - s.start)))
             )
             self._on_player_position(self.player.position)
+        else:
+            self.source_label.setText(self.tr("No video loaded"))
+            self.source_label.setToolTip("")
+            self.media_info_label.setText("")
+            self.length_label.setText("")
+            self.position_label.setText("")
         self.effective_start_label.setText(self._effective_start_text())
         self._refresh_actions()
 
@@ -874,6 +1001,8 @@ class MainWindow(QMainWindow):
         self.cancel_button.setEnabled(running)
         self.open_button.setEnabled(not running)
         self.open_action.setEnabled(not running)
+        self.close_action.setEnabled((loaded or self.opener.reading) and not running)
+        self.trash_check.setEnabled(not running)
         self.settings_action.setEnabled(not running)  # a restart must not interrupt a cut
         for widget in (self.output_edit, self.save_as_button, self.mode_combo):
             widget.setEnabled(loaded and not running)

@@ -45,6 +45,7 @@ To check a download, compare the file's SHA-256 with `SHA256SUMS` from the same 
 | I / O | Set start / end at the playhead |
 | Home / End | Jump to the start / end |
 | Ctrl+O | Open a video |
+| Ctrl+W | Close the video |
 | Ctrl+, | Settings |
 | Ctrl+Enter | Cut |
 | Esc | Cancel the running cut |

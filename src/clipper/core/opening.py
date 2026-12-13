@@ -11,6 +11,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from clipper.core.ffmpeg.probe import ProbeError
 from clipper.core.session import MediaInfo, Session
@@ -18,9 +19,22 @@ from clipper.core.session import MediaInfo, Session
 log = logging.getLogger(__name__)
 
 type Prober = Callable[[Path, Callable[[MediaInfo], None], Callable[[ProbeError], None]], None]
-type Keyframer = Callable[
-    [Path, Callable[[tuple[float, ...]], None], Callable[[ProbeError], None]], None
-]
+
+
+class Keyframer(Protocol):
+    """Finds a Source's Keyframes in the background; ``KeyframeProber`` in the app."""
+
+    def __call__(
+        self,
+        path: Path,
+        on_success: Callable[[tuple[float, ...]], None],
+        on_failure: Callable[[ProbeError], None],
+        /,
+    ) -> None: ...
+
+    def cancel(self) -> None:
+        """Forget the current scan: its callbacks won't run, and a running scan is killed."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -74,6 +88,14 @@ class SourceOpener:
     def reading(self) -> bool:
         """The latest open is still waiting for its probe."""
         return self._reading
+
+    def close(self) -> None:
+        """Forget the latest open: a probe answer still on its way is dropped, and the
+        Keyframe scan is cancelled, so no child process keeps the file open."""
+        self._opening += 1
+        self._reading = False
+        if self._keyframer is not None:
+            self._keyframer.cancel()
 
     def open(self, path: Path) -> None:
         """Probe ``path`` (already resolved) and load it into the Session if that works."""

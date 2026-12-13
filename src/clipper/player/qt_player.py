@@ -51,6 +51,13 @@ class QtPlayer(QObject):
     def widget(self) -> QWidget:
         return self._video
 
+    def unload(self) -> None:
+        self._player.stop()
+        self._player.setSource(QUrl())
+        self._fps = DEFAULT_FPS
+        self._position = 0.0
+        self.position_changed.emit(0.0)
+
     def load(self, path: Path) -> None:
         self._fps = DEFAULT_FPS
         self._position = 0.0

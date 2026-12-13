@@ -15,6 +15,7 @@ from tests.support.fakes import (
     FakeProber,
     FakeRunner,
     FakeThumbnails,
+    FakeTrash,
 )
 
 
@@ -30,6 +31,7 @@ class Harness:
     dialogs: FakeDialogs
     keyframer: FakeKeyframer
     thumbnails: FakeThumbnails
+    trash: FakeTrash
     tmp: Path
     qtbot: Any = field(repr=False)
 
@@ -76,7 +78,7 @@ def harness(qtbot, tmp_path: Path):
         """``ffmpeg`` (a Readiness) overrides ``tools_found``."""
         session = session_mod.Session()
         player, runner, prober, dialogs = FakePlayer(), FakeRunner(), FakeProber(), FakeDialogs()
-        keyframer, thumbnails = FakeKeyframer(), FakeThumbnails()
+        keyframer, thumbnails, trash = FakeKeyframer(), FakeThumbnails(), FakeTrash()
         if ffmpeg is None:
             tools = locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
             ffmpeg = readiness.Ready(tools, None, None) if tools_found else readiness.NotFound(())
@@ -89,6 +91,7 @@ def harness(qtbot, tmp_path: Path):
             ffmpeg=ffmpeg,
             keyframer=keyframer,
             thumbnails=thumbnails,
+            trash=trash,
         )
         qtbot.addWidget(window)
         window.resize(1000, 700)
@@ -106,6 +109,7 @@ def harness(qtbot, tmp_path: Path):
             dialogs,
             keyframer,
             thumbnails,
+            trash,
             tmp_path,
             qtbot,
         )

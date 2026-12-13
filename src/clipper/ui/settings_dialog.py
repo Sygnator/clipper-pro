@@ -1,5 +1,5 @@
-"""The settings dialog: language, theme, default cut mode, thumbnails, update check and
-the file-manager menu.
+"""The settings dialog: language, theme, default cut mode, thumbnails, the source to the
+Recycle Bin, update check and the file-manager menu.
 
 It only edits ``AppSettings`` (and the file-manager menu entry: Explorer on Windows, the
 applications menu on Linux). Applying a change to the running app is
@@ -9,6 +9,7 @@ applications menu on Linux). Applying a change to the running app is
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -38,6 +39,7 @@ class SettingsChanges:
     theme_changed: bool
     mode_changed: bool
     restart_required: bool
+    trash_source_changed: bool = False
 
 
 class FileManagerMenu(Protocol):
@@ -101,6 +103,20 @@ class SettingsDialog(QDialog):
         self.thumbnails_check.setObjectName("thumbnailsCheck")
         self.thumbnails_check.setToolTip(self.tr("They can take a long time to load on 4K videos."))
         self.thumbnails_check.setChecked(settings.thumbnails)
+        windows = sys.platform == "win32"
+        self.trash_source_check = QCheckBox(
+            self.tr("Move the source to the Recycle Bin after cutting")
+            if windows
+            else self.tr("Move the source to the trash after cutting")
+        )
+        self.trash_source_check.setObjectName("trashSourceCheck")
+        self.trash_source_check.setToolTip(
+            self.tr(
+                "Sets the box next to the Cut button when Clipper Pro starts. "
+                "The source goes there only after the clip has been saved."
+            )
+        )
+        self.trash_source_check.setChecked(settings.trash_source)
         self.update_check = QCheckBox(self.tr("Tell me when a new version is available"))
         self.update_check.setObjectName("updateCheck")
         self.update_check.setToolTip(
@@ -116,6 +132,7 @@ class SettingsDialog(QDialog):
         form.addRow(self.tr("Theme:"), self.theme_combo)
         form.addRow(self.tr("Default cut mode:"), self.mode_combo)
         form.addRow(self.thumbnails_check)
+        form.addRow(self.trash_source_check)
         form.addRow(self.update_check)
 
         self.menu_check: QCheckBox | None = None
@@ -162,6 +179,9 @@ class SettingsDialog(QDialog):
         restart = language != s.language or thumbnails != s.thumbnails
         theme_changed, mode_changed = theme != s.theme, mode is not s.default_mode
         s.language, s.theme, s.default_mode, s.thumbnails = language, theme, mode, thumbnails
+        trash_source = self.trash_source_check.isChecked()
+        trash_changed = trash_source != s.trash_source
+        s.trash_source = trash_source
         s.update_check = self.update_check.isChecked()
         try:
             s.sync()
@@ -173,7 +193,9 @@ class SettingsDialog(QDialog):
                 self.tr("Settings"),
                 self.tr("The settings could not be saved to {path}.").format(path=s.path),
             )
-        self.changes = SettingsChanges(theme_changed, mode_changed, restart)
+        self.changes = SettingsChanges(
+            theme_changed, mode_changed, restart, trash_source_changed=trash_changed
+        )
         self._apply_menu_integration()
         super().accept()
 

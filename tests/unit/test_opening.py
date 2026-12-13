@@ -166,3 +166,21 @@ def test_a_failed_keyframe_scan_is_only_logged(
         rig.keyframer.fail(ProbeError("ffprobe failed", stderr="boom"))
     assert rig.events == [Reading(a), Loaded(a)]
     assert "boom" in caplog.text
+
+
+@pytest.mark.req("F30")
+def test_close_drops_a_pending_probe_answer(rig: Rig, tmp_path: Path) -> None:
+    a = tmp_path / "a.mp4"
+    rig.opener.open(a)
+    rig.opener.close()
+    assert not rig.opener.reading
+    rig.prober.succeed(media_info(10))
+    assert rig.events == [Reading(a)]
+    assert rig.session.source is None
+
+
+@pytest.mark.req("F30")
+def test_close_cancels_the_keyframe_scan(rig: Rig, tmp_path: Path) -> None:
+    rig.loaded(tmp_path / "a.mp4")
+    rig.opener.close()
+    assert rig.keyframer.cancel_calls == 1

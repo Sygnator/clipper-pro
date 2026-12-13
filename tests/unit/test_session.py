@@ -388,3 +388,30 @@ def test_keyframes_for_another_file_are_ignored(source: Path, tmp_path: Path) ->
     s.set_keyframes(tmp_path / "other.mp4", (0.0, 2.0))
     assert calls == []
     assert s.media is not None and s.media.keyframes is None
+
+
+# ----------------------------------------------------------------------------- clear
+
+
+@pytest.mark.req("F30")
+def test_clear_goes_back_to_no_source_and_keeps_the_mode(loaded: Session) -> None:
+    loaded.set_mode(CutMode.ACCURATE)
+    calls: list[int] = []
+    loaded.subscribe(lambda: calls.append(1))
+    loaded.clear()
+    assert loaded.source is None
+    assert loaded.media is None
+    assert (loaded.start, loaded.end) == (0.0, 0.0)
+    assert loaded.output is None
+    assert loaded.mode is CutMode.ACCURATE
+    assert loaded.problems() == [Problem.NO_SOURCE]
+    assert len(calls) == 1
+
+
+@pytest.mark.req("F30")
+def test_clear_on_an_empty_session_notifies_nobody() -> None:
+    s = Session()
+    calls: list[int] = []
+    s.subscribe(lambda: calls.append(1))
+    s.clear()
+    assert calls == []

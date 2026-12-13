@@ -235,6 +235,7 @@ def run_gui(files: list[Path]) -> int:
         thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
         if tools and settings.thumbnails
         else None,
+        trash_source=settings.trash_source,
     )
     dialogs.parent_widget = window
 
@@ -261,6 +262,8 @@ def run_gui(files: list[Path]) -> int:
         dialog = SettingsDialog(settings, menu=menu, parent=window)
         accepted = dialog.exec()
         dialog.deleteLater()
+        if accepted and dialog.changes.trash_source_changed:
+            window.set_trash_source(settings.trash_source)
         if accepted and apply_changes(
             dialog.changes,
             settings,

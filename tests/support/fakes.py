@@ -28,6 +28,7 @@ class FakePlayer(QObject):
         self.loaded: list[Path] = []
         self.seeks: list[float] = []
         self.steps: list[int] = []
+        self.unloads = 0
         self.position = 0.0
         self.playing = False
         self._widget = QWidget()
@@ -38,6 +39,11 @@ class FakePlayer(QObject):
     def load(self, path: Path) -> None:
         self.loaded.append(Path(path))
         self.position = 0.0
+
+    def unload(self) -> None:
+        self.unloads += 1
+        self.position = 0.0
+        self.playing = False
 
     def play(self) -> None:
         self.playing = True
@@ -134,6 +140,25 @@ class FakeProber:
 
 class FakeKeyframer(FakeProber):
     """The ``keyframer(path, on_success, on_failure)`` seam. Answer with ``succeed(keyframes)``."""
+
+    def __init__(self, auto: Any = None) -> None:
+        super().__init__(auto)
+        self.cancel_calls = 0
+
+    def cancel(self) -> None:
+        self.cancel_calls += 1
+
+
+class FakeTrash:
+    """The ``trash(path) -> bool`` seam. Answers from ``answers`` in order, then True."""
+
+    def __init__(self) -> None:
+        self.calls: list[Path] = []
+        self.answers: list[bool] = []
+
+    def __call__(self, path: Path) -> bool:
+        self.calls.append(Path(path))
+        return self.answers.pop(0) if self.answers else True
 
 
 class FakeThumbnails(QObject):
