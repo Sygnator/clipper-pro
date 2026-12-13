@@ -137,7 +137,9 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`subscribe(cb) -> unsubscribe`:** `cb()` runs once per call that changes the state and never for a no-op. Unsubscribing is idempotent.
   - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise, or while keyframes are unknown, it's `start`.
   - **`set_keyframes(source, keyframes)`** (Phase 3): attaches keyframes found in the background to `media`, with one notification. The range is untouched. It's ignored when `source` isn't the loaded file.
+  - **`clear()`** (Phase 6): back to no Source with a zero range and no output; the mode is kept. One notification, none on an empty Session.
 - **`opening.SourceOpener(session, prober, keyframer=None, *, report)`** (pure): `open(path)` probes and loads into the Session. It calls `report(event)` with `Reading(path)`, then with `Loaded(path)` (after `Session.load`) or `Failed(path, error)`. `reading` is true while the latest open waits for its probe. Only the latest open's probe answer counts, and Keyframes go to `Session.set_keyframes`, which drops them for a Source that is no longer loaded. A failed keyframe scan is only logged.
+  - **`SourceOpener.close()`** (Phase 6): forgets the latest open (a probe answer still on its way is dropped, `reading` becomes false) and calls `keyframer.cancel()`.
 - **`updates`** (Phase 6, pure): `parse_version`, `Version`, `Release.page_url`, `parse_latest_release`, `is_due`, `newer_release`.
 
 ### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
@@ -228,12 +230,14 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`LaunchChooser(burst_seconds=1.0).accept(t) -> bool`:** whether a launch replaces the file on screen. Explorer starts one launch per selected file, the right-clicked one first, and they reach the window in any order. Within a burst the earliest launch wins; a launch more than `burst_seconds` after the shown one starts a new burst. The window uses it for its own file and for every forwarded launch. `send_to_primary` retries the connection until the deadline and returns `True` only after the answer.
   - **`forward_or_become_primary(paths, timeout_ms)`** is what a launch uses: like `send_to_primary`, but while it waits it keeps trying the lock. A primary that is closing (still locked, no longer listening) is taken over: it returns `False` with `is_primary` set. The app waits up to 20 s, because the primary only answers once its start-up has finished.
 - **`reveal`** (Phase 5–6): `reveal_command(path, platform)` is Explorer's `/select,` on Windows and `None` elsewhere. On Linux `reveal_in_file_manager(path, on_failure, call=None)` sends `org.freedesktop.FileManager1.ShowItems([file URI], "")` on the session bus; `on_failure` runs once when there's no bus or the call fails, and the window then opens the folder.
+- **`trash`** (Phase 6): `move_to_trash(path) -> bool` moves a file to the Recycle Bin (Linux: the freedesktop trash) through `QFile.moveToTrash`, never deleting it; `False` leaves the file where it was.
 
 ### 5.5 `clipper.ui.*`
 - **`main_window.MainWindow(*, session, player, runner, prober, dialogs, tools)`.** It takes no other dependencies, and every modal or slow collaborator is injected:
   - **`prober(path, on_success, on_failure)`:** asynchronous.
   - **`dialogs`:** has `error(title, text, details="")`, `info(title, text)`, `confirm_overwrite(path) -> bool`, `confirm_quit_during_cut() -> bool`, `choose_source() -> Path | None` and `choose_output(suggested) -> Path | None`.
   - **`player`:** implements the `Player` protocol (`widget`, `load`, `play`, `pause`, `seek`, `step_frame` plus their signals).
+  - **`Player.unload()`** (Phase 6): stops playback and releases the file, so it can be moved or deleted.
   - **`tools`:** `FfmpegTools | None`.
   - **`keyframer`** (Phase 3, optional): `keyframer(path, on_success, on_failure)`, asynchronous. It's called after a successful probe whose `MediaInfo` has no keyframes; `MainWindow` hands it, with `prober`, to a `SourceOpener`, which attaches the answer to the Session. A failure is only logged.
   - **`thumbnails`** (Phase 3, optional): a `ThumbnailService`-like object, handed to the timeline.
@@ -296,6 +300,8 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F27 | Linux: an applications-menu entry ("Open with" for video types) from Settings, per user, reversible, naming the .AppImage file | BP §7.4, §7.5 | 6 | auto |
 | F28 | Linux: an AppImage built on the glibc 2.35 baseline with bundled FFmpeg and licences; `--self-test` passes on it, also on Debian 12 and Arch, and it opens a window | BP §7.4 | 6 | auto |
 | F29 | Update check: once a day (on by default, off in Settings) the app asks GitHub for the latest release and shows a non-modal notice when it is newer; Help → Check for updates always asks; nothing is downloaded; `--self-test` checks that HTTPS works | issue #47, ADR 0010 | 6 | auto |
+| F30 | File → Close video (Ctrl+W) releases the video (player, probe, keyframe scan, thumbnails) and returns to the "no file" state | issue #17 | 6 | auto |
+| F31 | Optional: after a successful cut, the source goes to the Recycle Bin (Linux: the trash), never deleted; off by default (Settings), decided when the cut starts, retried, reported when it fails | issue #17, ADR 0011 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |

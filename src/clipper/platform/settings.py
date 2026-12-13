@@ -71,6 +71,18 @@ class AppSettings:
         self._qs.setValue("thumbnails", "true" if value else "false")
 
     @property
+    def trash_source(self) -> bool:
+        """Tick "Move the source to the Recycle Bin" when the app starts. Off by default."""
+        value = self._qs.value("trash_source")
+        if isinstance(value, bool):
+            return value
+        return isinstance(value, str) and value.lower() == "true"
+
+    @trash_source.setter
+    def trash_source(self, value: bool) -> None:
+        self._qs.setValue("trash_source", "true" if value else "false")
+
+    @property
     def update_check(self) -> bool:
         """Ask GitHub once a day whether a newer release exists (ADR 0010). On by default."""
         value = self._qs.value("update_check")

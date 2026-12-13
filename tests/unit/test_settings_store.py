@@ -132,3 +132,20 @@ def test_update_check_false_written_by_hand(tmp_path: Path) -> None:
     path = tmp_path / "settings.ini"
     path.write_text("[General]\nupdate_check=false\n", encoding="utf-8")
     assert AppSettings(path).update_check is False
+
+
+@pytest.mark.req("F31")
+def test_trash_source_is_off_by_default_and_persists(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    assert s.trash_source is False
+    s.trash_source = True
+    s.sync()
+    assert AppSettings(path).trash_source is True
+
+
+@pytest.mark.req("F31")
+def test_unreadable_trash_source_value_means_off(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text("[General]\ntrash_source=maybe\n", encoding="utf-8")
+    assert AppSettings(path).trash_source is False

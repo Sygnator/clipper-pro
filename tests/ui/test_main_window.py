@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
 
 from tests.support.builders import media_info
@@ -869,3 +869,156 @@ def test_update_notice_is_hidden_and_help_has_check_for_updates(harness, qtbot) 
     assert action is not None
     with qtbot.waitSignal(h.window.update_check_requested, timeout=1000):
         action.trigger()
+
+
+# -------------------------------------------------- File -> Close and the source to the trash
+
+
+def finish_cut(h, status=CutStatus.SUCCEEDED, write_output: bool = True):
+    """Start a cut and finish it with ``status``; returns the source and the output."""
+    source = h.session.source
+    click(h.child("cutButton"))
+    out = h.runner.jobs[-1].final_output
+    if write_output:
+        out.write_bytes(b"clip")
+    h.runner.finish(result(status, out if status is CutStatus.SUCCEEDED else None))
+    return source, out
+
+
+def close_action(h) -> QAction:
+    action = h.window.findChild(QAction, "closeAction")
+    assert action is not None
+    return action
+
+
+@pytest.mark.req("F30")
+def test_close_releases_the_video(harness) -> None:
+    h = harness()
+    source = h.load()
+    close_action(h).trigger()
+    assert h.player.unloads == 1
+    assert h.session.source is None
+    assert h.window.preview.currentIndex() == 0
+    assert h.child("sourceLabel").text() == "No video loaded"
+    assert not h.child("cutButton").isEnabled()
+    assert h.keyframer.cancel_calls >= 1
+    assert source.name in h.child("statusLabel").text()
+    assert not close_action(h).isEnabled()
+
+
+@pytest.mark.req("F30")
+def test_close_does_nothing_during_a_cut(harness) -> None:
+    h = harness()
+    h.load()
+    click(h.child("cutButton"))
+    assert not close_action(h).isEnabled()
+    h.window.close_file()
+    assert h.player.unloads == 0
+    assert h.session.source is not None
+
+
+@pytest.mark.req("F30")
+def test_close_while_the_probe_is_pending(harness) -> None:
+    h = harness()
+    h.prober.auto = None
+    h.window.open_file(h.make_source())
+    assert close_action(h).isEnabled()
+    h.window.close_file()
+    h.prober.succeed(media_info(10))
+    assert h.session.source is None
+
+
+@pytest.mark.req("F31")
+def test_the_trash_box_is_off_by_default_and_follows_the_setting(harness) -> None:
+    h = harness()
+    assert not h.child("trashSourceCheck").isChecked()
+    h.window.set_trash_source(True)
+    assert h.child("trashSourceCheck").isChecked()
+
+
+@pytest.mark.req("F31")
+def test_a_successful_cut_moves_the_source_to_the_trash(harness) -> None:
+    h = harness()
+    source = h.load()
+    h.window.set_trash_source(True)
+    _, out = finish_cut(h)
+    assert h.trash.calls == [source]
+    assert h.player.unloads == 1
+    assert h.session.source is None
+    assert str(out) in h.child("statusLabel").text()
+    assert not h.child("showInFolderButton").isHidden()
+    assert h.dialogs.errors == []
+
+
+@pytest.mark.req("F31")
+@pytest.mark.parametrize("case", ["unticked", "cancelled", "failed", "no output file"])
+def test_the_source_stays_when_nothing_was_saved(harness, case: str) -> None:
+    h = harness()
+    h.load()
+    h.window.set_trash_source(case != "unticked")
+    if case == "cancelled":
+        finish_cut(h, CutStatus.CANCELLED)
+    elif case == "failed":
+        finish_cut(h, CutStatus.FAILED)
+    else:
+        finish_cut(h, write_output=case == "unticked")
+    assert h.trash.calls == []
+    assert h.player.unloads == 0
+
+
+@pytest.mark.req("F31")
+def test_the_decision_is_taken_when_the_cut_starts(harness) -> None:
+    h = harness()
+    source = h.load()
+    h.window.set_trash_source(True)
+    click(h.child("cutButton"))
+    assert not h.child("trashSourceCheck").isEnabled()
+    h.window.trash_check.setChecked(False)
+    out = h.runner.jobs[0].final_output
+    out.write_bytes(b"clip")
+    h.runner.finish(result(CutStatus.SUCCEEDED, out))
+    assert h.trash.calls == [source]
+
+
+@pytest.mark.req("F31")
+def test_a_failed_move_is_retried(harness, monkeypatch) -> None:
+    import clipper.ui.main_window as main_window
+
+    monkeypatch.setattr(main_window, "TRASH_RETRY_MS", 1)
+    h = harness()
+    h.load()
+    h.window.set_trash_source(True)
+    h.trash.answers = [False, True]
+    finish_cut(h)
+    h.qtbot.waitUntil(lambda: len(h.trash.calls) == 2)
+    assert h.dialogs.errors == []
+
+
+@pytest.mark.req("F31")
+def test_the_source_is_left_when_the_move_keeps_failing(harness, monkeypatch) -> None:
+    import clipper.ui.main_window as main_window
+
+    monkeypatch.setattr(main_window, "TRASH_RETRY_MS", 1)
+    h = harness()
+    h.load()
+    h.window.set_trash_source(True)
+    h.trash.answers = [False] * main_window.TRASH_ATTEMPTS
+    finish_cut(h)
+    h.qtbot.waitUntil(lambda: len(h.dialogs.errors) == 1)
+    assert len(h.trash.calls) == main_window.TRASH_ATTEMPTS
+
+
+@pytest.mark.req("F31")
+def test_opening_a_file_stops_pending_attempts(harness, monkeypatch) -> None:
+    import clipper.ui.main_window as main_window
+
+    monkeypatch.setattr(main_window, "TRASH_RETRY_MS", 50)
+    h = harness()
+    h.load()
+    h.window.set_trash_source(True)
+    h.trash.answers = [False] * 10
+    finish_cut(h)
+    h.load(name="drugi.mp4")
+    h.qtbot.wait(300)
+    assert len(h.trash.calls) == 1
+    assert h.dialogs.errors == []

@@ -184,6 +184,10 @@ class Session:
             output=default_output_path(source),
         )
 
+    def clear(self) -> None:
+        """Back to no Source (File → Close). The cut mode is kept."""
+        self._update(source=None, media=None, start=0.0, end=0.0, output=None)
+
     def set_keyframes(self, source: Path, keyframes: tuple[float, ...]) -> None:
         """Attach keyframes found in the background. Ignored if ``source`` is no longer loaded."""
         if self._media is None or source != self._source:
