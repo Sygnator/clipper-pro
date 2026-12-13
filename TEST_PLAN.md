@@ -211,7 +211,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - Bad stored values fall back to the defaults, and assigning a bad value raises `ValueError`.
   - Call `sync()` to write the file.
   - `update_check` (default on), `last_update_check` (seconds, or `None`) and `skipped_version` (`""` for none) belong to the update check (ADR 0010).
-- **`release_feed.ReleaseFeed(parent=None, *, url, timeout_ms=5000)`** (Phase 6): `fetch(on_done)` calls `on_done(Release | None)` exactly once, from the event loop; concurrent fetches share one request; it sends only `User-Agent: ClipperPro` and `Accept: application/vnd.github+json`.
+- **`release_feed.ReleaseFeed(parent=None, *, url, timeout_ms=5000)`** (Phase 6): `fetch(on_done)` calls `on_done(Release | None)` exactly once, from the event loop; concurrent fetches share one request; it sends only `User-Agent: ClipperPro` and `Accept: application/vnd.github+json`. `use_system_tls()`, called before the first request, makes Windows use schannel.
 - **`shell_integration_win`** (Phase 4; importable on every OS):
   - **Keys:** `SUPPORTED_EXTENSIONS`, `context_menu_key(ext)`, `APP_KEY`.
   - **Functions:** `register(registry, exe, label)`, `unregister(registry)`, `status(...) -> IntegrationStatus.{NOT_REGISTERED, REGISTERED, STALE}`.
@@ -257,7 +257,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 - **`update_notice.UpdateNotice`** (Phase 6; `updateNotice`, buttons `updateDownloadButton`, `updateSkipButton`, `updateLaterButton`; hidden until `show_release(version)`) and **`updates.UpdateChecker(settings, feed, notice, *, running, dialogs, open_url, clock)`** with `check_if_due()` and `check_now()`. MainWindow has the `update_check_requested` signal and the `checkUpdatesAction` in Help. SettingsDialog has `updateCheck`.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
-  - **Phase 6 (update check):** the self-test reports `TLS: OK (<backend>)` and fails without a TLS backend, because the update check needs HTTPS.
+  - **Phase 6 (update check):** the self-test reports `TLS: OK (<backend>)` and fails without a TLS backend, because the update check needs HTTPS. It picks the backend the app uses, so on Windows it reports `schannel`.
   - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.
   - **Phase 6:** `launcher_path()` is the `APPIMAGE` file when the executable runs inside that AppImage's `APPDIR`, else the executable. Restarts and the applications-menu entry use it; `app_dir()` keeps using the executable.
 

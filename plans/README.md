@@ -600,6 +600,16 @@ Written by the `/improve` skill (`plan`) for issue #47 against commit `1912bec`.
     - 29 passed in about 5 s each.
     - One failed after 43 min 42 s. The System log shows Modern Standby from 12:51:51 to 13:35:29, so a 5 s `waitUntil` failed after the wake-up. That is not a code fault.
   - **Seen by the executor, not caused by this change (not checked on the base commit):** listing `tests/ui/test_main_window.py tests/ui/test_settings_dialog.py tests/integration/test_self_test_cli.py tests/test_traceability.py tests/ui/test_i18n.py` in that order gives "fixture 'harness' not found" in `test_i18n.py::test_window_is_translated`. Directory order and the full suite pass.
-  - **Still to do:**
-    - a `release.yml` dry run on the branch: both self-tests and both containers must print `TLS: OK`;
-    - the owner's manual checks (the PR's checklist).
+  - **Dry run** ([49111057409](https://github.com/Sygnator/clipper-pro/actions/runs/49111057409)): green. The Windows build, the AppImage, and the Debian 12 and Arch containers all printed `TLS: OK (openssl)`.
+  - **Owner's manual check found a crash (fixed in the PR):**
+    - Run from source, the app died with an access violation about 5 s after start, during the first request, and logged nothing.
+    - Cause: Qt's OpenSSL backend loads `libssl-3-x64.dll` by name from the DLL search path. On the owner's machine that is PostgreSQL's copy, and it was linked against Python's `libcrypto-3-x64.dll`, which the running app had already loaded.
+    - The self-test missed it, because Python's `libcrypto` isn't loaded at that point there.
+    - Fix: `release_feed.use_system_tls()` makes Windows use schannel. `main.py` calls it before the first request, and the self-test calls it too, so on Windows it reports `TLS: OK (schannel)` (asserted in `test_self_test_cli.py`). ADR 0010 records it.
+    - Verified:
+      - the full app with `__version__ = "1.0.0"` survived 3 of 3 offscreen runs and logged the answer;
+      - pytest 617 passed / 6 skipped;
+      - ruff, format and pyright clean.
+    - Linux keeps the system OpenSSL. A real request from the AppImage is still a manual check on the owner's Debian.
+  - **Owner's change:** the automatic check starts 3 s after the window opens, not 5 s (`UPDATE_CHECK_DELAY_MS`). The request doesn't block the UI, and an earlier bar is less likely to shift the layout while the user is already working.
+  - **Still to do:** a second dry run (the Windows build must now report `schannel`), and the owner's manual checks (the PR's checklist).

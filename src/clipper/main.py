@@ -26,7 +26,7 @@ KEYFRAME_CACHE_BYTES = 20 * 1024 * 1024  # an entry is about 65 kB for a two-hou
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
-UPDATE_CHECK_DELAY_MS = 5_000  # after the window is up, so start-up isn't slower
+UPDATE_CHECK_DELAY_MS = 3_000  # after the window is up, so start-up isn't slower
 
 
 def is_frozen() -> bool:
@@ -158,7 +158,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
-    from clipper.platform.release_feed import ReleaseFeed
+    from clipper.platform.release_feed import ReleaseFeed, use_system_tls
     from clipper.platform.reveal import reveal
     from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
@@ -292,8 +292,10 @@ def run_gui(files: list[Path]) -> int:
 
     window.show_in_folder_requested.connect(show_in_folder)
 
-    # The update check (ADR 0010): one request to GitHub a day, through the system proxy.
+    # The update check (ADR 0010): one request to GitHub a day, through the system proxy
+    # and, on Windows, the system's TLS.
     QNetworkProxyFactory.setUseSystemConfiguration(True)
+    use_system_tls()
     updates = UpdateChecker(
         settings,
         ReleaseFeed(app),

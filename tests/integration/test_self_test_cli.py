@@ -51,6 +51,8 @@ def test_self_test_checks_library_isolation(tools: media.Tools, tmp_path: Path) 
     assert proc.returncode == 0, output
     assert "library isolation: OK" in output
     assert "TLS: OK" in output
+    if sys.platform == "win32":  # Windows' own TLS: no libssl from PATH (ADR 0010)
+        assert "TLS: OK (schannel)" in output
 
 
 @pytest.mark.phase(4)

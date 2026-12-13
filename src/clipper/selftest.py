@@ -59,9 +59,12 @@ def run(located: Located, report: Report = print, *, check: Check = readiness.ch
 
 
 def _check_tls(report: Report) -> None:
-    """The update check (ADR 0010) needs HTTPS, so a Qt TLS backend must load."""
+    """The update check (ADR 0010) needs HTTPS, so the TLS backend the app uses must load."""
     from PySide6.QtNetwork import QSslSocket
 
+    from clipper.platform.release_feed import use_system_tls
+
+    use_system_tls()
     if not QSslSocket.supportsSsl():
         raise SelfTestFailure("no TLS backend: Qt can't make HTTPS requests")
     report(f"TLS: OK ({QSslSocket.activeBackend()})")

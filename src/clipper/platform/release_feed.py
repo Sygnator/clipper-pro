@@ -7,10 +7,11 @@ The app's only network request. It runs on the event loop through QNetworkAccess
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Callable
 
 from PySide6.QtCore import QCoreApplication, QObject, QUrl
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest, QSslSocket
 
 from clipper.core.updates import LATEST_RELEASE_API, Release, parse_latest_release
 
@@ -21,6 +22,18 @@ MAX_BODY_BYTES = 1_000_000
 USER_AGENT = b"ClipperPro"  # GitHub requires one; it carries no version or system details
 
 OnDone = Callable[[Release | None], None]
+
+
+def use_system_tls() -> None:
+    """On Windows, make HTTPS go through Windows' own TLS (schannel), not OpenSSL.
+
+    Call it before the first request. Qt's OpenSSL backend loads ``libssl-3-x64.dll`` by
+    name from the DLL search path. Python's own ``libcrypto-3-x64.dll`` is often loaded
+    already, and a ``libssl`` from another program on PATH (PostgreSQL, for one) linked
+    against it crashes the process. Schannel is part of Windows and loads no such DLL.
+    """
+    if sys.platform == "win32" and "schannel" in QSslSocket.availableBackends():
+        QSslSocket.setActiveBackend("schannel")
 
 
 class ReleaseFeed(QObject):
