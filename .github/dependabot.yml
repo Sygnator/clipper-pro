@@ -26,6 +26,11 @@ updates:
     groups:
       site-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # @astrojs/check (0.9.12) only accepts typescript ^5 || ^6, so a TypeScript major breaks
+      # `npm ci` (PR #45). Remove this once @astrojs/check supports TypeScript 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # The workflows' actions (actions/checkout, setup-uv, setup-node, upload and deploy).
   - package-ecosystem: "github-actions"
