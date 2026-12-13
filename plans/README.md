@@ -613,3 +613,34 @@ Written by the `/improve` skill (`plan`) for issue #47 against commit `1912bec`.
     - Linux keeps the system OpenSSL. A real request from the AppImage is still a manual check on the owner's Debian.
   - **Owner's change:** the automatic check starts 3 s after the window opens, not 5 s (`UPDATE_CHECK_DELAY_MS`). The request doesn't block the UI, and an earlier bar is less likely to shift the layout while the user is already working.
   - **Still to do:** a second dry run (the Windows build must now report `schannel`), and the owner's manual checks (the PR's checklist).
+
+## Source to the Recycle Bin (2026-12-13)
+
+Written by the `/improve` skill (`plan`) for issue #17 against commit `e43dc90`. The owner wants it in 1.3.0, as fast as possible, with subagents. The design is the one in the issue, which the owner wrote with the tester's request in mind:
+- **File → Close video (Ctrl+W)** releases the video and returns to the "no file" state.
+- A box next to **Cut**: "Move the source to the Recycle Bin after cutting". Its starting state comes from a setting, **off by default**.
+- Recycle Bin (Linux: the trash) only, never a permanent delete; only after a successful cut whose output exists and isn't the source.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [033](033-source-to-trash.md) | File → Close, and an optional move of the source to the Recycle Bin after a successful cut | #17 | P2 | M | — | DONE |
+
+**Decided while planning, from the code**
+- The issue's open question is answered: on Windows 11, `QMediaPlayer.setSource(QUrl())` releases the file at once (verified with a scratch script on 2026-12-13), and `QFile.moveToTrash` returns `bool` in this PySide6.
+- A killed keyframe or thumbnail job can still hold the file for a moment, so the move is retried (10 × 300 ms on `QTimer`) before it gives up and reports.
+- Seams: `Player.unload()`, `Session.clear()`, `SourceOpener.close()` (cancels the keyframe scan; `Keyframer` becomes a protocol), `platform/trash.move_to_trash`, injected into `MainWindow` so the UI tests never touch a real Recycle Bin.
+- The decision is taken when the cut starts, and opening another file stops pending attempts.
+- New requirements F30 (Close) and F31 (the move), ADR 0011.
+
+**Considered and left out**
+- **A permanent delete,** even as a fallback: not recoverable.
+- **A "Delete source" button after the cut:** an extra step, and the player would still hold the file.
+- **Remembering the box's last state instead of a setting:** the issue asks for a setting, so nobody gets a ticked box by surprise.
+
+**Execution notes**
+- **033 (2026-12-13):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `e43dc90`, then reviewed. Every hunk traces to a plan step and every file is in the plan's scope; no STOP and no revision round.
+  - Accepted details: the "no output saved" cases are one parametrized test; the `trash.py` docstring is one character shorter to fit 100 columns; the README shortcuts test needed the `Ctrl+W` row (the plan's README step).
+  - The reviewer re-ran the gate in the worktree and again in the main checkout: ruff and format clean, pyright 0 errors, pytest 640 passed / 6 skipped (baseline 617 / 6), self-test OK, 0 unfinished translations.
+  - Seen in review, left as is: Close doesn't reset an output path the user typed and never committed (the field keeps the text). Cosmetic, because Cut is disabled with no source.
+  - Still to do: the owner's manual check with a real file and the real Recycle Bin (the PR's checklist).
