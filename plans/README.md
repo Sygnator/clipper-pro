@@ -462,24 +462,38 @@ The owner's decisions for the public website, made one at a time in a planning s
 - 031: `og:image` per language (1200×630), `twitter:card`, `apple-touch-icon`, image `alt` texts.
 - Not possible on `github.io/clipper-pro/`: a `robots.txt` (only a host's root counts). It comes with a custom domain.
 
-**Publication-day checklist (the owner)**
-- [ ] Release **1.2.0** first, or with the site. The fixed links exist only from 1.2.0: v1.1.0 has versioned file names and no AppImage. Alternative: upload fixed-name copies to v1.1.0 (`gh release upload`).
-- [ ] Make the repository public.
-- [ ] Settings → Actions → General: "Require approval for all outside collaborators" for fork PRs (can't be set while private).
-- [ ] Settings → Pages: source "GitHub Actions". Then Settings → Secrets and variables → Actions → Variables: `PAGES_ENABLED` = `true`, and run the Pages workflow (`workflow_dispatch`). The "Clipper Pro" board may stay private.
-- [ ] Decide the **domain** before announcing: moving later breaks `github.io` links and resets search ranking.
-- [ ] Repository "About": the website URL, a description and topics (video-editor, ffmpeg, lossless, pyside6, windows, linux).
-- [ ] Search engines: Google Search Console (URL-prefix property `https://sygnator.github.io/clipper-pro/`, verified with an HTML file in `site/public/`), submit `sitemap-index.xml`; the same in Bing Webmaster Tools.
-- [x] The old tag `v.1.0.0-alpha` (typo) is now `v1.0.0-alpha`, and the release is renamed "Clipper Pro v1.0.0-alpha" (pre-release). Done 2026-12-12.
-- [ ] Commit e-mails become public: accepted.
-- [ ] Links in 1.1.0 (About, NOTICE, the FFmpeg source offer) point to the repository and return 404 to outsiders until publication. That's a reason not to delay it.
+**Publication checklist (the owner): done 2026-12-13**
+- [x] Release **1.2.0** with fixed file names and `SHA256SUMS`. The repository went public first, because a private repository's artifact quota is a monthly average and the release dry run couldn't upload. All four `releases/latest/download/<name>` links work, and `SHA256SUMS` matches GitHub's asset digests.
+- [x] The repository is public. Commit e-mails are public: accepted. The links in 1.1.0 (About, NOTICE, the FFmpeg source offer) work now.
+- [x] `SECURITY.md` (#42), and **Private vulnerability reporting** is on.
+- [x] Settings → Actions → General: fork PR workflows need approval for all external contributors.
+- [x] Ruleset "Protection II" on `master`:
+  - no deletion and no force push;
+  - a PR is required;
+  - `ubuntu-latest` and `windows-latest` must pass;
+  - admins may bypass for pull requests only.
+
+  If the job names in `ci.yml` change, update the required checks.
+- [x] Secret scanning and push protection are on, and so are Dependabot alerts.
+- [x] Pages: source "GitHub Actions", `PAGES_ENABLED` = `true`. The site is live at https://sygnator.github.io/clipper-pro/. The "Clipper Pro" board stays private.
+- [x] Repository "About": the website URL, the description and the topics.
+- [x] The old tag `v.1.0.0-alpha` (typo) is now `v1.0.0-alpha`, and the release is renamed "Clipper Pro v1.0.0-alpha" (pre-release).
+
+**Still open after publication (the owner)**
+- [ ] A manual check of the published 1.2.0 files against `docs/release-checklist.md`: the installer, the ZIP and the AppImage. It was skipped before tagging; the automated packaging tests passed. A problem means a 1.2.1.
+- [ ] Decide the **domain** before announcing widely. With a custom domain, GitHub redirects the `github.io` address. Then:
+  - change `site` and `base` in `site/astro.config.mjs`;
+  - add `site/public/CNAME`;
+  - update the expected prefix in `site/tests/built-html.test.mjs`;
+  - add a `robots.txt` that points at the sitemap.
+- [ ] Search engines on the final address: Google Search Console (verified with an HTML file in `site/public/`), then submit `sitemap-index.xml`. The same in Bing Webmaster Tools.
 
 **Later (separate issues, after publication)**
 - **Screenshots** from the owner's footage (plan 031; `docs/site-screenshots.md`), then show the gallery again: one line in `site/src/components/Home.astro`. The site launches without it (owner's decision, 2026-12-12).
 - Windows code signing: SignPath Foundation (OSS), Certum Open Source or Azure Trusted Signing. `release.yml` already has the `WINDOWS_SIGNING_PFX` slot. Signing also removes the site's SmartScreen FAQ entry.
 - An update check in the app (`releases/latest`).
 - winget; AppImageHub or Flathub.
-- Dependabot for `site/` (npm) and GitHub Actions.
+- ~~Dependabot for `site/` (npm) and GitHub Actions.~~ Done 2026-12-13: `.github/dependabot.yml` (uv, npm, GitHub Actions; weekly, minor and patch grouped).
 - A changelog subpage from `docs/releases/`. It needs a build trigger from `release.yml` (`workflow_call` or a job), because a release created by `GITHUB_TOKEN` triggers no other workflow.
 - A video loop of a real cut, from the owner's footage.
 
