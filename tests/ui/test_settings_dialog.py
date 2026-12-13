@@ -198,3 +198,23 @@ def test_a_moved_appimage_is_explained(make, linux_menu) -> None:
     dialog, _ = make(menu)
     assert child(dialog, "menuStaleNote").isVisibleTo(dialog)
     assert not child(dialog, "menuIntegrationCheck").isChecked()
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F23", "F29")
+def test_update_check_is_on_by_default_and_needs_no_restart(make) -> None:
+    dialog, settings = make()
+    box = child(dialog, "updateCheck")
+    assert box.isChecked()
+    box.setChecked(False)
+    dialog.accept()
+    assert settings.update_check is False
+    assert dialog.changes.restart_required is False
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F23", "F29")
+def test_update_check_starts_unchecked_when_off(make, tmp_path: Path) -> None:
+    (tmp_path / "settings.ini").write_text("[General]\nupdate_check=false\n", encoding="utf-8")
+    dialog, _ = make()
+    assert not child(dialog, "updateCheck").isChecked()

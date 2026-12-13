@@ -1,5 +1,5 @@
 """Test adapters for the seams in TEST_PLAN.md §4: Player, cut runner, prober, keyframer,
-thumbnails, dialogs, registry.
+thumbnails, dialogs, update feed, registry.
 
 Each fake implements the same interface as the production adapter and records what
 the code under test asked of it, so UI tests never launch processes or modal dialogs.
@@ -220,3 +220,36 @@ class MemoryRegistry:
 
     def keys_containing(self, fragment: str) -> Sequence[str]:
         return [k for k in self.keys if fragment.lower() in k]
+
+
+class FakeReleaseFeed:
+    """Records each fetch; ``answer`` delivers one result to everything waiting."""
+
+    def __init__(self) -> None:
+        self.waiting: list[Callable[[Any], None]] = []
+        self.fetches = 0
+
+    def fetch(self, on_done: Callable[[Any], None]) -> None:
+        self.fetches += 1
+        self.waiting.append(on_done)
+
+    def answer(self, release: Any) -> None:
+        waiting, self.waiting = self.waiting, []
+        for on_done in waiting:
+            on_done(release)
+
+
+class FakeUpdateDialogs:
+    def __init__(self, open_page: bool = False) -> None:
+        self.open_page = open_page
+        self.shown: list[tuple[str, ...]] = []
+
+    def up_to_date(self, running: str) -> None:
+        self.shown.append(("up_to_date", running))
+
+    def failed(self) -> None:
+        self.shown.append(("failed",))
+
+    def available(self, version: str, running: str) -> bool:
+        self.shown.append(("available", version, running))
+        return self.open_page

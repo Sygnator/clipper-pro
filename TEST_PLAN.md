@@ -138,6 +138,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`effective_start`** (Phase 3): in Fast mode, the largest keyframe ≤ start (with 1e-6 tolerance). Otherwise, or while keyframes are unknown, it's `start`.
   - **`set_keyframes(source, keyframes)`** (Phase 3): attaches keyframes found in the background to `media`, with one notification. The range is untouched. It's ignored when `source` isn't the loaded file.
 - **`opening.SourceOpener(session, prober, keyframer=None, *, report)`** (pure): `open(path)` probes and loads into the Session. It calls `report(event)` with `Reading(path)`, then with `Loaded(path)` (after `Session.load`) or `Failed(path, error)`. `reading` is true while the latest open waits for its probe. Only the latest open's probe answer counts, and Keyframes go to `Session.set_keyframes`, which drops them for a Source that is no longer loaded. A failed keyframe scan is only logged.
+- **`updates`** (Phase 6, pure): `parse_version`, `Version`, `Release.page_url`, `parse_latest_release`, `is_due`, `newer_release`.
 
 ### 5.3 `clipper.core.cache` and `clipper.core.ffmpeg.*`
 - **`cache`** (Phase 3):
@@ -209,6 +210,8 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - `language` is `system`, `pl` or `en`; `theme` is `system`, `light` or `dark`; `default_mode` is a `CutMode`.
   - Bad stored values fall back to the defaults, and assigning a bad value raises `ValueError`.
   - Call `sync()` to write the file.
+  - `update_check` (default on), `last_update_check` (seconds, or `None`) and `skipped_version` (`""` for none) belong to the update check (ADR 0010).
+- **`release_feed.ReleaseFeed(parent=None, *, url, timeout_ms=5000)`** (Phase 6): `fetch(on_done)` calls `on_done(Release | None)` exactly once, from the event loop; concurrent fetches share one request; it sends only `User-Agent: ClipperPro` and `Accept: application/vnd.github+json`. `use_system_tls()`, called before the first request, makes Windows use schannel.
 - **`shell_integration_win`** (Phase 4; importable on every OS):
   - **Keys:** `SUPPORTED_EXTENSIONS`, `context_menu_key(ext)`, `APP_KEY`.
   - **Functions:** `register(registry, exe, label)`, `unregister(registry)`, `status(...) -> IntegrationStatus.{NOT_REGISTERED, REGISTERED, STALE}`.
@@ -251,8 +254,10 @@ These are the parts of the application the tests rely on. Names and behaviour mu
 - **`i18n`:** has `load_translator(language, directory=None) -> QTranslator | None` and `language_for_locale(name)`. Polish locales map to `pl` and every other locale to `en`. The catalogues are `src/clipper/i18n/clipper_{pl,en}.ts`.
 - **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always draws with Fusion (Fusion itself, or a `QProxyStyle` whose `baseStyle()` is Fusion), and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
 - **`settings_dialog.SettingsDialog(settings, *, menu)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `menuIntegrationCheck`, which is hidden when `menu` is `None` (`ExplorerMenu(registry, exe)` on Windows, `ApplicationsMenu(data_home, program, icon)` on Linux; the app passes one only in the built app). After `accept()`, `restart_required` is set.
+- **`update_notice.UpdateNotice`** (Phase 6; `updateNotice`, buttons `updateDownloadButton`, `updateSkipButton`, `updateLaterButton`; hidden until `show_release(version)`) and **`updates.UpdateChecker(settings, feed, notice, *, running, dialogs, open_url, clock)`** with `check_if_due()` and `check_now()`. MainWindow has the `update_check_requested` signal and the `checkUpdatesAction` in Help. SettingsDialog has `updateCheck`.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
+  - **Phase 6 (update check):** the self-test reports `TLS: OK (<backend>)` and fails without a TLS backend, because the update check needs HTTPS. It picks the backend the app uses, so on Windows it reports `schannel`.
   - **Phase 4:** `parse_args` takes any number of `files` (the last one is opened), and `--register-explorer` / `--unregister-explorer` change the Explorer entries headlessly and exit. Registering from a source tree (not the built exe) exits 2 without touching the registry. A second launch forwards its files to the primary instance and exits 0.
   - **Phase 6:** `launcher_path()` is the `APPIMAGE` file when the executable runs inside that AppImage's `APPDIR`, else the executable. Restarts and the applications-menu entry use it; `app_dir()` keeps using the executable.
 
@@ -290,6 +295,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F26 | Linux: "Show in folder" selects the clip through the freedesktop FileManager1 D-Bus interface, else opens the folder | BP §7.4 | 6 | auto |
 | F27 | Linux: an applications-menu entry ("Open with" for video types) from Settings, per user, reversible, naming the .AppImage file | BP §7.4, §7.5 | 6 | auto |
 | F28 | Linux: an AppImage built on the glibc 2.35 baseline with bundled FFmpeg and licences; `--self-test` passes on it, also on Debian 12 and Arch, and it opens a window | BP §7.4 | 6 | auto |
+| F29 | Update check: once a day (on by default, off in Settings) the app asks GitHub for the latest release and shows a non-modal notice when it is newer; Help → Check for updates always asks; nothing is downloaded; `--self-test` checks that HTTPS works | issue #47, ADR 0010 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |

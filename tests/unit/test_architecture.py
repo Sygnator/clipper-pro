@@ -16,6 +16,7 @@ PURE = {
     "clipper/core/timecode.py",
     "clipper/core/session.py",
     "clipper/core/opening.py",
+    "clipper/core/updates.py",
     "clipper/core/ffmpeg/jobs.py",
     "clipper/core/ffmpeg/progress.py",
 }

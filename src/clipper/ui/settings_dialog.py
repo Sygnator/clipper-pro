@@ -1,4 +1,5 @@
-"""The settings dialog: language, theme, default cut mode, thumbnails, file-manager menu.
+"""The settings dialog: language, theme, default cut mode, thumbnails, update check and
+the file-manager menu.
 
 It only edits ``AppSettings`` (and the file-manager menu entry: Explorer on Windows, the
 applications menu on Linux). Applying a change to the running app is
@@ -100,12 +101,22 @@ class SettingsDialog(QDialog):
         self.thumbnails_check.setObjectName("thumbnailsCheck")
         self.thumbnails_check.setToolTip(self.tr("They can take a long time to load on 4K videos."))
         self.thumbnails_check.setChecked(settings.thumbnails)
+        self.update_check = QCheckBox(self.tr("Tell me when a new version is available"))
+        self.update_check.setObjectName("updateCheck")
+        self.update_check.setToolTip(
+            self.tr(
+                "Once a day, Clipper Pro asks GitHub for the number of the latest version. "
+                "Nothing else is sent."
+            )
+        )
+        self.update_check.setChecked(settings.update_check)
 
         form = QFormLayout()
         form.addRow(self.tr("Language:"), self.language_combo)
         form.addRow(self.tr("Theme:"), self.theme_combo)
         form.addRow(self.tr("Default cut mode:"), self.mode_combo)
         form.addRow(self.thumbnails_check)
+        form.addRow(self.update_check)
 
         self.menu_check: QCheckBox | None = None
         self._was_registered = False
@@ -151,6 +162,7 @@ class SettingsDialog(QDialog):
         restart = language != s.language or thumbnails != s.thumbnails
         theme_changed, mode_changed = theme != s.theme, mode is not s.default_mode
         s.language, s.theme, s.default_mode, s.thumbnails = language, theme, mode, thumbnails
+        s.update_check = self.update_check.isChecked()
         try:
             s.sync()
         except OSError as exc:

@@ -3,7 +3,8 @@
 It locates FFmpeg and checks that it runs and is 6.0 or newer, generates a 2-second clip
 in a temp folder, probes it, cuts it in both modes and checks the results. It also checks
 that Qt Multimedia's FFmpeg libraries and the bundled ones never load into the same process
-(REBUILD_PLAN §8.5). CI and the release workflow run it on the built app.
+(REBUILD_PLAN §8.5), and checks that HTTPS works (a Qt TLS backend loads). CI and the
+release workflow run it on the built app.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ def run(located: Located, report: Report = print, *, check: Check = readiness.ch
     work = Path(tempfile.mkdtemp(prefix="clipper-selftest-"))
     try:
         _check(tools, work, report)
+        _check_tls(report)
         _check_library_isolation(tools, report)
     except SelfTestFailure as exc:
         report(f"FAIL: {exc}")
@@ -54,6 +56,18 @@ def run(located: Located, report: Report = print, *, check: Check = readiness.ch
         shutil.rmtree(work, ignore_errors=True)
     report("self-test OK")
     return 0
+
+
+def _check_tls(report: Report) -> None:
+    """The update check (ADR 0010) needs HTTPS, so the TLS backend the app uses must load."""
+    from PySide6.QtNetwork import QSslSocket
+
+    from clipper.platform.release_feed import use_system_tls
+
+    use_system_tls()
+    if not QSslSocket.supportsSsl():
+        raise SelfTestFailure("no TLS backend: Qt can't make HTTPS requests")
+    report(f"TLS: OK ({QSslSocket.activeBackend()})")
 
 
 def _refusal(ffmpeg: NotFound | DoesNotRun | Unsupported) -> list[str]:

@@ -70,6 +70,43 @@ class AppSettings:
     def thumbnails(self, value: bool) -> None:
         self._qs.setValue("thumbnails", "true" if value else "false")
 
+    @property
+    def update_check(self) -> bool:
+        """Ask GitHub once a day whether a newer release exists (ADR 0010). On by default."""
+        value = self._qs.value("update_check")
+        if isinstance(value, bool):
+            return value
+        return not (isinstance(value, str) and value.lower() == "false")
+
+    @update_check.setter
+    def update_check(self, value: bool) -> None:
+        self._qs.setValue("update_check", "true" if value else "false")
+
+    @property
+    def last_update_check(self) -> float | None:
+        """When the last update check got an answer, in seconds since the epoch."""
+        value = self._qs.value("last_update_check")
+        if not isinstance(value, (str, int, float)):
+            return None
+        try:
+            return float(value)
+        except ValueError:
+            return None
+
+    @last_update_check.setter
+    def last_update_check(self, value: float) -> None:
+        self._qs.setValue("last_update_check", f"{value:.0f}")
+
+    @property
+    def skipped_version(self) -> str:
+        """The release the user chose to skip, as the notice showed it ("1.3.0"); "" for none."""
+        value = self._qs.value("skipped_version")
+        return value if isinstance(value, str) else ""
+
+    @skipped_version.setter
+    def skipped_version(self, value: str) -> None:
+        self._qs.setValue("skipped_version", value)
+
     def sync(self) -> None:
         """Write the file now. Raises OSError if it can't be written (a read-only folder)."""
         self._qs.sync()

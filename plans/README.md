@@ -491,7 +491,7 @@ The owner's decisions for the public website, made one at a time in a planning s
 **Later (separate issues, after publication)**
 - **Screenshots** from the owner's footage (plan 031; `docs/site-screenshots.md`), then show the gallery again: one line in `site/src/components/Home.astro`. The site launches without it (owner's decision, 2026-12-12).
 - Windows code signing: SignPath Foundation (OSS), Certum Open Source or Azure Trusted Signing. `release.yml` already has the `WINDOWS_SIGNING_PFX` slot. Signing also removes the site's SmartScreen FAQ entry.
-- An update check in the app (`releases/latest`).
+- ~~An update check in the app (`releases/latest`).~~ Issue #47, plan 032 (see "Update check" below).
 - winget; AppImageHub or Flathub.
 - ~~Dependabot for `site/` (npm) and GitHub Actions.~~ Done 2026-12-13: `.github/dependabot.yml` (uv, npm, GitHub Actions; weekly, minor and patch grouped).
 - A changelog subpage from `docs/releases/`. It needs a build trigger from `release.yml` (`workflow_call` or a job), because a release created by `GITHUB_TOKEN` triggers no other workflow.
@@ -547,3 +547,69 @@ The owner's decisions for the public website, made one at a time in a planning s
 - **Automatic language redirect:** Pages can't do it without JS, and it hurts crawlers; there's a switcher instead.
 - **Rebuilding the site on `release`:** not needed while the site reads the version at run time (JS island) and links to `/latest`.
 - **Google Fonts:** self-hosted fonts instead; no third-party requests except `api.github.com` for the version line.
+
+## Update check (2026-12-13)
+
+Written by the `/improve` skill (`plan`) for issue #47 against commit `1912bec`. Owner's decisions:
+- Notify only. Nothing is downloaded or installed; **Download** opens the release page.
+- The automatic check (once a day, GitHub's `releases/latest`) is **on by default**, with a check box in Settings to turn it off. There is no first-run question.
+- **Help → Check for updates…** always works, whatever the setting.
+- The FAQ says the app doesn't need the internet, except for this optional check.
+- No installer option for the setting for now (it would cover only the Windows installer).
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [032](032-update-check.md) | The app tells the user when a newer version is out, and Help → Check for updates asks on demand | #47 | P2 | M | — | DONE |
+
+**Decided while planning, from the code**
+- Layers: pure `core/updates.py` (versions, GitHub's JSON, timing), `platform/release_feed.py` (`QNetworkAccessManager`, the only network code), `ui/update_notice.py` (the bar) and `ui/updates.py` (`UpdateChecker`, `QtUpdateDialogs`). `urllib` is out (ADR 0004: no threads).
+- The release-page URL is built from the validated tag, never taken from the answer. The request sends only `User-Agent: ClipperPro` and `Accept`.
+- A failed automatic check is silent and not recorded, so the next start tries again. **Skip this version** stores the version; the manual check ignores it.
+- `--self-test` checks that a Qt TLS backend loads. The Windows build already bundles the `tls` plugins. The AppImage containers in `release.yml` get `libssl3` (Debian 12) and `openssl` (Arch).
+- New requirement F29 and ADR 0010 ("one network request").
+
+**Considered and left out**
+- **A first-run question** and **off by default:** the owner chose on by default.
+- **A version file on the website:** GitHub's API already knows the latest release and skips pre-releases.
+- **An update button in About:** the Help menu has the action.
+
+**Execution notes**
+- **032 (2026-12-13):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `d9d16bd`, then reviewed. Every file is in the plan's scope.
+  - **First round, STOP (correct):** the full suite sometimes aborted ("Fatal Python error: Aborted") after `test_release_feed.py`. It is the pattern behind plan 015:
+    - the lambda on `reply.finished` was the last reference to a feed that a test created inline;
+    - deleting the reply released the feed, whose `QNetworkAccessManager` then deleted the reply a second time;
+    - the test server's reference cycles made the timing random.
+  - **Revision (one round):**
+    - `ReleaseFeed` hands a finished reply to the application before `deleteLater()`, like `process._dispose_later`. The three tests that build a feed inline stay inline as the regression test;
+    - the test server has `shutdown()`, called by a `serve` fixture;
+    - `_VERSION` uses `re.ASCII`, so only 0–9 count as digits (the tag goes into a URL);
+    - the settings docstring keeps "file-manager menu";
+    - the skip test asserts that the later checkers really fetched.
+  - **Plan errata, accepted as deviations:**
+    - pytest-qt's `waitUntil` needs a bool (`bool(results)`);
+    - `bytes(...)` around `reply.read(...).data()`;
+    - the deep-nesting parametrize needs `ids=`, because its 100 kB id overflowed an environment variable;
+    - in UI case 7 the third checker needs a clock after the second one's check (NOW + 4 days).
+  - **The reviewer re-ran the gate in the worktree:**
+    - ruff and format clean, pyright 0 errors;
+    - pytest 617 passed / 6 skipped (baseline 560 / 6, so 57 new tests);
+    - `--self-test` OK with `TLS: OK (openssl)` before the library-isolation line;
+    - the grep criteria hold, and no `type="unfinished"` is left.
+  - **Stress check:** `test_session.py`, `test_cli.py` and `test_release_feed.py` together, 30 runs.
+    - 29 passed in about 5 s each.
+    - One failed after 43 min 42 s. The System log shows Modern Standby from 12:51:51 to 13:35:29, so a 5 s `waitUntil` failed after the wake-up. That is not a code fault.
+  - **Seen by the executor, not caused by this change (not checked on the base commit):** listing `tests/ui/test_main_window.py tests/ui/test_settings_dialog.py tests/integration/test_self_test_cli.py tests/test_traceability.py tests/ui/test_i18n.py` in that order gives "fixture 'harness' not found" in `test_i18n.py::test_window_is_translated`. Directory order and the full suite pass.
+  - **Dry run** ([49111057409](https://github.com/Sygnator/clipper-pro/actions/runs/49111057409)): green. The Windows build, the AppImage, and the Debian 12 and Arch containers all printed `TLS: OK (openssl)`.
+  - **Owner's manual check found a crash (fixed in the PR):**
+    - Run from source, the app died with an access violation about 5 s after start, during the first request, and logged nothing.
+    - Cause: Qt's OpenSSL backend loads `libssl-3-x64.dll` by name from the DLL search path. On the owner's machine that is PostgreSQL's copy, and it was linked against Python's `libcrypto-3-x64.dll`, which the running app had already loaded.
+    - The self-test missed it, because Python's `libcrypto` isn't loaded at that point there.
+    - Fix: `release_feed.use_system_tls()` makes Windows use schannel. `main.py` calls it before the first request, and the self-test calls it too, so on Windows it reports `TLS: OK (schannel)` (asserted in `test_self_test_cli.py`). ADR 0010 records it.
+    - Verified:
+      - the full app with `__version__ = "1.0.0"` survived 3 of 3 offscreen runs and logged the answer;
+      - pytest 617 passed / 6 skipped;
+      - ruff, format and pyright clean.
+    - Linux keeps the system OpenSSL. A real request from the AppImage is still a manual check on the owner's Debian.
+  - **Owner's change:** the automatic check starts 3 s after the window opens, not 5 s (`UPDATE_CHECK_DELAY_MS`). The request doesn't block the UI, and an earlier bar is less likely to shift the layout while the user is already working.
+  - **Still to do:** a second dry run (the Windows build must now report `schannel`), and the owner's manual checks (the PR's checklist).

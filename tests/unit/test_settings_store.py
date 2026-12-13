@@ -92,3 +92,43 @@ def test_sync_reports_a_file_it_cannot_write(tmp_path: Path) -> None:
     s.theme = "dark"
     with pytest.raises(OSError):
         s.sync()
+
+
+@pytest.mark.req("F23", "F29")
+def test_update_check_defaults(tmp_path: Path) -> None:
+    s = AppSettings(tmp_path / "settings.ini")
+    assert s.update_check is True
+    assert s.last_update_check is None
+    assert s.skipped_version == ""
+
+
+@pytest.mark.req("F23", "F29")
+def test_update_check_values_survive_a_restart(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    s.update_check = False
+    s.last_update_check = 1765600000.0
+    s.skipped_version = "1.3.0"
+    s.sync()
+    again = AppSettings(path)
+    assert again.update_check is False
+    assert again.last_update_check == 1765600000.0
+    assert again.skipped_version == "1.3.0"
+
+
+@pytest.mark.req("F23", "F29")
+def test_corrupt_update_check_values_fall_back(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text(
+        "[General]\nupdate_check=maybe\nlast_update_check=yesterday\n", encoding="utf-8"
+    )
+    s = AppSettings(path)
+    assert s.update_check is True
+    assert s.last_update_check is None
+
+
+@pytest.mark.req("F23", "F29")
+def test_update_check_false_written_by_hand(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text("[General]\nupdate_check=false\n", encoding="utf-8")
+    assert AppSettings(path).update_check is False

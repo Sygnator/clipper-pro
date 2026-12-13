@@ -854,3 +854,18 @@ def test_readme_lists_the_same_shortcuts_as_the_menus(harness) -> None:
         if len(cells) == 2 and cells[0] not in ("Key", "---"):
             listed.update(key.strip() for key in cells[0].split(" / "))
     assert listed == window_shortcuts(harness().window)
+
+
+@pytest.mark.req("F29")
+def test_update_notice_is_hidden_and_help_has_check_for_updates(harness, qtbot) -> None:
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import QWidget
+
+    h = harness()
+    notice = h.window.findChild(QWidget, "updateNotice")
+    assert notice is not None
+    assert notice.isHidden()
+    action = h.window.findChild(QAction, "checkUpdatesAction")
+    assert action is not None
+    with qtbot.waitSignal(h.window.update_check_requested, timeout=1000):
+        action.trigger()
