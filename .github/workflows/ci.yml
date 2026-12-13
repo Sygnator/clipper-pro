@@ -26,9 +26,9 @@ jobs:
       # Integration tests fail instead of skipping when FFmpeg is missing.
       CLIPPER_REQUIRE_FFMPEG: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
@@ -43,7 +43,7 @@ jobs:
         run: uv sync --locked
 
       - name: Cache FFmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor/ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch_ffmpeg.py') }}
