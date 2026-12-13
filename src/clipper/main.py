@@ -26,6 +26,7 @@ KEYFRAME_CACHE_BYTES = 20 * 1024 * 1024  # an entry is about 65 kB for a two-hou
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
+UPDATE_CHECK_DELAY_MS = 5_000  # after the window is up, so start-up isn't slower
 
 
 def is_frozen() -> bool:
@@ -145,6 +146,7 @@ def run_gui(files: list[Path]) -> int:
     started = time.monotonic()
     from PySide6.QtCore import QProcess, QTimer, QUrl
     from PySide6.QtGui import QDesktopServices, QIcon
+    from PySide6.QtNetwork import QNetworkProxyFactory
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from clipper.core.cache import DiskCache
@@ -156,6 +158,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
+    from clipper.platform.release_feed import ReleaseFeed
     from clipper.platform.reveal import reveal
     from clipper.platform.settings import AppSettings
     from clipper.platform.single_instance import (
@@ -175,6 +178,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.ui.main_window import MainWindow
     from clipper.ui.settings_dialog import FileManagerMenu, SettingsDialog
     from clipper.ui.theme import ThemeMode, apply_theme
+    from clipper.ui.updates import QtUpdateDialogs, UpdateChecker
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
@@ -288,6 +292,19 @@ def run_gui(files: list[Path]) -> int:
 
     window.show_in_folder_requested.connect(show_in_folder)
 
+    # The update check (ADR 0010): one request to GitHub a day, through the system proxy.
+    QNetworkProxyFactory.setUseSystemConfiguration(True)
+    updates = UpdateChecker(
+        settings,
+        ReleaseFeed(app),
+        window.update_notice,
+        running=__version__,
+        dialogs=QtUpdateDialogs(window),
+        open_url=lambda url: QDesktopServices.openUrl(QUrl(url)),
+        parent=app,
+    )
+    window.update_check_requested.connect(updates.check_now)
+
     window.show()
     log.info("window shown %.2f s after start-up began", time.monotonic() - started)
 
@@ -298,6 +315,7 @@ def run_gui(files: list[Path]) -> int:
         DiskCache(keyframe_dir).prune(KEYFRAME_CACHE_BYTES)
 
     QTimer.singleShot(10_000, prune_caches)  # pyright: ignore[reportUnknownMemberType]
+    QTimer.singleShot(UPDATE_CHECK_DELAY_MS, updates.check_if_due)  # pyright: ignore[reportUnknownMemberType]
 
     # Several files selected in Explorer: show the right-clicked one, which Explorer
     # launched first, not whichever launch reached the window last.

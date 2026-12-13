@@ -60,6 +60,9 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] The portable ZIP writes its choices to `settings.ini` next to the exe and creates nothing under `%APPDATA%\ClipperPro`.
 - [ ] **Help → About** shows the version, the FFmpeg version and build, and lists every file in `licenses\`; **Open the licences folder** and the links work.
 - [ ] **Help → Open the log folder** opens the folder with today's log.
+- [ ] **Help → Check for updates…** answers "You have the latest version" (or offers the newer release), also with the update check turned off in Settings.
+- [ ] With the network off, **Help → Check for updates…** says it could not check, and a normal start shows nothing.
+- [ ] Settings has **Tell me when a new version is available**, ticked by default.
 
 ## Linux (Phase 6)
 

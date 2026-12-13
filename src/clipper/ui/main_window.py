@@ -68,6 +68,7 @@ from clipper.ui.range_editor import RangeEditor
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
 from clipper.ui.theme import ThemeTokens, tokens_for
 from clipper.ui.timeline import ThumbnailSource, TimelineWidget
+from clipper.ui.update_notice import UpdateNotice
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +85,8 @@ QLineEdit[invalid="true"] {{ border: 1px solid {t.error}; background: {t.error_b
             font-size: 15px; }}
 #problemLabel {{ color: {t.error}; }}
 #mediaInfoLabel, #effectiveStartLabel {{ color: palette(placeholder-text); }}
+#updateNotice {{ background: palette(alternate-base); border: 1px solid palette(mid);
+                border-radius: 4px; }}
 """
 
 
@@ -135,6 +138,7 @@ class MainWindow(QMainWindow):
     settings_requested = Signal()
     about_requested = Signal()
     log_folder_requested = Signal()
+    update_check_requested = Signal()
     show_in_folder_requested = Signal(object)  # (path: Path) the saved clip
 
     def __init__(
@@ -190,6 +194,8 @@ class MainWindow(QMainWindow):
         self.banner.setText(self._ffmpeg_problem())
         self.banner.setVisible(self.tools is None)
         root.addWidget(self.banner)
+        self.update_notice = UpdateNotice()  # shown by clipper.ui.updates.UpdateChecker
+        root.addWidget(self.update_notice)
 
         # --- source row
         source_row = QHBoxLayout()
@@ -458,6 +464,9 @@ class MainWindow(QMainWindow):
         log_action = action(
             self.tr("Open the &log folder"), "logFolderAction", self.log_folder_requested.emit
         )
+        check_updates_action = action(
+            self.tr("Check for &updates…"), "checkUpdatesAction", self.update_check_requested.emit
+        )
         about_action = action(
             self.tr("&About Clipper Pro"), "aboutAction", self.about_requested.emit
         )
@@ -483,7 +492,14 @@ class MainWindow(QMainWindow):
                 self.cut_action,
                 cancel_action,
             ),
-            menu(self.tr("&Help"), self.shortcuts_action, None, log_action, about_action),
+            menu(
+                self.tr("&Help"),
+                self.shortcuts_action,
+                None,
+                log_action,
+                check_updates_action,
+                about_action,
+            ),
         )
 
     def _hint(self, text: str, action: QAction) -> str:

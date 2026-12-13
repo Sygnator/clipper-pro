@@ -142,12 +142,12 @@ jobs:
       - name: Check the AppImage on Debian 12
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 -w /tmp debian:12 \
-            sh -c "apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libfontconfig1 libfreetype6 libglib2.0-0 libx11-6 libx11-xcb1 libxcb1 libxcb-glx0 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxext6 libxrandr2 libpulse0 libdbus-1-3 libgssapi-krb5-2 libwayland-client0 libwayland-cursor0 libwayland-egl1 >/dev/null && sh /scripts/check_appimage_libraries.sh /dist/ClipperPro-x86_64.AppImage"
+            sh -c "apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libfontconfig1 libfreetype6 libglib2.0-0 libx11-6 libx11-xcb1 libxcb1 libxcb-glx0 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxext6 libxrandr2 libpulse0 libdbus-1-3 libgssapi-krb5-2 libwayland-client0 libwayland-cursor0 libwayland-egl1 libssl3 >/dev/null && sh /scripts/check_appimage_libraries.sh /dist/ClipperPro-x86_64.AppImage"
 
       - name: Check the AppImage on Arch
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 -w /tmp archlinux:latest \
-            sh -c "pacman -Sy --noconfirm --quiet libglvnd fontconfig freetype2 glib2 libx11 libxcb libxkbcommon libxext libxrandr libpulse dbus krb5 wayland >/dev/null && sh /scripts/check_appimage_libraries.sh /dist/ClipperPro-x86_64.AppImage"
+            sh -c "pacman -Sy --noconfirm --quiet libglvnd fontconfig freetype2 glib2 libx11 libxcb libxkbcommon libxext libxrandr libpulse dbus krb5 wayland openssl >/dev/null && sh /scripts/check_appimage_libraries.sh /dist/ClipperPro-x86_64.AppImage"
 
       - name: Upload the build
         uses: actions/upload-artifact@v7

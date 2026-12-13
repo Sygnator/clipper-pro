@@ -34,7 +34,7 @@ def test_self_test_passes_with_working_ffmpeg(tools: media.Tools, tmp_path: Path
 
 
 @pytest.mark.phase(4)
-@pytest.mark.req("F24")
+@pytest.mark.req("F24", "F29")
 def test_self_test_checks_library_isolation(tools: media.Tools, tmp_path: Path) -> None:
     """Qt Multimedia's LGPL FFmpeg and the bundled GPL one never share a process."""
     env = {
@@ -50,6 +50,7 @@ def test_self_test_checks_library_isolation(tools: media.Tools, tmp_path: Path) 
     output = proc.stdout.decode("utf-8", "replace")
     assert proc.returncode == 0, output
     assert "library isolation: OK" in output
+    assert "TLS: OK" in output
 
 
 @pytest.mark.phase(4)

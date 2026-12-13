@@ -559,7 +559,7 @@ Written by the `/improve` skill (`plan`) for issue #47 against commit `1912bec`.
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [032](032-update-check.md) | The app tells the user when a newer version is out, and Help → Check for updates asks on demand | #47 | P2 | M | — | TODO |
+| [032](032-update-check.md) | The app tells the user when a newer version is out, and Help → Check for updates asks on demand | #47 | P2 | M | — | DONE |
 
 **Decided while planning, from the code**
 - Layers: pure `core/updates.py` (versions, GitHub's JSON, timing), `platform/release_feed.py` (`QNetworkAccessManager`, the only network code), `ui/update_notice.py` (the bar) and `ui/updates.py` (`UpdateChecker`, `QtUpdateDialogs`). `urllib` is out (ADR 0004: no threads).
@@ -572,3 +572,34 @@ Written by the `/improve` skill (`plan`) for issue #47 against commit `1912bec`.
 - **A first-run question** and **off by default:** the owner chose on by default.
 - **A version file on the website:** GitHub's API already knows the latest release and skips pre-releases.
 - **An update button in About:** the Help menu has the action.
+
+**Execution notes**
+- **032 (2026-12-13):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `d9d16bd`, then reviewed. Every file is in the plan's scope.
+  - **First round, STOP (correct):** the full suite sometimes aborted ("Fatal Python error: Aborted") after `test_release_feed.py`. It is the pattern behind plan 015:
+    - the lambda on `reply.finished` was the last reference to a feed that a test created inline;
+    - deleting the reply released the feed, whose `QNetworkAccessManager` then deleted the reply a second time;
+    - the test server's reference cycles made the timing random.
+  - **Revision (one round):**
+    - `ReleaseFeed` hands a finished reply to the application before `deleteLater()`, like `process._dispose_later`. The three tests that build a feed inline stay inline as the regression test;
+    - the test server has `shutdown()`, called by a `serve` fixture;
+    - `_VERSION` uses `re.ASCII`, so only 0–9 count as digits (the tag goes into a URL);
+    - the settings docstring keeps "file-manager menu";
+    - the skip test asserts that the later checkers really fetched.
+  - **Plan errata, accepted as deviations:**
+    - pytest-qt's `waitUntil` needs a bool (`bool(results)`);
+    - `bytes(...)` around `reply.read(...).data()`;
+    - the deep-nesting parametrize needs `ids=`, because its 100 kB id overflowed an environment variable;
+    - in UI case 7 the third checker needs a clock after the second one's check (NOW + 4 days).
+  - **The reviewer re-ran the gate in the worktree:**
+    - ruff and format clean, pyright 0 errors;
+    - pytest 617 passed / 6 skipped (baseline 560 / 6, so 57 new tests);
+    - `--self-test` OK with `TLS: OK (openssl)` before the library-isolation line;
+    - the grep criteria hold, and no `type="unfinished"` is left.
+  - **Stress check:** `test_session.py`, `test_cli.py` and `test_release_feed.py` together, 30 runs.
+    - 29 passed in about 5 s each.
+    - One failed after 43 min 42 s. The System log shows Modern Standby from 12:51:51 to 13:35:29, so a 5 s `waitUntil` failed after the wake-up. That is not a code fault.
+  - **Seen by the executor, not caused by this change (not checked on the base commit):** listing `tests/ui/test_main_window.py tests/ui/test_settings_dialog.py tests/integration/test_self_test_cli.py tests/test_traceability.py tests/ui/test_i18n.py` in that order gives "fixture 'harness' not found" in `test_i18n.py::test_window_is_translated`. Directory order and the full suite pass.
+  - **Still to do:**
+    - a `release.yml` dry run on the branch: both self-tests and both containers must print `TLS: OK`;
+    - the owner's manual checks (the PR's checklist).
