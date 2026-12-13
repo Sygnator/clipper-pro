@@ -64,6 +64,13 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] With the network off, **Help → Check for updates…** says it could not check, and a normal start shows nothing.
 - [ ] Settings has **Tell me when a new version is available**, ticked by default.
 
+## Closing and the Recycle Bin (issue #17)
+
+- [ ] **File → Close video** (Ctrl+W) returns to the drop hint, and Explorer can then rename or delete the file.
+- [ ] **Source to Recycle Bin** is unticked by default. Ticked, a successful cut moves the source to the Recycle Bin, the window returns to the drop hint, and **Show in folder** still selects the clip.
+- [ ] With the box ticked, a cancelled or failed cut leaves the source where it was.
+- [ ] Ticking the box in Settings ticks the one next to **Cut** at once and after a restart.
+
 ## Linux (Phase 6)
 
 Run this on Debian 12 or newer (the owner's KDE Plasma) or in WSLg (`wsl --install -d Debian`; then `sudo apt install libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 fuse3 dbus-x11` if a library is missing), using the AppImage from the release workflow.
@@ -75,6 +82,8 @@ Run this on Debian 12 or newer (the owner's KDE Plasma) or in WSLg (`wsl --insta
 - [ ] The Settings applications-menu check adds and removes the menu entry and "Open with" for .mp4 and .mkv.
 - [ ] Three files → Open with → one window.
 - [ ] Show in folder selects the clip in Dolphin.
+- [ ] **Source to trash** moves the source to the trash after a successful cut (Dolphin's Trash shows it).
+- [ ] **Help → Check for updates…** answers (a real HTTPS request through the system OpenSSL).
 - [ ] Settings → language → Restart reopens the AppImage.
 - [ ] The theme follows the desktop's dark mode.
 - [ ] The UI is in Polish on a Polish system.
