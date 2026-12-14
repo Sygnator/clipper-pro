@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QStyle,
     QToolButton,
@@ -42,7 +43,14 @@ from PySide6.QtWidgets import (
 )
 
 from clipper import APP_NAME
-from clipper.core.ffmpeg.jobs import CutJob, plan_cut
+from clipper.core.ffmpeg.jobs import (
+    CutJob,
+    QueueIssue,
+    QueuePlan,
+    QueueProblem,
+    plan_cut,
+    plan_queue,
+)
 from clipper.core.ffmpeg.locate import FfmpegTools
 from clipper.core.ffmpeg.readiness import (
     DoesNotRun,
@@ -62,10 +70,13 @@ from clipper.core.opening import (
     Reading,
     SourceOpener,
 )
+from clipper.core.queue import QueuedCutState
+from clipper.core.queue_run import QueueRun
 from clipper.core.session import CutMode, Problem, Session, is_same_file
 from clipper.core.timecode import format_time
 from clipper.platform.trash import move_to_trash
 from clipper.player.base import Player, SignalAttr
+from clipper.ui.queue_panel import QueuePanel
 from clipper.ui.range_editor import RangeEditor
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
 from clipper.ui.theme import ThemeTokens, tokens_for
@@ -117,6 +128,12 @@ class Dialogs(Protocol):
 
     def choose_output(self, suggested: Path) -> Path | None: ...
 
+    def confirm_overwrite_all(self, paths: Sequence[Path]) -> bool: ...
+
+    def confirm_discard_queue(self, count: int) -> bool: ...
+
+    def choose_folder(self, suggested: Path) -> Path | None: ...
+
 
 def plain(text: str) -> str:
     """A menu label without its mnemonic and trailing ellipsis."""
@@ -145,6 +162,8 @@ class MainWindow(QMainWindow):
     log_folder_requested = Signal()
     update_check_requested = Signal()
     show_in_folder_requested = Signal(object)  # (path: Path) the saved clip
+    queue_subfolder_changed = Signal(bool)  # main.py remembers the checkbox
+    queue_on_timeline_changed = Signal(bool)  # main.py remembers the menu choice
 
     def __init__(
         self,
@@ -160,6 +179,8 @@ class MainWindow(QMainWindow):
         waveform: WaveformSource | None = None,
         trash: Callable[[Path], bool] = move_to_trash,
         trash_source: bool = False,
+        queue_subfolder: bool = False,
+        queue_on_timeline: bool = True,
     ) -> None:
         super().__init__()
         self.session = session
@@ -179,6 +200,13 @@ class MainWindow(QMainWindow):
         self._running_source: Path | None = None
         self._trash_ticket = 0
         self._shortcuts_dialog: ShortcutsDialog | None = None
+        self._queue_subfolder_default = queue_subfolder
+        self._queue_on_timeline_default = queue_on_timeline
+        self._queue_run: QueueRun | None = None
+        self._editing: int | None = None  # the Queued cut whose Range is loaded in the editor
+        self._draft: tuple[float, float] | None = None  # the Range to give back afterwards
+        self._panel_choice: bool | None = None  # None: the panel shows itself while it has cuts
+        self._had_queued_cuts = False
 
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
@@ -240,7 +268,27 @@ class MainWindow(QMainWindow):
         self.preview.addWidget(self.drop_hint)
         self.preview.addWidget(self.player.widget())
         self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        root.addWidget(self.preview, 1)
+        self.queue_panel = QueuePanel(self.session)
+        self.queue_panel.set_add_key(keys(self.add_to_queue_action))
+        self.queue_panel.set_subfolder_checked(self._queue_subfolder_default)
+        self.queue_panel.subfolder_toggled.connect(self.queue_subfolder_changed)
+        self.queue_panel.selected.connect(self._on_queue_selected)
+        self.queue_panel.edit_requested.connect(self.edit_queued_cut)
+        self.queue_panel.rename_requested.connect(self._rename_queued_cut)
+        self.queue_panel.remove_requested.connect(self._remove_queued_cut)
+        self.queue_panel.show_requested.connect(self.show_in_folder_requested)
+        self.queue_panel.folder_requested.connect(self._choose_queue_folder)
+        self.queue_panel.cut_all_requested.connect(self.start_queue)
+        self.queue_panel.setMinimumWidth(220)
+        self.queue_panel.hide()
+        self.preview_splitter = named(QSplitter(Qt.Orientation.Horizontal), "previewSplitter")
+        self.preview_splitter.setChildrenCollapsible(False)
+        self.preview_splitter.addWidget(self.preview)
+        self.preview_splitter.addWidget(self.queue_panel)
+        self.preview_splitter.setStretchFactor(0, 1)
+        self.preview_splitter.setStretchFactor(1, 0)
+        self.preview_splitter.setSizes([720, 280])
+        root.addWidget(self.preview_splitter, 1)
 
         # --- transport
         transport = QHBoxLayout()
@@ -274,6 +322,8 @@ class MainWindow(QMainWindow):
         self.timeline = TimelineWidget(
             self.session, self.player, thumbnails=self.thumbnails, waveform=self.waveform
         )
+        self.timeline.set_show_queue(self._queue_on_timeline_default)
+        self.timeline.queued_cut_clicked.connect(self._on_queue_selected)
         root.addWidget(self.timeline)
 
         # --- range
@@ -364,6 +414,14 @@ class MainWindow(QMainWindow):
         self.progress = named(QProgressBar(), "progressBar")
         self.progress.setRange(0, PROGRESS_STEPS)
         self.progress.setValue(0)
+        self.add_to_queue_button = named(QPushButton(self.tr("Add to queue")), "addToQueueButton")
+        self.add_to_queue_button.setToolTip(
+            self._hint(self.tr("Add the range to the clip queue"), self.add_to_queue_action)
+        )
+        self.add_to_queue_button.clicked.connect(self.add_to_queue)
+        self.cancel_edit_button = named(QPushButton(self.tr("Cancel edit")), "cancelEditButton")
+        self.cancel_edit_button.clicked.connect(self._end_edit)
+        self.cancel_edit_button.hide()
         self.cut_button = named(QPushButton(self.tr("Cut")), "cutButton")
         self.cut_button.setDefault(True)
         self.cut_button.clicked.connect(self.start_cut)
@@ -374,6 +432,8 @@ class MainWindow(QMainWindow):
         self.trash_check.setChecked(self._trash_source_default)
         run_row.addWidget(self.progress, 1)
         run_row.addWidget(self.trash_check)
+        run_row.addWidget(self.cancel_edit_button)
+        run_row.addWidget(self.add_to_queue_button)
         run_row.addWidget(self.cut_button)
         run_row.addWidget(self.cancel_button)
         root.addLayout(run_row)
@@ -480,6 +540,34 @@ class MainWindow(QMainWindow):
             self.tr("&Cut"), "cutAction", self.start_cut, "Ctrl+Enter", "Ctrl+Return"
         )
         cancel_action = action(self.tr("C&ancel the cut"), "cancelAction", self._cancel, "Esc")
+        self.add_to_queue_action = action(
+            self.tr("&Add to queue"), "addToQueueAction", self.add_to_queue, "Q"
+        )
+        self.rename_queued_action = action(
+            self.tr("&Rename queued clip"), "renameQueuedAction", self._rename_selected, "F2"
+        )
+        self.remove_queued_action = action(
+            self.tr("Re&move queued clip"),
+            "removeQueuedAction",
+            self._remove_selected,
+            QKeySequence.StandardKey.Delete,
+        )
+        self.toggle_queue_action = action(
+            self.tr("Show clip &queue"), "toggleQueueAction", self._toggle_queue, "Ctrl+L"
+        )
+        self.toggle_queue_action.setCheckable(True)
+        self.queue_on_timeline_action = action(
+            self.tr("Show queued cuts on the &timeline"),
+            "queueOnTimelineAction",
+            lambda: None,
+        )
+        self.queue_on_timeline_action.setCheckable(True)
+        self.queue_on_timeline_action.setChecked(self._queue_on_timeline_default)
+        self.queue_on_timeline_action.toggled.connect(self._on_queue_on_timeline_toggled)
+        self.cut_all_action = action(
+            self.tr("Cut a&ll"), "cutAllAction", self.start_queue, "Ctrl+Shift+Enter",
+            "Ctrl+Shift+Return",
+        )  # fmt: skip
 
         self.shortcuts_action = action(
             self.tr("&Keyboard shortcuts"), "shortcutsAction", self._show_shortcuts, "F1"
@@ -519,7 +607,14 @@ class MainWindow(QMainWindow):
                 self.set_start_action,
                 self.set_end_action,
                 None,
+                self.add_to_queue_action,
+                self.rename_queued_action,
+                self.remove_queued_action,
+                self.toggle_queue_action,
+                self.queue_on_timeline_action,
+                None,
                 self.cut_action,
+                self.cut_all_action,
                 cancel_action,
             ),
             menu(
@@ -588,12 +683,16 @@ class MainWindow(QMainWindow):
                 self.tr("Cannot open the video"), self.tr("The file does not exist."), str(path)
             )
             return
+        if not self._may_discard_queue():
+            return
         self._trash_ticket += 1  # pending moves to the trash stop: the old source stays
         self.opener.open(path)
 
     def close_file(self) -> None:
         """File → Close: release the video and go back to the "no file" state."""
         if self.runner.is_running():
+            return
+        if not self._may_discard_queue():
             return
         name = self.session.source.name if self.session.source is not None else None
         self._release_source()
@@ -603,6 +702,7 @@ class MainWindow(QMainWindow):
     def _release_source(self) -> None:
         """Let go of the file: the player, the probe and the Keyframe scan, then the
         Session (the timeline cancels its thumbnail jobs when the Source goes away)."""
+        self._drop_edit()
         self.player.unload()
         self.opener.close()
         self.session.clear()
@@ -654,16 +754,16 @@ class MainWindow(QMainWindow):
             )
         return text.format(name=source.name)
 
-    def _move_to_trash(self, source: Path, output: Path, ticket: int, attempts: int) -> None:
+    def _move_to_trash(self, source: Path, saved: str, ticket: int, attempts: int) -> None:
+        """``saved`` is the status text that says what was written; the outcome is added to it."""
         if ticket != self._trash_ticket:  # another file was opened meanwhile: keep the source
             return
-        saved = self.tr("Saved {path}").format(path=output)
         if self._trash(source):
             self.status.setText(f"{saved}. {self._trashed_text()}")
             return
         if attempts > 1:
             QTimer.singleShot(  # pyright: ignore[reportUnknownMemberType]
-                TRASH_RETRY_MS, lambda: self._move_to_trash(source, output, ticket, attempts - 1)
+                TRASH_RETRY_MS, lambda: self._move_to_trash(source, saved, ticket, attempts - 1)
             )
             return
         self.status.setText(f"{saved}. {self._not_trashed_text()}")
@@ -676,6 +776,7 @@ class MainWindow(QMainWindow):
             case Reading(path):
                 self.status.setText(self.tr("Reading {name}…").format(name=path.name))
             case Loaded(path):
+                self._drop_edit()
                 self._set_saved_output(None)
                 self.player.load(path)
                 self.preview.setCurrentIndex(1)
@@ -847,10 +948,23 @@ class MainWindow(QMainWindow):
         if self.runner.is_running():
             self.status.setText(self.tr("Cancelling…"))
             self.runner.cancel()
+        elif not self.queue_panel.cancel_rename() and self._editing is not None:
+            self._end_edit()
 
     def _on_progress(self, fraction: float) -> None:
+        run = self._queue_run
+        if run is not None:
+            self.progress.setValue(round(run.overall(fraction) * PROGRESS_STEPS))
+            self.queue_panel.set_progress(run.current[0], fraction)
+            self.status.setText(self._clip_progress_text(run, fraction))
+            return
         self.progress.setValue(round(fraction * PROGRESS_STEPS))
         self.status.setText(self.tr("Cutting… {percent}%").format(percent=round(fraction * 100)))
+
+    def _clip_progress_text(self, run: QueueRun, fraction: float) -> str:
+        return self.tr("Clip {index} of {total} · {percent}%").format(
+            index=run.index + 1, total=run.total, percent=round(fraction * 100)
+        )
 
     def _set_saved_output(self, path: Path | None) -> None:
         """Remember the last saved clip; the Show in folder button follows it."""
@@ -864,6 +978,9 @@ class MainWindow(QMainWindow):
     def _on_finished(self, result: CutResult) -> None:
         if self._close_when_idle:
             self.close()
+            return
+        if self._queue_run is not None:
+            self._on_queued_cut_finished(self._queue_run, result)
             return
         if result.status is CutStatus.SUCCEEDED:
             self.progress.setValue(PROGRESS_STEPS)
@@ -881,7 +998,8 @@ class MainWindow(QMainWindow):
             ):
                 self._release_source()
                 self._trash_ticket += 1
-                self._move_to_trash(source, output, self._trash_ticket, TRASH_ATTEMPTS)
+                saved = self.tr("Saved {path}").format(path=output)
+                self._move_to_trash(source, saved, self._trash_ticket, TRASH_ATTEMPTS)
         elif result.status is CutStatus.CANCELLED:
             self.progress.setValue(0)
             self.status.setText(self.tr("Cancelled. No file was written."))
@@ -900,6 +1018,256 @@ class MainWindow(QMainWindow):
             )
         self._refresh_actions()
 
+    # ================================================================== cut queue
+    def _on_queue_selected(self, number: int) -> None:
+        if self._queue_run is not None:
+            return
+        if self._editing is not None and self._editing != number:
+            self._end_edit()
+        try:
+            cut = self.session.queue.get(number)
+        except KeyError:
+            return
+        self.queue_panel.select(number)
+        self.timeline.set_selected_queued_cut(number)
+        self._seek_to(cut.start)
+        self._refresh_actions()
+
+    def add_to_queue(self) -> None:
+        if self._queue_run is not None or self.runner.is_running():
+            return
+        if self.session.source is None:
+            return
+        if not self.range_editor.commit():
+            self.status.setText(self.tr("Fix the highlighted time before adding it."))
+            return
+        if self._editing is not None:
+            self._update_queued_cut(self._editing)
+            return
+        self._commit_output()
+        if Problem.EMPTY_RANGE in self.session.problems():
+            self.status.setText(self._problem_text(Problem.EMPTY_RANGE))
+            return
+        number = self.session.add_queued_cut()
+        if self._panel_choice is False:
+            self._panel_choice = None
+        self.queue_panel.select(number)
+        self.timeline.set_selected_queued_cut(number)
+        self.status.setText(
+            self.tr("Added clip {number} to the queue.").format(number=f"{number:02d}")
+        )
+        self._refresh()
+
+    def _update_queued_cut(self, number: int) -> None:
+        try:
+            self.session.set_queued_cut_range(number, self.session.start, self.session.end)
+        except ValueError:
+            self.status.setText(self._problem_text(Problem.EMPTY_RANGE))
+            return
+        self._end_edit()
+        self.status.setText(self.tr("Updated clip {number}.").format(number=f"{number:02d}"))
+
+    def edit_queued_cut(self, number: int) -> None:
+        """Load a Queued cut's Range into the editor; the Range it had goes to ``_draft``."""
+        if self._queue_run is not None or self.runner.is_running() or self._editing == number:
+            return
+        try:
+            cut = self.session.queue.get(number)
+        except KeyError:
+            return
+        if self._editing is not None:
+            self._end_edit()
+        if not self.range_editor.commit():
+            self.status.setText(self.tr("Fix the highlighted time before editing a clip."))
+            return
+        self._draft = (self.session.start, self.session.end)
+        self.session.set_range(cut.start, cut.end)
+        self._seek_to(cut.start)
+        self._editing = number
+        self.queue_panel.set_editing(number)
+        self.queue_panel.select(number)
+        self.timeline.set_selected_queued_cut(number)
+        self._show_edit_state()
+        self._refresh_actions()
+
+    def _end_edit(self) -> None:
+        """Leave the edit without saving, and give the editor back its Range."""
+        draft = self._draft
+        self._drop_edit()
+        if draft is not None:
+            self.session.set_range(*draft)
+
+    def _drop_edit(self) -> None:
+        """Forget the edit as it is (the Session was reloaded or cleared, or it is over)."""
+        self._editing = None
+        self._draft = None
+        self.queue_panel.set_editing(None)
+        self._show_edit_state()
+
+    def _show_edit_state(self) -> None:
+        editing = self._editing
+        self.cancel_edit_button.setVisible(editing is not None)
+        if editing is None:
+            self.add_to_queue_button.setText(self.tr("Add to queue"))
+        else:
+            self.add_to_queue_button.setText(
+                self.tr("Update clip {number}").format(number=f"{editing:02d}")
+            )
+
+    def _rename_queued_cut(self, number: int, stem: str) -> None:
+        try:
+            self.session.rename_queued_cut(number, stem)
+        except ValueError:
+            self.status.setText(self.tr("That name can't be used for a file."))
+            self.queue_panel.start_rename(number)
+
+    def _rename_selected(self) -> None:
+        number = self.queue_panel.selected_number()
+        if number is not None and self._queue_run is None and not self.runner.is_running():
+            self.queue_panel.start_rename(number)
+
+    def _remove_selected(self) -> None:
+        number = self.queue_panel.selected_number()
+        if number is not None:
+            self._remove_queued_cut(number)
+
+    def _remove_queued_cut(self, number: int) -> None:
+        if self._queue_run is not None or self.runner.is_running():
+            return
+        if self._editing == number:
+            self._end_edit()
+        try:
+            self.session.remove_queued_cut(number)
+        except KeyError:
+            return
+        self._refresh()
+
+    def _choose_queue_folder(self) -> None:
+        suggested = self.session.queue_folder
+        if suggested is None or self._queue_run is not None:
+            return
+        if (folder := self.dialogs.choose_folder(suggested)) is not None:
+            self.session.set_queue_folder(folder)
+
+    def _toggle_queue(self) -> None:
+        self._panel_choice = not self._panel_visible()
+        self._refresh()
+
+    def _panel_visible(self) -> bool:
+        if self._panel_choice is not None:
+            return self._panel_choice
+        return bool(self.session.queue.cuts)
+
+    def _on_queue_on_timeline_toggled(self, shown: bool) -> None:
+        self.timeline.set_show_queue(shown)
+        self.queue_on_timeline_changed.emit(shown)
+
+    def _may_discard_queue(self) -> bool:
+        """Ask before leaving a Source whose queue still has cuts to do."""
+        count = len(self.session.queue.pending())
+        return count == 0 or self.dialogs.confirm_discard_queue(count)
+
+    def start_queue(self) -> None:
+        """Cut all: run every pending Queued cut one after another through the runner."""
+        if self.runner.is_running() or self._queue_run is not None:
+            return
+        if self.tools is None or self.opener.reading:
+            return
+        if self.session.source is None or self._editing is not None:
+            return
+        self._commit_output()  # the queue's folder may follow the Output field
+        plan = plan_queue(self.session, self.tools.ffmpeg, self.queue_panel.subfolder())
+        if not isinstance(plan, QueuePlan):
+            self._report_queue_issues(plan)
+            return
+        existing = [job.final_output for _, job in plan.jobs if job.final_output.exists()]
+        if existing and not self.dialogs.confirm_overwrite_all(existing):
+            return
+        self.player.pause()
+        self.progress.setValue(0)
+        run = QueueRun(plan.jobs)
+        self._queue_run = run
+        self._running_mode = self.session.mode
+        self._running_source = self.session.source
+        self._trash_after = self.trash_check.isChecked()  # decided now, as for a single cut
+        self._set_saved_output(None)
+        self.status.setText(self._clip_progress_text(run, 0.0))
+        self.queue_panel.set_running(True)
+        self.runner.start(run.current[1])
+        self._refresh_actions()
+
+    def _report_queue_issues(self, issues: list[QueueIssue]) -> None:
+        self.status.setText(self._queue_problem_text(issues[0].problem))
+        self.queue_panel.mark_problems({i.number for i in issues if i.number is not None})
+
+    def _queue_problem_text(self, problem: QueueProblem) -> str:
+        return {
+            QueueProblem.NOTHING_TO_CUT: self.tr("Every queued clip has been cut."),
+            QueueProblem.BAD_SUBFOLDER_NAME: self.tr(
+                "The new folder's name can't be used. Change it."
+            ),
+            QueueProblem.FOLDER_IS_FILE: self.tr(
+                "The clip folder is a file. Choose another folder."
+            ),
+            QueueProblem.DUPLICATE_NAME: self.tr(
+                "Two queued clips have the same file name. Rename one of them."
+            ),
+            QueueProblem.OUTPUT_IS_SOURCE: self.tr(
+                "A queued clip would overwrite the source video. Rename it."
+            ),
+        }[problem]
+
+    def _on_queued_cut_finished(self, run: QueueRun, result: CutResult) -> None:
+        number, _ = run.current
+        if result.status is CutStatus.CANCELLED:
+            following = run.record(None, cancelled=True)  # the cut stays pending
+        elif result.status is CutStatus.SUCCEEDED and result.output is not None:
+            self.session.mark_queued_cut(number, QueuedCutState.DONE, saved=result.output)
+            following = run.record(result.output)
+        else:
+            self.session.mark_queued_cut(number, QueuedCutState.FAILED, error=result.stderr_tail)
+            following = run.record(None)
+        if following is not None:
+            self.progress.setValue(round(run.overall(0.0) * PROGRESS_STEPS))
+            self.queue_panel.set_progress(following[0], 0.0)
+            self.status.setText(self._clip_progress_text(run, 0.0))
+            self.runner.start(following[1])
+            return
+        self._finish_queue_run(run)
+
+    def _finish_queue_run(self, run: QueueRun) -> None:
+        summary = run.summary()
+        self._queue_run = None
+        self.queue_panel.set_running(False)
+        self.queue_panel.set_progress(None, 0.0)
+        self.progress.setValue(PROGRESS_STEPS if summary.saved else 0)
+        counts = {"saved": len(summary.saved), "total": summary.total}
+        if summary.cancelled:
+            text = self.tr("Cancelled. Saved clips: {saved} of {total}.").format(**counts)
+        elif summary.failed:
+            text = self.tr(
+                "Saved clips: {saved} of {total}. Failed: {failed}; "
+                "point at them in the list for details."
+            ).format(**counts, failed=", ".join(f"{n:02d}" for n in summary.failed))
+        else:
+            text = self.tr("Saved clips: {saved} of {total}, in {folder}.").format(
+                **counts, folder=summary.saved[0].parent
+            )
+        self.status.setText(text)
+        self._set_saved_output(summary.saved[0] if summary.saved else None)
+        QApplication.alert(self)  # flashes the taskbar button only if the window isn't active
+        source = self._running_source
+        if (
+            self._trash_after
+            and summary.all_saved
+            and source is not None
+            and all(p.is_file() and not is_same_file(p, source) for p in summary.saved)
+        ):
+            self._release_source()
+            self._trash_ticket += 1
+            self._move_to_trash(source, text, self._trash_ticket, TRASH_ATTEMPTS)
+        self._refresh()
+
     # ================================================================== closing
     def _apply_style(self) -> None:
         sheet = window_style(tokens_for(self.palette()))
@@ -914,6 +1282,10 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         """Closing during a cut asks first, then cancels so the temp file is removed (ADR 0005)."""
         if not self.runner.is_running():
+            # After "stop the cut and close" the user has already agreed to leave the queue.
+            if not self._close_when_idle and not self._may_discard_queue():
+                event.ignore()
+                return
             event.accept()
             return
         event.ignore()
@@ -949,7 +1321,20 @@ class MainWindow(QMainWindow):
             self.length_label.setText("")
             self.position_label.setText("")
         self.effective_start_label.setText(self._effective_start_text())
+        self._refresh_queue_views()
         self._refresh_actions()
+
+    def _refresh_queue_views(self) -> None:
+        has_cuts = bool(self.session.queue.cuts)
+        if self._had_queued_cuts and not has_cuts:
+            self._panel_choice = None  # the panel goes back to showing itself on the next Add
+        self._had_queued_cuts = has_cuts
+        visible = self._panel_visible()
+        self.queue_panel.setVisible(visible)
+        with QSignalBlocker(self.toggle_queue_action):
+            self.toggle_queue_action.setChecked(visible)
+        selected = self.queue_panel.selected_number()
+        self.timeline.set_selected_queued_cut(selected)
 
     def _effective_start_text(self) -> str:
         lead = self.session.keyframe_lead
@@ -982,6 +1367,24 @@ class MainWindow(QMainWindow):
         problems = self.session.problems()
         return self._problem_text(problems[0]) if problems else None
 
+    def _cut_all_reason(self) -> str | None:
+        """Why Cut all can't start, or None. Like Cut, but the draft Output doesn't matter."""
+        if self.tools is None:
+            return self.tr("Cutting needs a working FFmpeg.")
+        if self.opener.reading:
+            return self.tr("Reading the video…")
+        if self.session.source is None:
+            return self.tr("Open a video first.")
+        if self._editing is not None:
+            return self.tr("Finish editing the range first.")
+        if not self.range_editor.is_valid():
+            return self.tr("Fix the highlighted time.")
+        if not self.session.queue.cuts:
+            return self.tr("Add a clip to the queue first.")
+        if not self.session.queue.pending():
+            return self._queue_problem_text(QueueProblem.NOTHING_TO_CUT)
+        return None
+
     def _problem_text(self, problem: Problem) -> str:
         return {
             Problem.NO_SOURCE: self.tr("Open a video first."),
@@ -997,7 +1400,7 @@ class MainWindow(QMainWindow):
         }[problem]
 
     def _refresh_actions(self) -> None:
-        running = self.runner.is_running()
+        running = self.runner.is_running() or self._queue_run is not None
         loaded = self.session.source is not None
         reason = self._blocking_reason()
         self.cut_button.setEnabled(not running and reason is None)
@@ -1021,5 +1424,24 @@ class MainWindow(QMainWindow):
             self.timeline,
         ):
             widget.setEnabled(loaded and not running)
+        can_add = (
+            loaded
+            and not running
+            and self.range_editor.is_valid()
+            and Problem.EMPTY_RANGE not in self.session.problems()
+        )
+        self.queue_panel.set_running(running)
+        self.add_to_queue_button.setEnabled(can_add)
+        self.add_to_queue_action.setEnabled(can_add)
+        has_selection = self.queue_panel.selected_number() is not None
+        self.rename_queued_action.setEnabled(has_selection and not running)
+        self.remove_queued_action.setEnabled(has_selection and not running)
+        cut_all_reason = self._cut_all_reason()
+        cut_all_ok = not running and cut_all_reason is None
+        self.cut_all_action.setEnabled(cut_all_ok)
+        self.queue_panel.set_cut_all_enabled(
+            cut_all_ok,
+            cut_all_reason or self._hint(self.tr("Cut all queued clips"), self.cut_all_action),
+        )
         show_problem = loaded and not running and reason is not None and self.tools is not None
         self.problem_label.setText((reason or "") if show_problem else "")

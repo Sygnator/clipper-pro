@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QObject
@@ -40,6 +41,37 @@ class QtDialogs(QObject):
         box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes
+
+    def confirm_overwrite_all(self, paths: Sequence[Path]) -> bool:
+        shown = [p.name for p in paths[:10]]
+        lines = [self.tr("These files already exist:"), *shown]
+        if len(paths) > 10:
+            lines.append(self.tr("…and {count} more").format(count=len(paths) - 10))
+        lines += ["", self.tr("Do you want to replace them?")]
+        box = self._box(QMessageBox.Icon.Question, self.tr("Files exist"), "\n".join(lines))
+        overwrite = box.addButton(self.tr("Overwrite all"), QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return box.clickedButton() is overwrite
+
+    def confirm_discard_queue(self, count: int) -> bool:
+        box = self._box(
+            QMessageBox.Icon.Question,
+            self.tr("Discard the clip queue?"),
+            self.tr("Queued clips not cut yet: {count}. They will be discarded.").format(
+                count=count
+            ),
+        )
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def choose_folder(self, suggested: Path) -> Path | None:
+        name = QFileDialog.getExistingDirectory(
+            self.parent_widget, self.tr("Folder for the clips"), str(suggested)
+        )
+        return Path(name) if name else None
 
     def confirm_quit_during_cut(self) -> bool:
         box = self._box(

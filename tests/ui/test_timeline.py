@@ -301,3 +301,76 @@ def test_a_waveform_for_another_file_is_ignored(harness) -> None:
     before = timeline.grab().toImage()
     h.waveform.deliver(h.tmp / "other.mp4", bytes([255] * 10000))
     assert timeline.grab().toImage().pixelColor(x_loud, y) == before.pixelColor(x_loud, y)
+
+
+# ------------------------------------------------------------------ the queue lane
+
+
+def lane_point(timeline, t: float) -> QPoint:
+    return QPoint(round(timeline.x_for_time(t)), timeline.height() - 14)
+
+
+def press(timeline, pos: QPoint) -> None:
+    QTest.mousePress(timeline, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+    QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+
+
+@pytest.mark.req("F33", "F18")
+@pytest.mark.phase(6)
+def test_the_lane_exists_only_with_queued_cuts(setup) -> None:
+    require("clipper.core.queue", phase=6)
+    from clipper.ui.timeline import QUEUE_LANE_HEIGHT
+
+    h, timeline = setup
+    base = timeline.sizeHint().height()
+    assert not timeline.queue_lane_visible()
+    h.session.set_range(10, 20)
+    h.session.add_queued_cut()
+    assert timeline.queue_lane_visible()
+    assert timeline.sizeHint().height() == base + QUEUE_LANE_HEIGHT
+    timeline.set_show_queue(False)
+    assert timeline.sizeHint().height() == base
+    assert not timeline.show_queue()
+
+
+@pytest.mark.req("F33", "F18")
+@pytest.mark.phase(6)
+def test_queued_cuts_at_returns_every_band_under_the_pointer(setup) -> None:
+    require("clipper.core.queue", phase=6)
+    h, timeline = setup
+    h.session.set_range(10, 40)
+    first = h.session.add_queued_cut()
+    h.session.set_range(30, 60)
+    second = h.session.add_queued_cut()
+    assert timeline.queued_cuts_at(timeline.x_for_time(35)) == (first, second)
+    assert timeline.queued_cuts_at(timeline.x_for_time(15)) == (first,)
+    assert timeline.queued_cuts_at(timeline.x_for_time(80)) == ()
+
+
+@pytest.mark.req("F33", "F18")
+@pytest.mark.phase(6)
+def test_a_press_in_the_lane_picks_the_shorter_band_and_does_not_seek(setup, qtbot) -> None:
+    require("clipper.core.queue", phase=6)
+    h, timeline = setup
+    h.session.set_range(10, 60)
+    h.session.add_queued_cut()
+    h.session.set_range(30, 40)
+    small = h.session.add_queued_cut()
+    seeks = list(h.player.seeks)
+    with qtbot.waitSignal(timeline.queued_cut_clicked, timeout=1000) as signal:
+        press(timeline, lane_point(timeline, 35))
+    assert signal.args == [small]
+    # The window moves the playhead to the band's start; the press itself seeked nowhere.
+    assert h.player.seeks == [*seeks, 30.0]
+
+
+@pytest.mark.req("F33", "F18")
+@pytest.mark.phase(6)
+def test_a_press_on_the_track_still_seeks(setup) -> None:
+    require("clipper.core.queue", phase=6)
+    h, timeline = setup
+    h.session.set_range(10, 60)
+    h.session.add_queued_cut()
+    press(timeline, point(timeline, 80))
+    assert h.player.seeks
+    assert h.player.seeks[-1] == pytest.approx(80, abs=0.5)

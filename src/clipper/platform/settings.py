@@ -95,6 +95,30 @@ class AppSettings:
         self._qs.setValue("trash_source", "true" if value else "false")
 
     @property
+    def queue_subfolder(self) -> bool:
+        """Tick "Save in a new folder" under the clip queue. Off by default."""
+        value = self._qs.value("queue_subfolder")
+        if isinstance(value, bool):
+            return value
+        return isinstance(value, str) and value.lower() == "true"
+
+    @queue_subfolder.setter
+    def queue_subfolder(self, value: bool) -> None:
+        self._qs.setValue("queue_subfolder", "true" if value else "false")
+
+    @property
+    def queue_on_timeline(self) -> bool:
+        """Show the queued cuts as bands under the timeline. On by default."""
+        value = self._qs.value("queue_on_timeline")
+        if isinstance(value, bool):
+            return value
+        return not (isinstance(value, str) and value.lower() == "false")
+
+    @queue_on_timeline.setter
+    def queue_on_timeline(self, value: bool) -> None:
+        self._qs.setValue("queue_on_timeline", "true" if value else "false")
+
+    @property
     def update_check(self) -> bool:
         """Ask GitHub once a day whether a newer release exists (ADR 0010). On by default."""
         value = self._qs.value("update_check")

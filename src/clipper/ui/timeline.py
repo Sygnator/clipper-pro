@@ -14,10 +14,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
+    QHelpEvent,
     QImage,
     QMouseEvent,
     QPainter,
@@ -27,10 +28,12 @@ from PySide6.QtGui import (
     QPolygonF,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from clipper.core.ffmpeg.waveform import PEAKS_PER_SECOND, Waveform
+from clipper.core.queue import QueuedCut, QueuedCutState
 from clipper.core.session import Session
+from clipper.core.timecode import format_time
 from clipper.player.base import Player, SignalAttr
 from clipper.ui.theme import timeline_colors
 
@@ -47,6 +50,8 @@ MIN_TICK_GAP = 3  # px between drawn keyframe ticks; closer ones are skipped
 MAX_TILES_KEPT = 600
 BASE_HEIGHT = 76
 WAVEFORM_HEIGHT = 28  # px, the audio strip under the thumbnails
+QUEUE_LANE_HEIGHT = 16  # px, the row of Queued cut bands under the track
+QUEUE_LABEL_MIN_WIDTH = 18  # px a band needs before its number is drawn
 MIN_LOUDEST = 32  # near-silent files stay flat instead of showing amplified noise
 
 
@@ -84,6 +89,8 @@ def _tile_key(seconds: float) -> int:
 
 
 class TimelineWidget(QWidget):
+    queued_cut_clicked = Signal(int)  # (number) a band was pressed
+
     def __init__(
         self,
         session: Session,
@@ -112,6 +119,9 @@ class TimelineWidget(QWidget):
         self._snap = False
         self._tiles: dict[int, QImage] = {}
         self._wanted: tuple[int, ...] = ()
+        self._show_queue = True
+        self._selected_queued: int | None = None
+        self._lane_shown = False
         session.subscribe(self._on_session_changed)
         player.position_changed.connect(self._on_position)
         if thumbnails is not None:
@@ -121,7 +131,47 @@ class TimelineWidget(QWidget):
         self._request_waveform()
 
     def _base_height(self) -> int:
-        return BASE_HEIGHT + (WAVEFORM_HEIGHT if self._waveform_source is not None else 0)
+        lane = QUEUE_LANE_HEIGHT if self.queue_lane_visible() else 0
+        return BASE_HEIGHT + (WAVEFORM_HEIGHT if self._waveform_source is not None else 0) + lane
+
+    # ------------------------------------------------------------------ queue lane
+    def set_show_queue(self, show: bool) -> None:
+        self._show_queue = show
+        self._lane_changed()
+        self.update()
+
+    def show_queue(self) -> bool:
+        return self._show_queue
+
+    def set_selected_queued_cut(self, number: int | None) -> None:
+        if number != self._selected_queued:
+            self._selected_queued = number
+            self.update()
+
+    def queue_lane_visible(self) -> bool:
+        return self._show_queue and bool(self._session.queue.cuts)
+
+    def queued_cuts_at(self, x: float) -> tuple[int, ...]:
+        """The numbers of the bands covering ``x``, in start order."""
+        return tuple(c.number for c in self._bands_at(x))
+
+    def _bands_at(self, x: float) -> list[QueuedCut]:
+        return [
+            c
+            for c in self._session.queue.ordered()
+            if self.x_for_time(c.start) <= x <= self.x_for_time(c.end)
+        ]
+
+    def _lane_changed(self) -> None:
+        if self.queue_lane_visible() != self._lane_shown:
+            self._lane_shown = self.queue_lane_visible()
+            self.updateGeometry()
+
+    def _lane_rect(self) -> QRectF | None:
+        if not self.queue_lane_visible():
+            return None
+        top = self.height() - TRACK_TOP - QUEUE_LANE_HEIGHT + 3
+        return QRectF(MARGIN, top, self._usable_width(), QUEUE_LANE_HEIGHT - 4)
 
     def sizeHint(self) -> QSize:
         return QSize(600, self._base_height())
@@ -233,6 +283,13 @@ class TimelineWidget(QWidget):
         if self._session.source is None or event.button() != Qt.MouseButton.LeftButton:
             return
         x = event.position().x()
+        lane = self._lane_rect()
+        if lane is not None and lane.top() <= event.position().y() <= lane.bottom() + 2:
+            bands = self._bands_at(x)
+            if bands:  # the shortest band wins, so a small one inside a big one stays reachable
+                shortest = min(bands, key=lambda c: (c.end - c.start, -c.number))
+                self.queued_cut_clicked.emit(shortest.number)
+            return
         self._drag = self._handle_at(x)
         if self._drag is _Drag.NONE:
             self._drag = _Drag.PLAYHEAD
@@ -260,6 +317,27 @@ class TimelineWidget(QWidget):
             self.mouseMoveEvent(event)
         self._drag = _Drag.NONE
 
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ToolTip:
+            return self._show_lane_tooltip(event)
+        return super().event(event)
+
+    def _show_lane_tooltip(self, event: QEvent) -> bool:
+        """One line per band under the pointer; nothing elsewhere."""
+        lane = self._lane_rect()
+        if lane is not None and isinstance(event, QHelpEvent):
+            pos = event.pos()
+            if lane.top() <= pos.y() <= lane.bottom() + 2:
+                bands = self._bands_at(pos.x())
+                if bands:
+                    QToolTip.showText(
+                        event.globalPos(), "\n".join(_band_text(c) for c in bands), self
+                    )
+                    return True
+        QToolTip.hideText()
+        event.ignore()
+        return True
+
     def _snapped(self, seconds: float, x: float) -> float:
         """The nearest keyframe if snapping is on and one is within SNAP px."""
         if not self._snap or self._session.effective_start is None:
@@ -284,6 +362,7 @@ class TimelineWidget(QWidget):
             if self._waveform_source is not None:
                 self._waveform_source.cancel_all()
         self._request_waveform()
+        self._lane_changed()
         self.update()
 
     def _request_waveform(self) -> None:
@@ -382,7 +461,8 @@ class TimelineWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         height = self.height()
-        track = QRectF(MARGIN, TRACK_TOP, self._usable_width(), height - 2 * TRACK_TOP)
+        lane_h = QUEUE_LANE_HEIGHT if self.queue_lane_visible() else 0
+        track = QRectF(MARGIN, TRACK_TOP, self._usable_width(), height - 2 * TRACK_TOP - lane_h)
 
         path = QPainterPath()
         path.addRoundedRect(track, 4, 4)
@@ -423,10 +503,14 @@ class TimelineWidget(QWidget):
 
         for x in (x0, x1):
             if track.left() - GRAB <= x <= track.right() + GRAB:
-                grip = QRectF(x - 3, 4, 6, height - 8)
+                grip = QRectF(x - 3, 4, 6, height - 8 - lane_h)
                 handle = QPainterPath()
                 handle.addRoundedRect(grip, 3, 3)
                 painter.fillPath(handle, colors["handle"])
+
+        if lane_h:
+            lane = QRectF(MARGIN, track.bottom() + 3, self._usable_width(), lane_h - 4)
+            self._paint_queue(painter, lane, colors)
 
         xp = self.x_for_time(self._playhead)
         if track.left() - 1 <= xp <= track.right() + 1:
@@ -436,6 +520,34 @@ class TimelineWidget(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawPolygon(QPolygonF([QPointF(xp - 5, 0), QPointF(xp + 5, 0), QPointF(xp, 6)]))
         painter.end()
+
+    def _paint_queue(self, painter: QPainter, lane: QRectF, colors: dict[str, QColor]) -> None:
+        """Queued cuts as numbered translucent bands; overlaps darken by alpha blending."""
+        lane_path = QPainterPath()
+        lane_path.addRoundedRect(lane, 3, 3)
+        painter.fillPath(lane_path, colors["track"])
+        painter.save()
+        painter.setClipRect(lane)
+        font = painter.font()
+        font.setPointSizeF(font.pointSizeF() * 0.8)
+        painter.setFont(font)
+        for cut in self._session.queue.ordered():
+            x0, x1 = self.x_for_time(cut.start), self.x_for_time(cut.end)
+            band = QRectF(x0, lane.top(), max(2.0, x1 - x0), lane.height())
+            done = cut.state is QueuedCutState.DONE
+            painter.fillRect(band, colors["queued_done" if done else "queued"])
+            if cut.number == self._selected_queued:
+                painter.setPen(QPen(colors["handle"], 2))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRect(band.adjusted(1, 1, -1, -1))
+            if band.width() >= QUEUE_LABEL_MIN_WIDTH:
+                painter.setPen(self.palette().color(self.foregroundRole()))
+                painter.drawText(
+                    band.adjusted(3, 0, 0, 0),
+                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                    f"{cut.number:02d}",
+                )
+        painter.restore()
 
     def _paint_waveform(self, painter: QPainter, strip: QRectF, color: QColor) -> None:
         waveform = self._waveform
@@ -485,3 +597,7 @@ class TimelineWidget(QWidget):
         painter.fillRect(hatch, QBrush(color, Qt.BrushStyle.BDiagPattern))
         painter.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(x, track.top()), QPointF(x, track.bottom()))
+
+
+def _band_text(cut: QueuedCut) -> str:
+    return f"{cut.number:02d} · {cut.name} · {format_time(cut.start)}–{format_time(cut.end)}"  # noqa: RUF001

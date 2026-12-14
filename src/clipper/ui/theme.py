@@ -207,6 +207,10 @@ def timeline_colors(palette: QPalette) -> dict[str, QColor]:
     selection.setAlpha(110)
     waveform = QColor(palette.color(QPalette.ColorRole.Text))
     waveform.setAlpha(150)
+    queued = QColor(highlight)
+    queued.setAlpha(90)
+    queued_done = QColor(highlight)
+    queued_done.setAlpha(40)
     dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
     return {
         "track": palette.color(QPalette.ColorRole.Base).darker(115 if dark else 108),
@@ -216,4 +220,6 @@ def timeline_colors(palette: QPalette) -> dict[str, QColor]:
         "keyframe": palette.color(QPalette.ColorRole.PlaceholderText),
         "waveform": waveform,
         "shade": QColor(0, 0, 0, 140 if dark else 100),  # over the part that isn't cut
+        "queued": queued,  # a Queued cut's band; overlaps darken by alpha blending
+        "queued_done": queued_done,
     }
