@@ -699,7 +699,7 @@ Written by the `/improve` skill (`plan`) for issue #1 against commit `f62fb81` (
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [035](035-cut-queue.md) | Cut several clips from one Source through a Cut queue | #1 | P2 | L | — | IN PROGRESS (Part A approved; Part B after PR 1 merges) |
+| [035](035-cut-queue.md) | Cut several clips from one Source through a Cut queue | #1 | P2 | L | — | DONE (Part A #55; Part B approved, owner's manual check before merge) |
 
 **Decided while planning, from the code**
 - **The queue lives in the Session** as an immutable `CutQueue` (`core/queue.py`, pure), so the timeline and the panel read it like the Range.
@@ -734,3 +734,24 @@ Written by the `/improve` skill (`plan`) for issue #1 against commit `f62fb81` (
     - pytest 708 passed / 6 skipped (baseline 666 / 6);
     - self-test OK.
   - The reviewer also checked `--phase 5`: the older session and jobs tests still run (87 passed) and only the new ones skip.
+- **035 Part B (2026-12-14):**
+  - Executed by a dispatched executor (sonnet) in a worktree on `feature/1-cut-queue-ui` from `edc9e35` (Part A merged), then reviewed.
+  - Every hunk traces to a plan step, every file is in Part B's scope, Part A's files and `runner.py` are untouched, and no STOP condition fired.
+  - The single Cut's code path is unchanged; the queue branch in `_on_finished` comes after the `_close_when_idle` check.
+  - The `_move_to_trash(source, saved_text, …)` refactor keeps the single-cut texts identical.
+  - Accepted deviations:
+    - Cut all ignores the draft's EMPTY_RANGE and Output problems; it blocks on an invalid time field, editing, an empty queue and nothing pending.
+    - `closeEvent` doesn't ask about the queue after the user has confirmed "stop the cut and close".
+    - The list also locks during a single Cut.
+    - Esc first closes an open in-place rename, then a range edit.
+    - Four extra strings, all translated: "Updated clip {number}.", "Fix the highlighted time before editing a clip.", "Add a clip to the queue first." and the Cut all tooltip.
+    - Item widgets deliver a click and then a double-click to the list. A lone synthetic double-click doesn't, so the test clicks first, as a user does.
+  - Not covered by automated tests: the lane's tooltip text and the splitter's starting sizes. Both are in the PR's manual check.
+  - The `.ts` diffs are large because lupdate renumbers the locations; no existing translation changed.
+  - The reviewer re-ran the gate in the worktree, with `PYTHONPATH` set to its `src`:
+    - ruff and format clean;
+    - pyright 0 errors;
+    - pytest 741 passed / 6 skipped (baseline 708 / 6);
+    - self-test OK;
+    - 0 unfinished translations in both `.ts` files.
+  - Still to do: the owner's manual check (the PR's checklist).

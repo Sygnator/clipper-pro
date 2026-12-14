@@ -222,6 +222,12 @@ class FakeDialogs:
         self.next_source: Path | None = None
         self.next_output: Path | None = None
         self.output_suggestions: list[Path] = []
+        self.overwrite_all_prompts: list[list[Path]] = []
+        self.overwrite_all_answer = True
+        self.discard_prompts: list[int] = []
+        self.discard_answer = True
+        self.next_folder: Path | None = None
+        self.folder_suggestions: list[Path] = []
 
     def error(self, title: str, text: str, details: str = "") -> None:
         self.errors.append((title, text, details))
@@ -240,6 +246,18 @@ class FakeDialogs:
     def choose_output(self, suggested: Path) -> Path | None:
         self.output_suggestions.append(Path(suggested))
         return self.next_output
+
+    def confirm_overwrite_all(self, paths: Sequence[Path]) -> bool:
+        self.overwrite_all_prompts.append([Path(p) for p in paths])
+        return self.overwrite_all_answer
+
+    def confirm_discard_queue(self, count: int) -> bool:
+        self.discard_prompts.append(count)
+        return self.discard_answer
+
+    def choose_folder(self, suggested: Path) -> Path | None:
+        self.folder_suggestions.append(Path(suggested))
+        return self.next_folder
 
 
 class MemoryRegistry:

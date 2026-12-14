@@ -166,3 +166,33 @@ def test_unreadable_waveform_value_means_off(tmp_path: Path) -> None:
     path = tmp_path / "settings.ini"
     path.write_text("[General]\nwaveform=maybe\n", encoding="utf-8")
     assert AppSettings(path).waveform is False
+
+
+@pytest.mark.req("F23", "F33")
+@pytest.mark.phase(6)
+def test_queue_subfolder_is_off_by_default_and_persists(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    assert s.queue_subfolder is False
+    s.queue_subfolder = True
+    s.sync()
+    assert AppSettings(path).queue_subfolder is True
+
+
+@pytest.mark.req("F23", "F33")
+@pytest.mark.phase(6)
+def test_queue_on_timeline_is_on_by_default_and_persists(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    assert s.queue_on_timeline is True
+    s.queue_on_timeline = False
+    s.sync()
+    assert AppSettings(path).queue_on_timeline is False
+
+
+@pytest.mark.req("F23", "F33")
+@pytest.mark.phase(6)
+def test_queue_on_timeline_false_written_by_hand(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text("[General]\nqueue_on_timeline=false\n", encoding="utf-8")
+    assert AppSettings(path).queue_on_timeline is False

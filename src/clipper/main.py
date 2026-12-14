@@ -242,8 +242,19 @@ def run_gui(files: list[Path]) -> int:
         if tools and settings.waveform
         else None,
         trash_source=settings.trash_source,
+        queue_subfolder=settings.queue_subfolder,
+        queue_on_timeline=settings.queue_on_timeline,
     )
     dialogs.parent_widget = window
+
+    def remember_queue_subfolder(checked: bool) -> None:
+        settings.queue_subfolder = checked
+
+    def remember_queue_on_timeline(shown: bool) -> None:
+        settings.queue_on_timeline = shown
+
+    window.queue_subfolder_changed.connect(remember_queue_subfolder)
+    window.queue_on_timeline_changed.connect(remember_queue_on_timeline)
 
     def show_error(message: str, details: str) -> None:
         box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, message)

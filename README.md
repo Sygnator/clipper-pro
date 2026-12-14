@@ -27,6 +27,7 @@ To check a download, compare the file's SHA-256 with `SHA256SUMS` from the same 
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
 - The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are off by default because they load slowly on large (4K) videos; turn them on in **File → Settings…**. An audio waveform under them shows where the sound is; it is off by default too, and turned on in the same place.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
+- **Several clips from one video:** set a range and press **Add to queue** (`Q`), repeat, then **Cut all**. The **Clips** panel on the right lists them (rename, edit the range, remove), the timeline shows them as numbered bands, and they are saved as `clip_01_<name>`, `clip_02_<name>`… next to the source or in a folder you choose, optionally in a new subfolder.
 - Choose a mode:
   - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point. The timeline marks that keyframe with a dashed line and the window names its time, and **Snap start to keyframes** makes the start handle jump to keyframes so the clip starts exactly where you see it.
   - **Accurate (re-encode):** starts exactly on your frame. Uses H.264/AAC, or VP9/Opus for `.webm`.
@@ -47,8 +48,12 @@ To check a download, compare the file's SHA-256 with `SHA256SUMS` from the same 
 | Ctrl+O | Open a video |
 | Ctrl+W | Close the video |
 | Ctrl+, | Settings |
+| Q | Add the range to the clip queue |
+| F2 / Del | Rename / remove the selected queued clip |
+| Ctrl+L | Show or hide the clip queue |
 | Ctrl+Enter | Cut |
-| Esc | Cancel the running cut |
+| Ctrl+Shift+Enter | Cut all queued clips |
+| Esc | Cancel the running cut, or the range edit |
 | Ctrl+Q | Quit |
 | F1 | Show the keyboard shortcuts |
 
