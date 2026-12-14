@@ -314,6 +314,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F30 | File → Close video (Ctrl+W) releases the video (player, probe, keyframe scan, thumbnails) and returns to the "no file" state | issue #17 | 6 | auto |
 | F31 | Optional: after a successful cut, the source goes to the Recycle Bin (Linux: the trash), never deleted; off by default (Settings), decided when the cut starts, retried, reported when it fails | issue #17, ADR 0011 | 6 | auto |
 | F32 | Timeline audio waveform: one FFmpeg decode per file of the audio stream the cut keeps, shown as a strip under the thumbnails that fills in while decoding, follows zoom and scroll, cached on disk; off by default, on in Settings | issue #2 | 6 | auto |
+| F33 | Cut queue: Add to queue snapshots the Range as a Queued cut named clip_NN_<source name>; Cut all cuts the pending ones one after another into one folder (optionally a new subfolder), checks names and existing files once before it starts, goes on after a failure, and Cancel skips the rest; the source goes to the Recycle Bin only after a run in which every clip was saved; entries not yet cut are confirmed before they are discarded | issue #1, ADR 0012 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |
