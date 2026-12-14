@@ -17,7 +17,9 @@ pytestmark = [pytest.mark.packaging, pytest.mark.phase(4)]
 
 ROOT = Path(__file__).resolve().parents[2]
 linux_only = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="AppImage checks")
-# The libraries the AppImage bundles for Qt's X11 plugin (scripts/build_linux.py).
+# The libraries the AppImage bundles for Qt's X11 plugin, as ADR 0009 names them. A second
+# copy of scripts/build_linux.py's list on purpose: the test checks the build against the
+# decision, so dropping one from the build fails here instead of passing silently.
 XCB_UTIL_LIBRARIES = (
     "libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1",
     "libxcb-render-util.so.0", "libxcb-util.so.1", "libxkbcommon-x11.so.0",
@@ -59,20 +61,22 @@ def test_folder_build_layout(app: Path) -> None:
     assert not (root / "settings.ini").exists()  # only the portable ZIP ships the marker
 
 
-def _extract_appimage(app: Path, tmp_path: Path) -> Path:
-    """Unpack the AppImage into tmp_path/squashfs-root and return that folder."""
+@pytest.fixture(scope="module")
+def appimage_root(app: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The AppImage unpacked once for the module's tests: its squashfs-root folder."""
+    target = tmp_path_factory.mktemp("appimage")
     env = {**os.environ, "APPIMAGE_EXTRACT_AND_RUN": "1"}
     proc = subprocess.run(
-        [str(app), "--appimage-extract"], capture_output=True, timeout=300, cwd=tmp_path, env=env
+        [str(app), "--appimage-extract"], capture_output=True, timeout=300, cwd=target, env=env
     )
     assert proc.returncode == 0, proc.stderr.decode(errors="replace")
-    return tmp_path / "squashfs-root"
+    return target / "squashfs-root"
 
 
 @linux_only
 @pytest.mark.req("F24", "A12", "F28")
-def test_appimage_layout(app: Path, tmp_path: Path) -> None:
-    root = _extract_appimage(app, tmp_path)
+def test_appimage_layout(appimage_root: Path) -> None:
+    root = appimage_root
     folder = root / "usr" / "lib" / "clipper-pro"
     assert (folder / "ClipperPro").is_file()
     assert (folder / "ffmpeg" / "bin" / "ffmpeg").is_file()
@@ -105,13 +109,12 @@ def test_appimage_layout(app: Path, tmp_path: Path) -> None:
 
 @linux_only
 @pytest.mark.req("F24", "A12", "F28")
-def test_appimage_needs_at_most_glibc_2_35(app: Path, tmp_path: Path) -> None:
+def test_appimage_needs_at_most_glibc_2_35(appimage_root: Path) -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import check_glibc  # pyright: ignore[reportMissingImports]
 
-    root = _extract_appimage(app, tmp_path)
     assert check_glibc.BASELINE == (2, 35)  # ADR 0009
-    assert check_glibc.report(root)  # prints the files that need more
+    assert check_glibc.report(appimage_root)  # prints the files that need more
 
 
 @linux_only

@@ -56,13 +56,6 @@ def test_a_line_break_cannot_be_written() -> None:
 
 
 @pytest.mark.req("F27")
-def test_data_home_follows_xdg(tmp_path: Path) -> None:
-    assert desktop.data_home({}, tmp_path / "home") == tmp_path / "home" / ".local" / "share"
-    env = {"XDG_DATA_HOME": str(tmp_path / "x")}
-    assert desktop.data_home(env, tmp_path / "home") == tmp_path / "x"
-
-
-@pytest.mark.req("F27")
 def test_install_writes_the_entry_and_the_icon(tmp_path: Path) -> None:
     icon = tmp_path / "src.png"
     icon.write_bytes(b"png")

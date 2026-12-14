@@ -27,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import check_glibc
@@ -163,41 +164,54 @@ def bundle_xcb_util() -> None:
         print(f"   bundled {name}")
 
 
+def bundled_files(pattern: str = "*") -> Iterator[Path]:
+    """Every file and symlink under the app folder that matches ``pattern``, except under
+    ffmpeg/: FFmpeg's libraries are its own build, not the system's."""
+    ffmpeg = APP / "ffmpeg"
+    for path in sorted(APP.rglob(pattern)):
+        if ffmpeg not in path.parents and (path.is_file() or path.is_symlink()):
+            yield path
+
+
 def prune_host_libraries() -> None:
     step("Removing libraries that must come from the user's system")
-    ffmpeg = APP / "ffmpeg"
-    for path in sorted(APP.rglob("*")):
-        if ffmpeg in path.parents or not (path.is_file() or path.is_symlink()):
-            continue
+    for path in bundled_files():
         if any(fnmatch.fnmatch(path.name, pattern) for pattern in HOST_LIBRARIES):
             print(f"   removed {path.relative_to(APP)}")
             path.unlink()
 
 
+def owning_package(library_name: str) -> str | None:
+    """The Ubuntu package that ships a library of this file name, or None when no package
+    does (Qt and PySide6 from the wheel, Python).
+
+    dpkg doesn't know the bundled copy's own path (it is under build/AppDir), so look the
+    library up by file name: Nuitka keeps the soname, which the package lists.
+    """
+    proc = subprocess.run(
+        ["dpkg", "-S", f"*/{library_name}"], capture_output=True, text=True, check=False
+    )
+    if proc.returncode != 0:
+        return None
+    for line in proc.stdout.splitlines():
+        # "<package>[:arch]: <path>"; skip "diversion by ..." lines
+        if line.startswith("diversion by") or ":" not in line:
+            continue
+        return line.split(":", 1)[0].strip() or None
+    return None
+
+
 def record_system_licences() -> None:
     """Copy the copyright file of every Ubuntu package whose library ended up in the bundle."""
     step("Recording the licences of bundled system libraries")
-    ffmpeg = APP / "ffmpeg"
     licences = APP / "licenses"
     packages: dict[str, str] = {}  # library file name -> package
-    for path in sorted(APP.rglob("*.so*")):
-        if ffmpeg in path.parents or path.is_symlink() or not path.is_file():
+    for path in bundled_files("*.so*"):
+        if path.is_symlink():
+            continue  # the versioned file it points to is listed instead
+        package = owning_package(path.name)
+        if package is None:
             continue
-        # dpkg doesn't know the bundled copy's own path (it is under build/AppDir), so look the
-        # library up by file name: Nuitka keeps the soname, which the package lists.
-        proc = subprocess.run(
-            ["dpkg", "-S", f"*/{path.name}"], capture_output=True, text=True, check=False
-        )
-        package = ""
-        if proc.returncode == 0:
-            for line in proc.stdout.splitlines():
-                # "<package>[:arch]: <path>"; skip "diversion by ..." lines
-                if line.startswith("diversion by") or ":" not in line:
-                    continue
-                package = line.split(":", 1)[0].strip()
-                break
-        if not package:
-            continue  # not from a package (Qt and PySide6 from the wheel, Python)
         copyright_file = Path("/usr/share/doc") / package / "copyright"
         if not copyright_file.is_file():
             continue

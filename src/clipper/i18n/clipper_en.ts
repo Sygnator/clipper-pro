@@ -77,27 +77,27 @@
 <context>
     <name>Explorer</name>
     <message>
-        <location filename="../ui/explorer_menu.py" line="23"/>
+        <location filename="../ui/explorer_menu.py" line="33"/>
         <source>Open in Clipper Pro</source>
         <translation>Open in Clipper Pro</translation>
     </message>
     <message>
-        <location filename="../ui/explorer_menu.py" line="48"/>
+        <location filename="../ui/explorer_menu.py" line="44"/>
         <source>Add “Open in Clipper Pro” to the Explorer menu for video files</source>
         <translation>Add “Open in Clipper Pro” to the Explorer menu for video files</translation>
     </message>
     <message>
-        <location filename="../ui/explorer_menu.py" line="55"/>
+        <location filename="../ui/explorer_menu.py" line="51"/>
         <source>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</source>
         <translation>The Explorer menu opens another copy of Clipper Pro. Tick this to use this copy instead.</translation>
     </message>
     <message>
-        <location filename="../ui/explorer_menu.py" line="58"/>
+        <location filename="../ui/explorer_menu.py" line="54"/>
         <source>Explorer menu</source>
         <translation>Explorer menu</translation>
     </message>
     <message>
-        <location filename="../ui/explorer_menu.py" line="61"/>
+        <location filename="../ui/explorer_menu.py" line="57"/>
         <source>Could not change the Explorer menu:
 {error}</source>
         <translation>Could not change the Explorer menu:

@@ -77,3 +77,10 @@ def test_installed_dirs_on_linux_follow_xdg(tmp_path: Path) -> None:
     assert dirs.settings_file == tmp_path / "cfg" / "ClipperPro" / "settings.ini"
     assert dirs.cache_dir == tmp_path / "cch" / "ClipperPro"
     assert dirs.log_dir == tmp_path / "st" / "ClipperPro" / "logs"
+
+
+@pytest.mark.req("F27")
+def test_data_home_follows_xdg(tmp_path: Path) -> None:
+    assert paths.data_home({}, tmp_path / "home") == tmp_path / "home" / ".local" / "share"
+    env = {"XDG_DATA_HOME": str(tmp_path / "x")}
+    assert paths.data_home(env, tmp_path / "home") == tmp_path / "x"
