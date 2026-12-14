@@ -692,3 +692,45 @@ Written by the `/improve` skill (`plan`) for issue #2 against commit `6c1729c`. 
     - self-test OK;
     - 0 unfinished translations.
   - Still to do: the owner's manual check (tick the setting and restart, a real 1–2 h file, both themes, 150% scaling).
+
+## Cut queue (2026-12-14)
+
+Written by the `/improve` skill (`plan`) for issue #1 against commit `f62fb81` (after the waveform, #2, was merged). The design comes from a grilling session with the owner. Its decisions are in the issue comment https://github.com/Sygnator/clipper-pro/issues/1#issuecomment-7692776736 and inlined in the plan. Delivered as two PRs: Part A (core) and then Part B (UI).
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [035](035-cut-queue.md) | Cut several clips from one Source through a Cut queue | #1 | P2 | L | — | IN PROGRESS (Part A approved; Part B after PR 1 merges) |
+
+**Decided while planning, from the code**
+- **The queue lives in the Session** as an immutable `CutQueue` (`core/queue.py`, pure), so the timeline and the panel read it like the Range.
+- **`plan_queue` in `jobs.py`** shares the argv builder with `plan_cut`. It uses each entry's own keyframe lead (`Session.keyframe_lead_at`).
+- **`QueueRun` is pure** (`core/queue_run.py`). The window starts each job on the one existing `CutRunner`, which allows a start from inside its `finished` slot, so `runner.py` doesn't change.
+- **Playback stays locked during Cut all**, as during a single Cut today (`_refresh_actions`). The owner chose to keep it.
+- **"Snap start to keyframes" is a timeline drag behaviour,** so only Cut mode is shared by a run.
+- **No per-failure dialog;** the failure reason goes in the row's tooltip.
+- **Every shortcut stays on a menu action** (F2, Del, Q, Ctrl+L, Ctrl+Shift+Enter in the Clip menu), so the shortcuts window and the README test pick them up.
+- **Texts avoid plural-dependent wording** ("Saved clips: 3 of 5"), because the `.ts` files carry no plural forms.
+- New requirement F33, ADR 0012, and two glossary terms: Cut queue and Queued cut.
+
+**Considered and left out**
+- **The editor edits the selected entry live:** that would change the single Cut for everyone.
+- **A cut list (ranges joined into one file):** a different feature; maybe a later issue.
+- **Quick repeat (the Output name advances after a Cut):** deferred; it can reuse the numbering.
+- **Keeping the queue across restarts,** **dragging bands** and **per-entry Cut mode:** deferred.
+- **Several timeline lanes for overlaps:** the timeline would grow with every overlap.
+
+**Execution notes**
+- **035 Part A (2026-12-14):**
+  - Executed by a dispatched executor (sonnet) in a worktree on `feature/1-cut-queue-core` from `f62fb81`, then reviewed.
+  - Every hunk traces to a plan step, every file is in Part A's scope, `runner.py` is untouched, and no STOP condition fired.
+  - Accepted deviations:
+    - `CutQueue._changed` is a private helper shared by `renamed`, `reranged` and `marked`.
+    - `plan_queue` reports duplicate and source issues per entry in one pass, in start order.
+    - With no queue folder (no Source), `plan_queue` returns NOTHING_TO_CUT.
+  - Environment note: with `CLIPPER_FFMPEG_DIR` pointing at the repo root, the self-test's library-isolation check flags the venv's DLLs. That's an artifact of the variable, not a regression; the runs used FFmpeg from PATH.
+  - The reviewer re-ran the gate in the worktree, with `PYTHONPATH` set to its `src`:
+    - ruff and format clean;
+    - pyright 0 errors;
+    - pytest 708 passed / 6 skipped (baseline 666 / 6);
+    - self-test OK.
+  - The reviewer also checked `--phase 5`: the older session and jobs tests still run (87 passed) and only the new ones skip.
