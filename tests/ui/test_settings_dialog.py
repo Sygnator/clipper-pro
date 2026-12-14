@@ -99,6 +99,17 @@ def test_thumbnails_choice_is_saved_and_needs_a_restart(make) -> None:
     assert dialog.changes.restart_required is True
 
 
+@pytest.mark.phase(6)
+@pytest.mark.req("F23", "F32")
+def test_waveform_choice_is_saved_and_needs_a_restart(make) -> None:
+    dialog, settings = make()
+    assert child(dialog, "waveformCheck").isChecked() is False
+    child(dialog, "waveformCheck").setChecked(True)
+    dialog.accept()
+    assert settings.waveform is True
+    assert dialog.changes.restart_required is True
+
+
 @pytest.mark.req("F22")
 def test_theme_change_applies_live_without_a_restart(make) -> None:
     dialog, _ = make()

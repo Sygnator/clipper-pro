@@ -205,6 +205,8 @@ def timeline_colors(palette: QPalette) -> dict[str, QColor]:
         highlight = FALLBACK_ACCENT
     selection = QColor(highlight)
     selection.setAlpha(110)
+    waveform = QColor(palette.color(QPalette.ColorRole.Text))
+    waveform.setAlpha(150)
     dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
     return {
         "track": palette.color(QPalette.ColorRole.Base).darker(115 if dark else 108),
@@ -212,5 +214,6 @@ def timeline_colors(palette: QPalette) -> dict[str, QColor]:
         "handle": highlight,
         "playhead": QColor("#ff5252") if dark else QColor("#d32f2f"),
         "keyframe": palette.color(QPalette.ColorRole.PlaceholderText),
+        "waveform": waveform,
         "shade": QColor(0, 0, 0, 140 if dark else 100),  # over the part that isn't cut
     }

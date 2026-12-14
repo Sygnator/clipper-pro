@@ -82,9 +82,13 @@ def encoders(ffmpeg: Path) -> frozenset[str]:
 # ---------------------------------------------------------------------------- fixtures
 
 
+SINE = "sine=frequency=440:sample_rate=48000"
+
+
 @dataclass(frozen=True)
 class Recipe:
-    """A deterministic synthetic video: testsrc2 picture (every frame differs) + sine tone."""
+    """A deterministic synthetic video: testsrc2 picture (every frame differs) + sine tone,
+    or the recipe's own audio."""
 
     name: str
     container: str  # file extension without dot
@@ -93,19 +97,23 @@ class Recipe:
     needs: tuple[str, ...]  # encoders required
     duration: float = DURATION
     size: tuple[int, int] = SIZE
+    audio: str = SINE
 
     def argv(self, ffmpeg: Path, out: Path) -> list[str | Path]:
         w, h = self.size
         return [
             ffmpeg, "-hide_banner", "-v", "error", "-nostdin", "-y",
             "-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate={FPS}",
-            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+            "-f", "lavfi", "-i", self.audio,
             "-t", f"{self.duration}", *self.encode_args, "-shortest", out,
         ]  # fmt: skip
 
     @property
     def key(self) -> str:
-        blob = json.dumps([self.name, self.container, self.encode_args, self.duration, self.size])
+        parts = [self.name, self.container, self.encode_args, self.duration, self.size]
+        if self.audio != SINE:
+            parts.append(self.audio)
+        blob = json.dumps(parts)
         return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
@@ -151,6 +159,20 @@ RECIPES: dict[str, Recipe] = {
         ("libx264", "aac"),
         duration=60.0,
         size=(1280, 720),
+    ),
+    # Sound at 0-2 s and 4-6 s, silence at 2-4 s: where the waveform must be flat.
+    "gaps": Recipe(
+        "gaps", "mp4", "h264",
+        ("-c:v", "libx264", "-preset", "ultrafast", *_KEYINT, "-pix_fmt", "yuv420p", "-c:a", "aac"),
+        ("libx264", "aac"),
+        duration=6.0,
+        audio="aevalsrc=exprs='if(between(t,2,4),0,0.8*sin(2*PI*440*t))':sample_rate=48000",
+    ),
+    "noaudio": Recipe(
+        "noaudio", "mp4", "h264",
+        ("-c:v", "libx264", "-preset", "ultrafast", *_KEYINT, "-pix_fmt", "yuv420p", "-an"),
+        ("libx264",),
+        duration=2.0,
     ),
 }  # fmt: skip
 

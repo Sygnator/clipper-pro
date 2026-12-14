@@ -23,6 +23,7 @@ log = logging.getLogger("clipper")
 
 THUMBNAIL_CACHE_BYTES = 300 * 1024 * 1024
 KEYFRAME_CACHE_BYTES = 20 * 1024 * 1024  # an entry is about 65 kB for a two-hour video
+WAVEFORM_CACHE_BYTES = 50 * 1024 * 1024  # an entry is about 720 kB for a two-hour video
 # The primary answers from its event loop, so a forwarded launch waits out its start-up too:
 # Explorer starts every selected file's launch at once, and a cold start takes seconds.
 FORWARD_TIMEOUT_MS = 20_000
@@ -154,6 +155,7 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.ffmpeg.probe import KeyframeProber, Prober
     from clipper.core.ffmpeg.runner import CutRunner
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
+    from clipper.core.ffmpeg.waveform import WaveformService
     from clipper.core.session import Session
     from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
@@ -221,6 +223,7 @@ def run_gui(files: list[Path]) -> int:
     tools = readiness.usable_tools(ffmpeg)
     dialogs = QtDialogs()
     thumbnail_dir = dirs.cache_dir / "thumbnails"
+    waveform_dir = dirs.cache_dir / "waveforms"
     keyframe_dir = dirs.cache_dir / "keyframes"
     session = Session()
     session.set_mode(settings.default_mode)
@@ -234,6 +237,9 @@ def run_gui(files: list[Path]) -> int:
         keyframer=KeyframeProber(tools.ffprobe, keyframe_dir, app) if tools else None,
         thumbnails=ThumbnailService(tools.ffmpeg, thumbnail_dir, parent=app)
         if tools and settings.thumbnails
+        else None,
+        waveform=WaveformService(tools.ffmpeg, waveform_dir, parent=app)
+        if tools and settings.waveform
         else None,
         trash_source=settings.trash_source,
     )
@@ -318,6 +324,7 @@ def run_gui(files: list[Path]) -> int:
     def prune_caches() -> None:
         DiskCache(thumbnail_dir).prune(THUMBNAIL_CACHE_BYTES)
         DiskCache(keyframe_dir).prune(KEYFRAME_CACHE_BYTES)
+        DiskCache(waveform_dir).prune(WAVEFORM_CACHE_BYTES)
 
     QTimer.singleShot(10_000, prune_caches)  # pyright: ignore[reportUnknownMemberType]
     QTimer.singleShot(UPDATE_CHECK_DELAY_MS, updates.check_if_due)  # pyright: ignore[reportUnknownMemberType]

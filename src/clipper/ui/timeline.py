@@ -2,7 +2,8 @@
 
 It reads the range from the Session and the playhead from the Player, and writes back
 only through them, so it can never disagree with the time fields. Thumbnails come from an
-optional ThumbnailSource and are requested only for the part that is visible.
+optional ThumbnailSource and are requested only for the part that is visible. An optional
+WaveformSource adds an audio strip under them, requested once per file.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -28,6 +29,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from clipper.core.ffmpeg.waveform import PEAKS_PER_SECOND, Waveform
 from clipper.core.session import Session
 from clipper.player.base import Player, SignalAttr
 from clipper.ui.theme import timeline_colors
@@ -43,6 +45,9 @@ MIN_VISIBLE_SECONDS = 1.0  # the deepest zoom shows this much
 SCROLL_STEP = 0.1  # of the visible span per wheel notch
 MIN_TICK_GAP = 3  # px between drawn keyframe ticks; closer ones are skipped
 MAX_TILES_KEPT = 600
+BASE_HEIGHT = 76
+WAVEFORM_HEIGHT = 28  # px, the audio strip under the thumbnails
+MIN_LOUDEST = 32  # near-silent files stay flat instead of showing amplified noise
 
 
 class ThumbnailSource(Protocol):
@@ -53,6 +58,16 @@ class ThumbnailSource(Protocol):
     def request(self, source: Path, t: float, height: int) -> None: ...
 
     def cancel_pending(self) -> None: ...
+
+    def cancel_all(self) -> None: ...
+
+
+class WaveformSource(Protocol):
+    """What the timeline needs from ``WaveformService``."""
+
+    waveform_changed: SignalAttr  # (source: Path, waveform: Waveform)
+
+    def request(self, source: Path) -> None: ...
 
     def cancel_all(self) -> None: ...
 
@@ -76,6 +91,7 @@ class TimelineWidget(QWidget):
         parent: QWidget | None = None,
         *,
         thumbnails: ThumbnailSource | None = None,
+        waveform: WaveformSource | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("timeline")
@@ -85,6 +101,9 @@ class TimelineWidget(QWidget):
         self._session = session
         self._player = player
         self._thumbnails = thumbnails
+        self._waveform_source = waveform
+        self._waveform: Waveform | None = None
+        self._waveform_asked: Path | None = None
         self._source = session.source
         self._playhead = 0.0
         self._drag = _Drag.NONE
@@ -97,12 +116,18 @@ class TimelineWidget(QWidget):
         player.position_changed.connect(self._on_position)
         if thumbnails is not None:
             thumbnails.thumbnail_ready.connect(self._on_thumbnail)
+        if waveform is not None:
+            waveform.waveform_changed.connect(self._on_waveform)
+        self._request_waveform()
+
+    def _base_height(self) -> int:
+        return BASE_HEIGHT + (WAVEFORM_HEIGHT if self._waveform_source is not None else 0)
 
     def sizeHint(self) -> QSize:
-        return QSize(600, 76)
+        return QSize(600, self._base_height())
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(200, 76)
+        return QSize(200, self._base_height())
 
     # ------------------------------------------------------------------ queries
     def range(self) -> tuple[float, float]:
@@ -254,7 +279,30 @@ class TimelineWidget(QWidget):
             self._wanted = ()
             if self._thumbnails is not None:
                 self._thumbnails.cancel_all()
+            self._waveform = None
+            self._waveform_asked = None
+            if self._waveform_source is not None:
+                self._waveform_source.cancel_all()
+        self._request_waveform()
         self.update()
+
+    def _request_waveform(self) -> None:
+        """Once per file with an audio stream; the later keyframe update must not ask again."""
+        source, media = self._session.source, self._session.media
+        if (
+            self._waveform_source is not None
+            and source is not None
+            and media is not None
+            and media.audio is not None
+            and self._waveform_asked != source
+        ):
+            self._waveform_asked = source
+            self._waveform_source.request(source)
+
+    def _on_waveform(self, source: Path, waveform: Waveform) -> None:
+        if source == self._session.source:
+            self._waveform = waveform
+            self.update()
 
     def _on_position(self, seconds: float) -> None:
         self._playhead = seconds
@@ -342,7 +390,14 @@ class TimelineWidget(QWidget):
         if self._session.duration <= 0:
             painter.end()
             return
-        has_thumbnails = self._paint_thumbnails(painter, track)
+        audio = self._waveform_source is not None
+        video_track = track.adjusted(0, 0, 0, -WAVEFORM_HEIGHT) if audio else track
+        has_thumbnails = self._paint_thumbnails(painter, video_track)
+        if audio:
+            strip = QRectF(
+                track.left(), track.bottom() - WAVEFORM_HEIGHT, track.width(), WAVEFORM_HEIGHT
+            )
+            self._paint_waveform(painter, strip, colors["waveform"])
 
         x0 = self.x_for_time(self._session.start)
         x1 = self.x_for_time(self._session.end)
@@ -362,7 +417,7 @@ class TimelineWidget(QWidget):
                 painter.fillRect(
                     QRectF(x0, track.top(), x1 - x0, track.height()), colors["selection"]
                 )
-        self._paint_keyframes(painter, track, colors["keyframe"])
+        self._paint_keyframes(painter, video_track, colors["keyframe"])
         self._paint_effective_start(painter, track, x0, colors["handle"])
         painter.restore()
 
@@ -381,6 +436,28 @@ class TimelineWidget(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawPolygon(QPolygonF([QPointF(xp - 5, 0), QPointF(xp + 5, 0), QPointF(xp, 6)]))
         painter.end()
+
+    def _paint_waveform(self, painter: QPainter, strip: QRectF, color: QColor) -> None:
+        waveform = self._waveform
+        if waveform is None or not waveform.peaks:
+            return
+        peaks = waveform.peaks
+        scale = (strip.height() / 2 - 1) / max(waveform.loudest, MIN_LOUDEST)
+        mid = strip.center().y()
+        lines: list[QLineF] = []
+        for px in range(math.floor(strip.left()), math.ceil(strip.right())):
+            i0 = int(self.time_for_x(px) * PEAKS_PER_SECOND)
+            if i0 >= len(peaks):
+                break
+            i1 = max(i0 + 1, math.ceil(self.time_for_x(px + 1) * PEAKS_PER_SECOND))
+            half = max(peaks[i0:i1]) * scale
+            if half >= 0.5:
+                lines.append(QLineF(px + 0.5, mid - half, px + 0.5, mid + half))
+        painter.save()
+        painter.setClipRect(strip)
+        painter.setPen(QPen(color, 1))
+        painter.drawLines(lines)
+        painter.restore()
 
     def _paint_keyframes(self, painter: QPainter, track: QRectF, color: QColor) -> None:
         keyframes = self.keyframes()

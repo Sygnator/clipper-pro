@@ -180,7 +180,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`parse_ffmpeg_version`:** returns `(major, minor)`, or `None` for git builds.
   - **`is_supported_version`:** requires major ≥ 6, and `None` passes.
 - **`process`:**
-  - **`FfmpegProcess(argv, parent=None, *, timeout_s=None)`** has the signals `stdout(bytes)` and `finished(Outcome)`, and the methods `start()` and `cancel()`.
+  - **`FfmpegProcess(argv, parent=None, *, timeout_s=None, keep_stdout=True)`** has the signals `stdout(bytes)` and `finished(Outcome)`, and the methods `start()` and `cancel()`. With `keep_stdout=False`, `Outcome.stdout` is empty and the output arrives only through `stdout`.
   - **`Outcome(ending, exit_code, stdout, stderr)`:** `Ending` is `EXITED`, `FAILED_TO_START`, `CANCELLED` or `TIMED_OUT`. `exit_code` is set only for `EXITED`. `stderr` is the last 20 lines, decoded as UTF-8.
   - **`finished` fires exactly once, always from the event loop**, never inside `start()` or `cancel()`. `cancel()` works before, during and after a run. `start()` twice raises `RuntimeError`.
   - **After its outcome the object deletes itself**; its parent can go away at any moment.
@@ -203,6 +203,15 @@ These are the parts of the application the tests rely on. Names and behaviour mu
     - Every answer, cache hits included, arrives from the event loop. `cache_dir=None` keeps the cache in memory only.
     - A request that fails (for example a time past the last frame) is remembered and not retried.
     - The properties `processes_started`, `max_concurrent_seen` and `idle` exist for diagnostics.
+- **`waveform`** (Phase 6):
+  - **`waveform_argv(ffmpeg, src)`:** no `-map`; mono s16le at 4000 Hz on stdout.
+  - **`cache_key(identity)`.**
+  - **`Waveform(peaks, loudest, complete)`:** 100 peaks per second from t = 0.
+  - **`PeakBuilder`:** `feed` and `finish`.
+  - **`WaveformService(ffmpeg, cache_dir)`:**
+    - It has a `waveform_changed(source, Waveform)` signal and the methods `request(src)` (one file at a time; a new request cancels the previous one) and `cancel_all()`.
+    - Partial waveforms arrive while it decodes, then one `complete` one. Failures are remembered and not retried.
+    - The properties `processes_started` and `idle` exist for diagnostics.
 
 ### 5.4 `clipper.platform.*`
 - **`paths`:**
@@ -241,6 +250,7 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - **`tools`:** `FfmpegTools | None`.
   - **`keyframer`** (Phase 3, optional): `keyframer(path, on_success, on_failure)`, asynchronous. It's called after a successful probe whose `MediaInfo` has no keyframes; `MainWindow` hands it, with `prober`, to a `SourceOpener`, which attaches the answer to the Session. A failure is only logged.
   - **`thumbnails`** (Phase 3, optional): a `ThumbnailService`-like object, handed to the timeline.
+  - **`waveform`** (Phase 6, optional): a `WaveformService`-like object, handed to the timeline.
 - **Methods:** `open_file(path)`, and `open_external(paths)` from Phase 4.
 - **Child `objectName`s:** `openButton`, `startEdit`, `endEdit`, `outputEdit`, `saveAsButton`, `modeCombo` (with `CutMode` item data), `cutButton`, `cancelButton`, `progressBar`, `statusLabel`, `timeline`, `ffmpegMissingBanner`.
   - Phase 3: `effectiveStartLabel` (names the keyframe a Fast cut will start at, when that's before the start; otherwise empty) and `snapCheck` (enabled in Fast mode once keyframes are known, and not during a cut).
@@ -254,10 +264,11 @@ These are the parts of the application the tests rely on. Names and behaviour mu
   - Phase 3 adds `zoom()`, `set_zoom(z)`, `visible_range()` (Ctrl+wheel zooms around the playhead and the plain wheel scrolls), `keyframes()` and `effective_start()`, which is `None` in Accurate mode and while keyframes are unknown.
   - When zoomed, the view pages to keep the playhead visible during playback and seeks. Opening another file resets the zoom and calls the thumbnail source's `cancel_all()`.
   - `set_snap_to_keyframes(on)` / `snap_to_keyframes()`: while on, a dragged start handle snaps to a keyframe within 8 px, but only when `effective_start()` isn't `None`.
+  - Phase 6: with a `waveform` source (optional, `WaveformSource`), the widget is 28 px taller; it requests the waveform once per source whose `MediaInfo.audio` exists, calls `cancel_all()` when the source changes, and draws the peaks in a strip under the thumbnails.
   - Thumbnails: it requests tiles only for the visible part, at times `i · duration / 2^k` (so they're shared between zoom levels), and calls `cancel_pending()` when the visible set changes.
 - **`i18n`:** has `load_translator(language, directory=None) -> QTranslator | None` and `language_for_locale(name)`. Polish locales map to `pl` and every other locale to `en`. The catalogues are `src/clipper/i18n/clipper_{pl,en}.ts`.
-- **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always draws with Fusion (Fusion itself, or a `QProxyStyle` whose `baseStyle()` is Fusion), and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead` and `keyframe`.
-- **`settings_dialog.SettingsDialog(settings, *, menu)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo` and `menuIntegrationCheck`, which is hidden when `menu` is `None` (`ExplorerMenu(registry, exe)` on Windows, `ApplicationsMenu(data_home, program, icon)` on Linux; the app passes one only in the built app). After `accept()`, `restart_required` is set.
+- **`theme`** (Phase 5): has `ThemeMode.{SYSTEM, LIGHT, DARK}`, `apply_theme(app, mode)`, which always draws with Fusion (Fusion itself, or a `QProxyStyle` whose `baseStyle()` is Fusion), and `timeline_colors(palette)`, whose keys are `track`, `selection`, `handle`, `playhead`, `keyframe` and `waveform`.
+- **`settings_dialog.SettingsDialog(settings, *, menu)`** (Phase 5): has `languageCombo`, `themeCombo`, `modeCombo`, `waveformCheck` and `menuIntegrationCheck`, which is hidden when `menu` is `None` (`ExplorerMenu(registry, exe)` on Windows, `ApplicationsMenu(data_home, program, icon)` on Linux; the app passes one only in the built app). After `accept()`, `restart_required` is set.
 - **`update_notice.UpdateNotice`** (Phase 6; `updateNotice`, buttons `updateDownloadButton`, `updateSkipButton`, `updateLaterButton`; hidden until `show_release(version)`) and **`updates.UpdateChecker(settings, feed, notice, *, running, dialogs, open_url, clock)`** with `check_if_due()` and `check_now()`. MainWindow has the `update_check_requested` signal and the `checkUpdatesAction` in Help. SettingsDialog has `updateCheck`.
 - **`clipper.main`:** `python -m clipper --self-test` runs headless. It locates FFmpeg, makes a short clip in a temp folder, probes it and cuts it in both modes. It exits 0 on success and cleans up after itself.
   - **Phase 4:** the self-test also loads Qt Multimedia's backend and fails if any library from the bundled FFmpeg folder is loaded into the process ("library isolation: OK"). `selftest.loaded_libraries()` lists them.
@@ -302,6 +313,7 @@ The **Verified by** column is either `auto` (a test must cite the ID) or `manual
 | F29 | Update check: once a day (on by default, off in Settings) the app asks GitHub for the latest release and shows a non-modal notice when it is newer; Help → Check for updates always asks; nothing is downloaded; `--self-test` checks that HTTPS works | issue #47, ADR 0010 | 6 | auto |
 | F30 | File → Close video (Ctrl+W) releases the video (player, probe, keyframe scan, thumbnails) and returns to the "no file" state | issue #17 | 6 | auto |
 | F31 | Optional: after a successful cut, the source goes to the Recycle Bin (Linux: the trash), never deleted; off by default (Settings), decided when the cut starts, retried, reported when it fails | issue #17, ADR 0011 | 6 | auto |
+| F32 | Timeline audio waveform: one FFmpeg decode per file of the audio stream the cut keeps, shown as a strip under the thumbnails that fills in while decoding, follows zoom and scroll, cached on disk; off by default, on in Settings | issue #2 | 6 | auto |
 | A1 | Cancel shows no false "ffmpeg error" | RP App. A | 1 | auto |
 | A2 | No partial output after cancel or failure; an existing output is replaced only on success | RP App. A | 1 | auto |
 | A3 | Typing both times can't produce a silently wrong range | RP App. A | 1 | auto |

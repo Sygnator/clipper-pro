@@ -308,6 +308,14 @@ def test_media_info_video_stream() -> None:
     )
 
 
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_media_info_audio_stream() -> None:
+    with_audio = media_info(audio=True)
+    assert with_audio.audio is not None and with_audio.audio.kind == "audio"
+    assert media_info().audio is None
+
+
 @pytest.mark.phase(3)
 @pytest.mark.req("A11", "F18")
 @pytest.mark.parametrize(

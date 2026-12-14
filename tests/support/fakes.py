@@ -161,6 +161,29 @@ class FakeTrash:
         return self.answers.pop(0) if self.answers else True
 
 
+class FakeWaveform(QObject):
+    """Records waveform requests; the test delivers peaks with ``deliver``."""
+
+    waveform_changed = Signal(object, object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.requests: list[Path] = []
+        self.cancel_all_calls = 0
+
+    def request(self, source: Path) -> None:
+        self.requests.append(Path(source))
+
+    def cancel_all(self) -> None:
+        self.cancel_all_calls += 1
+
+    def deliver(self, source: Path, peaks: bytes, complete: bool = True) -> None:
+        """Test helper: answer with these peaks (0-255, 100 per second)."""
+        from clipper.core.ffmpeg.waveform import Waveform  # late: before its phase it's absent
+
+        self.waveform_changed.emit(source, Waveform(peaks, max(peaks, default=0), complete))
+
+
 class FakeThumbnails(QObject):
     """Records thumbnail requests; the test delivers images with ``deliver``."""
 

@@ -8,7 +8,9 @@ if TYPE_CHECKING:
     from clipper.core.session import MediaInfo
 
 
-def media_info(duration: float = 100.0, keyframes: tuple[float, ...] | None = None) -> MediaInfo:
+def media_info(
+    duration: float = 100.0, keyframes: tuple[float, ...] | None = None, audio: bool = False
+) -> MediaInfo:
     """A 320x240 H.264 MP4 of ``duration`` seconds, as ffprobe would describe it."""
     from clipper.core import session  # late: the module may not exist before its phase
 
@@ -19,6 +21,7 @@ def media_info(duration: float = 100.0, keyframes: tuple[float, ...] | None = No
             session.StreamInfo(
                 kind="video", codec="h264", width=320, height=240, fps=25.0, duration=duration
             ),
+            *((session.StreamInfo(kind="audio", codec="aac", duration=duration),) if audio else ()),
         ),
         keyframes=keyframes,
     )

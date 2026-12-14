@@ -1,5 +1,5 @@
-"""The settings dialog: language, theme, default cut mode, thumbnails, the source to the
-Recycle Bin, update check and the file-manager menu.
+"""The settings dialog: language, theme, default cut mode, thumbnails, the waveform, the source
+to the Recycle Bin, update check and the file-manager menu.
 
 It only edits ``AppSettings`` (and the file-manager menu entry: Explorer on Windows, the
 applications menu on Linux). Applying a change to the running app is
@@ -103,6 +103,15 @@ class SettingsDialog(QDialog):
         self.thumbnails_check.setObjectName("thumbnailsCheck")
         self.thumbnails_check.setToolTip(self.tr("They can take a long time to load on 4K videos."))
         self.thumbnails_check.setChecked(settings.thumbnails)
+        self.waveform_check = QCheckBox(self.tr("Show the audio waveform on the timeline"))
+        self.waveform_check.setObjectName("waveformCheck")
+        self.waveform_check.setToolTip(
+            self.tr(
+                "The first time a video is opened, its soundtrack is read once; "
+                "after that the waveform comes from the cache."
+            )
+        )
+        self.waveform_check.setChecked(settings.waveform)
         windows = sys.platform == "win32"
         self.trash_source_check = QCheckBox(
             self.tr("Move the source to the Recycle Bin after cutting")
@@ -132,6 +141,7 @@ class SettingsDialog(QDialog):
         form.addRow(self.tr("Theme:"), self.theme_combo)
         form.addRow(self.tr("Default cut mode:"), self.mode_combo)
         form.addRow(self.thumbnails_check)
+        form.addRow(self.waveform_check)
         form.addRow(self.trash_source_check)
         form.addRow(self.update_check)
 
@@ -150,7 +160,7 @@ class SettingsDialog(QDialog):
                 stale.setWordWrap(True)
                 form.addRow(stale)
 
-        note = QLabel(self.tr("Language and thumbnails change after a restart."))
+        note = QLabel(self.tr("Language, thumbnails and the waveform change after a restart."))
         note.setObjectName("restartNote")
         note.setWordWrap(True)
         buttons = QDialogButtonBox(
@@ -176,9 +186,11 @@ class SettingsDialog(QDialog):
         s = self.settings
         language, theme = self.language_combo.currentData(), self.theme_combo.currentData()
         mode, thumbnails = self.mode_combo.currentData(), self.thumbnails_check.isChecked()
-        restart = language != s.language or thumbnails != s.thumbnails
+        waveform = self.waveform_check.isChecked()
+        restart = language != s.language or thumbnails != s.thumbnails or waveform != s.waveform
         theme_changed, mode_changed = theme != s.theme, mode is not s.default_mode
         s.language, s.theme, s.default_mode, s.thumbnails = language, theme, mode, thumbnails
+        s.waveform = waveform
         trash_source = self.trash_source_check.isChecked()
         trash_changed = trash_source != s.trash_source
         s.trash_source = trash_source

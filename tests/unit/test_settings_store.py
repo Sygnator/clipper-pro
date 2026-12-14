@@ -149,3 +149,20 @@ def test_unreadable_trash_source_value_means_off(tmp_path: Path) -> None:
     path = tmp_path / "settings.ini"
     path.write_text("[General]\ntrash_source=maybe\n", encoding="utf-8")
     assert AppSettings(path).trash_source is False
+
+
+@pytest.mark.req("F23", "F32")
+def test_waveform_is_off_by_default_and_persists(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    s = AppSettings(path)
+    assert s.waveform is False
+    s.waveform = True
+    s.sync()
+    assert AppSettings(path).waveform is True
+
+
+@pytest.mark.req("F23", "F32")
+def test_unreadable_waveform_value_means_off(tmp_path: Path) -> None:
+    path = tmp_path / "settings.ini"
+    path.write_text("[General]\nwaveform=maybe\n", encoding="utf-8")
+    assert AppSettings(path).waveform is False
