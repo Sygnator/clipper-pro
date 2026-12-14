@@ -644,3 +644,30 @@ Written by the `/improve` skill (`plan`) for issue #17 against commit `e43dc90`.
   - The reviewer re-ran the gate in the worktree and again in the main checkout: ruff and format clean, pyright 0 errors, pytest 640 passed / 6 skipped (baseline 617 / 6), self-test OK, 0 unfinished translations.
   - Seen in review, left as is: Close doesn't reset an output path the user typed and never committed (the field keeps the text). Cosmetic, because Cut is disabled with no source.
   - Still to do: the owner's manual check with a real file and the real Recycle Bin (the PR's checklist).
+
+## Audio waveform on the timeline (2026-12-14)
+
+Written by the `/improve` skill (`plan`) for issue #2 against commit `6c1729c`. The owner chose it before the cut queue (#1), whose design questions are still being settled separately. The issue's open questions, as agreed with the owner and then checked against the code:
+- **Which audio stream:** the one FFmpeg picks itself, the same way the cut does. Neither the cut nor the waveform passes `-map`, so the waveform shows the sound the clip will contain. This replaces the first idea ("the default-disposition stream, else the first"), which could have shown a different track from the one the clip keeps.
+- **Zoom:** 100 peaks per second, computed once and resampled when painting. Zooming never decodes again.
+
+| Plan | Title | Issue | Priority | Effort | Depends on | Status |
+|------|-------|-------|----------|--------|------------|--------|
+| [034](034-audio-waveform.md) | The timeline shows the audio waveform under the thumbnails | #2 | P2 | M | — | TODO |
+
+**Decided while planning, from the code and measurements**
+- **The decode command:** `-vn -sn -dn -af aresample=async=1:first_pts=0 -ac 1 -ar 4000 -f s16le pipe:1`. Checked with the pinned FFmpeg n8.1.3:
+  - The peak count matches the duration.
+  - A 2 s silence lands on peaks 200–400, within ±1.
+  - A file with no audio stream exits non-zero.
+- **4000 Hz, not 8000:** the peaks are reduced in pure Python on the UI thread (ADR 0004). That costs 0.47 s of CPU per 10 minutes of audio at 4000 Hz, against 0.83 s at 8000 Hz, spread over the stdout chunks.
+- **`FfmpegProcess` gains `keep_stdout=False`:** otherwise a 2-hour file would keep about 58 MB of PCM in memory.
+- **Partial results every 250 ms while decoding:** only complete waveforms are cached, in `cache/waveforms` with a 50 MB budget.
+- **Layout:** the widget grows from 76 to 104 px and the video track keeps its 56 px, so thumbnail tile heights and their cache keys don't change. The shade and the selection cover the waveform too.
+- **The setting is off by default (the owner's decision, as for thumbnails)** and changes after a restart, like thumbnails. New requirement: F32.
+
+**Considered and left out**
+- **FFmpeg's `showwavespic`:** one fixed-width picture can't follow the zoom.
+- **Lowering the sample rate in FFmpeg until each sample is one peak:** the resampler's low-pass filter averages the peaks away.
+- **A worker thread for the reduction:** ADR 0004 forbids threads, and the measured cost doesn't need one.
+- **A live on/off toggle:** thumbnails need a restart too, and a live toggle would mean changing the widget's height at runtime.
