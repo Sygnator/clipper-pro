@@ -653,7 +653,7 @@ Written by the `/improve` skill (`plan`) for issue #2 against commit `6c1729c`. 
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [034](034-audio-waveform.md) | The timeline shows the audio waveform under the thumbnails | #2 | P2 | M | — | TODO |
+| [034](034-audio-waveform.md) | The timeline shows the audio waveform under the thumbnails | #2 | P2 | M | — | DONE |
 
 **Decided while planning, from the code and measurements**
 - **The decode command:** `-vn -sn -dn -af aresample=async=1:first_pts=0 -ac 1 -ar 4000 -f s16le pipe:1`. Checked with the pinned FFmpeg n8.1.3:
@@ -671,3 +671,24 @@ Written by the `/improve` skill (`plan`) for issue #2 against commit `6c1729c`. 
 - **Lowering the sample rate in FFmpeg until each sample is one peak:** the resampler's low-pass filter averages the peaks away.
 - **A worker thread for the reduction:** ADR 0004 forbids threads, and the measured cost doesn't need one.
 - **A live on/off toggle:** thumbnails need a restart too, and a live toggle would mean changing the widget's height at runtime.
+
+**Execution notes**
+- **034 (2026-12-14):**
+  - Executed by a dispatched executor (sonnet) in a worktree at `d3dff45`, then reviewed.
+    - The harness's first worktree was created from `master`, not from the plan commit, so the executor stopped as the plan told it to.
+    - The second run used a worktree the reviewer prepared at `d3dff45`.
+  - Every hunk traces to a plan step, every file is in the plan's scope, and no STOP condition fired. The gaps fixture placed the silence where planned, with no adjustment.
+  - Accepted deviations:
+    - `clipper_en.ts`: the tool left 3 `unfinished` entries, which fail `test_english_catalogue_is_complete`. They were filled with the source text, as the existing English entries are.
+    - The `.ts` diffs are large only because lupdate renumbers the locations.
+    - The `-map` grep finds the word once, in the module docstring ("neither passes -map"). The argv has none, and a unit test asserts that.
+  - Revision round 1 (two test fixes):
+    - The module-level `require(..., phase=6)` in `test_timeline.py` would have skipped the whole module below phase 6. The import now happens inside the helper, and `--phase 3` still runs the 14 older tests.
+    - The theme test's key-set assertion is readable again.
+  - The reviewer re-ran the gate in the worktree, with PYTHONPATH pointing at its `src` and the bundled FFmpeg required:
+    - ruff and format clean;
+    - pyright 0 errors;
+    - pytest 666 passed / 6 skipped (baseline 641 / 6);
+    - self-test OK;
+    - 0 unfinished translations.
+  - Still to do: the owner's manual check (tick the setting and restart, a real 1–2 h file, both themes, 150% scaling).
