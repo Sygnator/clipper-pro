@@ -294,3 +294,32 @@ def test_runner_is_reusable_after_a_job(qtbot, tools: media.Tools, video) -> Non
         with qtbot.waitSignal(runner.finished, timeout=60_000) as blocker:
             runner.start(job)
         assert blocker.args[0].status is CutStatus.SUCCEEDED
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_queue_runs_two_overlapping_cuts_into_a_subfolder(qtbot, tools: media.Tools, video) -> None:
+    queue_run = require("clipper.core.queue_run", phase=6)
+    src = video("mp4")
+    s = session_mod.Session()
+    s.load(src, session_mod.MediaInfo(duration=media.DURATION, container="test", streams=()))
+    for start, end in ((0.0, 1.0), (0.5, 1.5)):
+        s.set_range(start, end)
+        s.add_queued_cut()
+    plan = jobs.plan_queue(s, tools.ffmpeg, subfolder="out_clips")
+    assert isinstance(plan, jobs.QueuePlan)
+
+    run = queue_run.QueueRun(plan.jobs)
+    runner = runner_mod.CutRunner()
+    nxt = run.current
+    while nxt is not None:
+        with qtbot.waitSignal(runner.finished, timeout=60_000) as blocker:
+            runner.start(nxt[1])
+        result = blocker.args[0]
+        assert result.status is CutStatus.SUCCEEDED, result.stderr_tail
+        nxt = run.record(result.output)
+
+    out = src.parent / "out_clips"
+    assert sorted(p.name for p in out.iterdir()) == [f"clip_01_{src.name}", f"clip_02_{src.name}"]
+    assert run.summary().all_saved
+    assert not list(out.glob("*.clipper-part*"))

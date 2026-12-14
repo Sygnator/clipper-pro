@@ -12,6 +12,8 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
+from clipper.core.queue import CutQueue, QueuedCutState
+
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
 MIN_CLIP_SECONDS = 0.001
 MIN_LEAD_SECONDS = 0.001  # a shorter keyframe lead isn't worth showing
@@ -97,6 +99,7 @@ class Session:
         self._end = 0.0
         self._output: Path | None = None
         self._mode = CutMode.FAST_COPY
+        self._queue = CutQueue()
         self._listeners: list[Listener] = []
 
     # ------------------------------------------------------------------ state
@@ -134,18 +137,40 @@ class Session:
 
         None in Accurate mode (the cut begins at start) or while keyframes are unknown.
         """
+        return self.effective_start_at(self._start)
+
+    def effective_start_at(self, start: float) -> float | None:
+        """``effective_start`` for any start, so a Queued cut can ask about its own."""
         keyframes = self._media.keyframes if self._media else None
         if self._mode is not CutMode.FAST_COPY or not keyframes:
             return None
-        return max((k for k in keyframes if k <= self._start + 1e-6), default=0.0)
+        return max((k for k in keyframes if k <= start + 1e-6), default=0.0)
 
     @property
     def keyframe_lead(self) -> float:
         """How much earlier than start a Fast cut begins; 0.0 if it doesn't or isn't known."""
-        effective = self.effective_start
-        if effective is None or self._start - effective < MIN_LEAD_SECONDS:
+        return self.keyframe_lead_at(self._start)
+
+    def keyframe_lead_at(self, start: float) -> float:
+        effective = self.effective_start_at(start)
+        if effective is None or start - effective < MIN_LEAD_SECONDS:
             return 0.0
-        return self._start - effective
+        return start - effective
+
+    @property
+    def queue(self) -> CutQueue:
+        return self._queue
+
+    @property
+    def queue_folder(self) -> Path | None:
+        """Where queued cuts go: the queue's own folder, or the Output field's folder (ADR 0012)."""
+        if self._queue.folder is not None:
+            return self._queue.folder
+        if self._output is not None:
+            return self._output.parent
+        if self._source is not None:
+            return self._source.parent
+        return None
 
     def problems(self) -> list[Problem]:
         if self._source is None:
@@ -186,11 +211,12 @@ class Session:
             start=0.0,
             end=float(media.duration),
             output=default_output_path(source),
+            queue=CutQueue(),
         )
 
     def clear(self) -> None:
         """Back to no Source (File → Close). The cut mode is kept."""
-        self._update(source=None, media=None, start=0.0, end=0.0, output=None)
+        self._update(source=None, media=None, start=0.0, end=0.0, output=None, queue=CutQueue())
 
     def set_keyframes(self, source: Path, keyframes: tuple[float, ...]) -> None:
         """Attach keyframes found in the background. Ignored if ``source`` is no longer loaded."""
@@ -214,6 +240,43 @@ class Session:
     def set_mode(self, mode: CutMode) -> None:
         self._update(mode=mode)
 
+    def add_queued_cut(self) -> int:
+        """Snapshot the current Range as a Queued cut; returns its number."""
+        if self._source is None:
+            raise ValueError("no source")
+        if self._end - self._start < MIN_CLIP_SECONDS - _EPSILON:
+            raise ValueError("empty range")
+        number = self._queue.next_number
+        self._update(queue=self._queue.added(self._start, self._end, self._source))
+        return number
+
+    def remove_queued_cut(self, number: int) -> None:
+        self._update(queue=self._queue.removed(number))
+
+    def rename_queued_cut(self, number: int, stem: str) -> None:
+        """Rename the file of a Queued cut; the extension stays the Source's."""
+        if self._source is None:
+            raise ValueError("no source")
+        self._update(queue=self._queue.renamed(number, stem, self._source.suffix))
+
+    def set_queued_cut_range(self, number: int, start: float, end: float) -> None:
+        start, end = self._clamp(start), self._clamp(end)
+        if end - start < MIN_CLIP_SECONDS - _EPSILON:
+            raise ValueError("empty range")
+        self._update(queue=self._queue.reranged(number, start, end))
+
+    def mark_queued_cut(
+        self,
+        number: int,
+        state: QueuedCutState,
+        saved: Path | None = None,
+        error: str = "",
+    ) -> None:
+        self._update(queue=self._queue.marked(number, state, saved, error))
+
+    def set_queue_folder(self, folder: Path | None) -> None:
+        self._update(queue=self._queue.with_folder(folder))
+
     def _clamp(self, seconds: float) -> float:
         return min(max(float(seconds), 0.0), self.duration)
 
@@ -227,4 +290,12 @@ class Session:
                 listener()
 
     def _snapshot(self) -> tuple[object, ...]:
-        return (self._source, self._media, self._start, self._end, self._output, self._mode)
+        return (
+            self._source,
+            self._media,
+            self._start,
+            self._end,
+            self._output,
+            self._mode,
+            self._queue,
+        )

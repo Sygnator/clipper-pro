@@ -423,3 +423,94 @@ def test_clear_on_an_empty_session_notifies_nobody() -> None:
     s.subscribe(lambda: calls.append(1))
     s.clear()
     assert calls == []
+
+
+# ------------------------------------------------------------------- Cut queue (F33)
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_load_and_clear_empty_the_queue(loaded: Session, source: Path) -> None:
+    require("clipper.core.queue", phase=6)
+    loaded.add_queued_cut()
+    loaded.load(source, media_info())
+    assert loaded.queue.cuts == ()
+    loaded.add_queued_cut()
+    loaded.clear()
+    assert loaded.queue.cuts == ()
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_add_snapshots_the_range_and_notifies_once(loaded: Session) -> None:
+    require("clipper.core.queue", phase=6)
+    loaded.set_range(2.0, 5.0)
+    calls: list[int] = []
+    loaded.subscribe(lambda: calls.append(1))
+    number = loaded.add_queued_cut()
+    assert calls == [1]
+    loaded.set_range(7.0, 9.0)
+    cut = loaded.queue.get(number)
+    assert (cut.start, cut.end) == (2.0, 5.0)
+    assert cut.name == "clip_01_holiday film.mp4"
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_add_with_an_empty_range_raises(loaded: Session) -> None:
+    require("clipper.core.queue", phase=6)
+    loaded.set_range(3.0, 3.0)
+    with pytest.raises(ValueError):
+        loaded.add_queued_cut()
+    with pytest.raises(ValueError):
+        Session().add_queued_cut()
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_queue_folder_follows_output_until_set(loaded: Session, tmp_path: Path) -> None:
+    require("clipper.core.queue", phase=6)
+    other = tmp_path / "elsewhere"
+    loaded.set_output(other / "x.mp4")
+    assert loaded.queue_folder == other
+    loaded.set_queue_folder(tmp_path / "own")
+    loaded.set_output(tmp_path / "again" / "x.mp4")
+    assert loaded.queue_folder == tmp_path / "own"
+    loaded.set_queue_folder(None)
+    assert loaded.queue_folder == tmp_path / "again"
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_set_queued_cut_range_clamps_and_rejects_empty(loaded: Session) -> None:
+    require("clipper.core.queue", phase=6)
+    number = loaded.add_queued_cut()
+    loaded.set_queued_cut_range(number, -5.0, loaded.duration + 50)
+    cut = loaded.queue.get(number)
+    assert (cut.start, cut.end) == (0.0, loaded.duration)
+    with pytest.raises(ValueError):
+        loaded.set_queued_cut_range(number, loaded.duration + 1, loaded.duration + 9)
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_keyframe_lead_at(source: Path) -> None:
+    require("clipper.core.queue", phase=6)
+    s = Session()
+    s.load(source, media_info(keyframes=(0.0, 10.0, 20.0)))
+    s.set_range(13.0, 18.0)
+    assert s.keyframe_lead == pytest.approx(3.0)
+    assert s.keyframe_lead_at(13.0) == s.keyframe_lead
+    assert s.keyframe_lead_at(24.0) == pytest.approx(4.0)
+    assert s.effective_start_at(24.0) == 20.0
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_rename_uses_the_source_suffix(loaded: Session) -> None:
+    require("clipper.core.queue", phase=6)
+    number = loaded.add_queued_cut()
+    loaded.rename_queued_cut(number, "goal")
+    assert loaded.queue.get(number).name == "goal.mp4"
+    with pytest.raises(ValueError):
+        loaded.rename_queued_cut(number, "a/b")

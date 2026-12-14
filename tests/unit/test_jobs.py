@@ -222,3 +222,113 @@ def test_fast_progress_covers_the_preroll_from_the_keyframe(src: Path) -> None:
     assert "5.000" in plan(s).argv  # -t is still the requested length
     s.set_mode(CutMode.ACCURATE)
     assert plan(s).clip_duration == pytest.approx(5.0)
+
+
+# ------------------------------------------------------------------- Cut queue (F33)
+
+
+def queued_session(source: Path, ranges, **kwargs):
+    s = make_session(source, **kwargs)
+    for start, end in ranges:
+        s.set_range(start, end)
+        s.add_queued_cut()
+    return s
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_jobs_follow_start_order_and_skip_done(src: Path) -> None:
+    from clipper.core.queue import QueuedCutState
+
+    s = queued_session(src, [(30.0, 40.0), (10.0, 20.0), (50.0, 51.0)])
+    s.mark_queued_cut(3, QueuedCutState.DONE, saved=Path("x"))
+    plan = jobs.plan_queue(s, FFMPEG)
+    assert isinstance(plan, jobs.QueuePlan)
+    assert [n for n, _ in plan.jobs] == [2, 1]
+    (_, first), (_, second) = plan.jobs
+    assert contains_run(first.argv, ["-ss", "10.000", "-i", str(src)])
+    assert contains_run(first.argv, ["-t", "10.000"])
+    assert contains_run(second.argv, ["-ss", "30.000", "-i", str(src)])
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_paths_sit_in_the_queue_folder_or_subfolder(src: Path, tmp_path: Path) -> None:
+    s = queued_session(src, [(1.0, 2.0)])
+    plan = jobs.plan_queue(s, FFMPEG)
+    assert plan.folder == tmp_path
+    assert plan.jobs[0][1].final_output == tmp_path / "clip_01_in put.mp4"
+    plan = jobs.plan_queue(s, FFMPEG, subfolder="in put_clips")
+    assert plan.folder == tmp_path / "in put_clips"
+    assert plan.jobs[0][1].final_output == tmp_path / "in put_clips" / "clip_01_in put.mp4"
+    s.set_queue_folder(tmp_path / "own")
+    assert jobs.plan_queue(s, FFMPEG).folder == tmp_path / "own"
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_fast_mode_uses_each_entrys_own_keyframe_lead(src: Path) -> None:
+    s = Session()
+    s.load(src, MediaInfo(duration=600.0, container="mp4", keyframes=(0.0, 10.0, 20.0)))
+    for start, end in ((13.0, 18.0), (24.0, 26.0)):
+        s.set_range(start, end)
+        s.add_queued_cut()
+    plan = jobs.plan_queue(s, FFMPEG)
+    assert [round(j.clip_duration, 3) for _, j in plan.jobs] == [8.0, 6.0]
+    s.set_mode(CutMode.ACCURATE)
+    plan = jobs.plan_queue(s, FFMPEG)
+    assert [round(j.clip_duration, 3) for _, j in plan.jobs] == [5.0, 2.0]
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_nothing_to_cut(src: Path) -> None:
+    from clipper.core.queue import QueuedCutState
+
+    assert jobs.plan_queue(Session(), FFMPEG) == [jobs.QueueIssue(jobs.QueueProblem.NOTHING_TO_CUT)]
+    s = queued_session(src, [(1.0, 2.0)])
+    s.mark_queued_cut(1, QueuedCutState.DONE, saved=Path("x"))
+    assert jobs.plan_queue(s, FFMPEG) == [jobs.QueueIssue(jobs.QueueProblem.NOTHING_TO_CUT)]
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+@pytest.mark.parametrize("name", ["", " x", "a/b", "CON"])
+def test_plan_queue_bad_subfolder(src: Path, name: str) -> None:
+    s = queued_session(src, [(1.0, 2.0)])
+    assert jobs.plan_queue(s, FFMPEG, subfolder=name) == [
+        jobs.QueueIssue(jobs.QueueProblem.BAD_SUBFOLDER_NAME)
+    ]
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_folder_is_a_file(src: Path, tmp_path: Path) -> None:
+    (tmp_path / "taken").write_bytes(b"")
+    s = queued_session(src, [(1.0, 2.0)])
+    assert jobs.plan_queue(s, FFMPEG, subfolder="taken") == [
+        jobs.QueueIssue(jobs.QueueProblem.FOLDER_IS_FILE)
+    ]
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_duplicate_names_differing_in_case(src: Path) -> None:
+    s = queued_session(src, [(1.0, 2.0), (3.0, 4.0)])
+    s.rename_queued_cut(1, "Same")
+    s.rename_queued_cut(2, "same")
+    issues = jobs.plan_queue(s, FFMPEG)
+    assert issues == [
+        jobs.QueueIssue(jobs.QueueProblem.DUPLICATE_NAME, 1),
+        jobs.QueueIssue(jobs.QueueProblem.DUPLICATE_NAME, 2),
+    ]
+
+
+@pytest.mark.req("F33")
+@pytest.mark.phase(6)
+def test_plan_queue_entry_named_like_the_source(src: Path) -> None:
+    s = queued_session(src, [(1.0, 2.0)])
+    s.rename_queued_cut(1, "in put")
+    assert jobs.plan_queue(s, FFMPEG) == [jobs.QueueIssue(jobs.QueueProblem.OUTPUT_IS_SOURCE, 1)]
+    # In a subfolder the same name is a different file.
+    assert isinstance(jobs.plan_queue(s, FFMPEG, subfolder="sub"), jobs.QueuePlan)

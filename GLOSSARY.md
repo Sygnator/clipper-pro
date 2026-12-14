@@ -48,6 +48,14 @@ _Avoid_: task, export, command
 The clip file a Cut job produces. It is written to a temp file first and only replaces the final path once the job succeeds.
 _Avoid_: target, destination, result file
 
+**Cut queue**:
+The Queued cuts planned for one Source, kept in the Session. Cut all cuts the ones not yet done, one after another, each into its own file in one folder. It is lost when another Source is opened.
+_Avoid_: batch, playlist, cut list (a cut list would join ranges into one file)
+
+**Queued cut**:
+One entry of the Cut queue: a snapshot of a Range, a file name (`clip_NN_<source name>`, NN given when it is added and never changed) and a state: pending, done or failed.
+_Avoid_: clip, item, segment
+
 **Problem**:
 A reason the current Session can't be cut, such as an empty Range or an Output that is the Source.
 _Avoid_: validation error, warning
