@@ -699,7 +699,7 @@ Written by the `/improve` skill (`plan`) for issue #1 against commit `f62fb81` (
 
 | Plan | Title | Issue | Priority | Effort | Depends on | Status |
 |------|-------|-------|----------|--------|------------|--------|
-| [035](035-cut-queue.md) | Cut several clips from one Source through a Cut queue | #1 | P2 | L | — | TODO |
+| [035](035-cut-queue.md) | Cut several clips from one Source through a Cut queue | #1 | P2 | L | — | IN PROGRESS (Part A approved; Part B after PR 1 merges) |
 
 **Decided while planning, from the code**
 - **The queue lives in the Session** as an immutable `CutQueue` (`core/queue.py`, pure), so the timeline and the panel read it like the Range.
@@ -718,3 +718,19 @@ Written by the `/improve` skill (`plan`) for issue #1 against commit `f62fb81` (
 - **Quick repeat (the Output name advances after a Cut):** deferred; it can reuse the numbering.
 - **Keeping the queue across restarts,** **dragging bands** and **per-entry Cut mode:** deferred.
 - **Several timeline lanes for overlaps:** the timeline would grow with every overlap.
+
+**Execution notes**
+- **035 Part A (2026-12-14):**
+  - Executed by a dispatched executor (sonnet) in a worktree on `feature/1-cut-queue-core` from `f62fb81`, then reviewed.
+  - Every hunk traces to a plan step, every file is in Part A's scope, `runner.py` is untouched, and no STOP condition fired.
+  - Accepted deviations:
+    - `CutQueue._changed` is a private helper shared by `renamed`, `reranged` and `marked`.
+    - `plan_queue` reports duplicate and source issues per entry in one pass, in start order.
+    - With no queue folder (no Source), `plan_queue` returns NOTHING_TO_CUT.
+  - Environment note: with `CLIPPER_FFMPEG_DIR` pointing at the repo root, the self-test's library-isolation check flags the venv's DLLs. That's an artifact of the variable, not a regression; the runs used FFmpeg from PATH.
+  - The reviewer re-ran the gate in the worktree, with `PYTHONPATH` set to its `src`:
+    - ruff and format clean;
+    - pyright 0 errors;
+    - pytest 708 passed / 6 skipped (baseline 666 / 6);
+    - self-test OK.
+  - The reviewer also checked `--phase 5`: the older session and jobs tests still run (87 passed) and only the new ones skip.
