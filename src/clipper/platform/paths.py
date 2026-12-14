@@ -43,3 +43,8 @@ def data_dirs(app_dir: Path, *, platform: str, env: Mapping[str, str], home: Pat
     return DataDirs(
         config / APP_FOLDER / "settings.ini", cache / APP_FOLDER, state / APP_FOLDER / "logs"
     )
+
+
+def data_home(env: Mapping[str, str], home: Path) -> Path:
+    """The XDG data folder, where the Linux applications-menu entry and its icon go (F27)."""
+    return Path(env.get("XDG_DATA_HOME") or home / ".local" / "share")

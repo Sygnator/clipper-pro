@@ -14,21 +14,8 @@ from clipper.platform import shell_integration_win as shell
 from clipper.platform.integration import IntegrationStatus
 
 
-def set_registered(registry: shell.Registry, wanted: bool, exe: Path) -> None:
-    """Register ``exe`` (or remove our entries), then notify the shell. Raises the
-    registry's ``OSError``; the caller reports it."""
-    try:
-        if wanted:
-            label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
-            shell.register(registry, exe, label)
-        else:
-            shell.unregister(registry)
-    finally:
-        shell.notify_shell()
-
-
 class ExplorerMenu:
-    """The Explorer menu entries (F20), for the Settings check."""
+    """The Explorer menu entries (F20), for the Settings check and the CLI flags."""
 
     def __init__(self, registry: shell.Registry, exe: Path) -> None:
         self._registry = registry
@@ -38,7 +25,16 @@ class ExplorerMenu:
         return shell.status(self._registry, self._exe)
 
     def set_registered(self, wanted: bool) -> None:
-        set_registered(self._registry, wanted, self._exe)
+        """Register the exe (or remove our entries), then notify the shell. Raises the
+        registry's ``OSError``; the caller reports it."""
+        try:
+            if wanted:
+                label = QCoreApplication.translate("Explorer", "Open in Clipper Pro")
+                shell.register(self._registry, self._exe, label)
+            else:
+                shell.unregister(self._registry)
+        finally:
+            shell.notify_shell()
 
     def check_text(self) -> str:
         return QCoreApplication.translate(

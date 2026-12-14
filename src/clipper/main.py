@@ -17,7 +17,7 @@ from pathlib import Path
 
 from clipper import APP_ID, APP_NAME, __version__
 from clipper.core.ffmpeg.locate import Located, candidate_dirs, locate
-from clipper.platform.paths import data_dirs, resolve_app_dir
+from clipper.platform.paths import data_dirs, data_home, resolve_app_dir
 
 log = logging.getLogger("clipper")
 
@@ -122,14 +122,14 @@ def explorer_integration(*, register: bool) -> int:
 
     from clipper.platform import shell_integration_win as shell
     from clipper.ui import i18n
-    from clipper.ui.explorer_menu import set_registered
+    from clipper.ui.explorer_menu import ExplorerMenu
 
     app = QCoreApplication(sys.argv[:1])
     translator = i18n.load_translator(i18n.system_language())
     if translator is not None:
         app.installTranslator(translator)
     try:
-        set_registered(shell.WinRegistry(), register, shell.running_executable())
+        ExplorerMenu(shell.WinRegistry(), shell.running_executable()).set_registered(register)
     except OSError as exc:
         print(f"Could not change the registry: {exc}", file=sys.stderr)
         return 1
@@ -157,7 +157,6 @@ def run_gui(files: list[Path]) -> int:
     from clipper.core.ffmpeg.thumbnails import ThumbnailService
     from clipper.core.ffmpeg.waveform import WaveformService
     from clipper.core.session import Session
-    from clipper.platform import desktop_entry_linux
     from clipper.platform import shell_integration_win as shell
     from clipper.platform.logs import ErrorReporter, setup_logging
     from clipper.platform.release_feed import ReleaseFeed, use_system_tls
@@ -270,8 +269,7 @@ def run_gui(files: list[Path]) -> int:
     if is_frozen() and sys.platform == "win32":
         menu = ExplorerMenu(shell.WinRegistry(), exe)
     elif is_frozen() and sys.platform.startswith("linux"):
-        home = desktop_entry_linux.data_home(os.environ, Path.home())
-        menu = ApplicationsMenu(home, exe, app_dir() / f"{APP_ID}.png")
+        menu = ApplicationsMenu(data_home(os.environ, Path.home()), exe, icon)
     restart = False
 
     def open_settings() -> None:

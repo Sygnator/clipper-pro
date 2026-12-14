@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Mapping
 from pathlib import Path
 
 from clipper import APP_ID
@@ -26,10 +25,6 @@ MIME_TYPES = (
 )
 
 _RESERVED = frozenset(" \t\"'\\><~|&;$*?#()`")
-
-
-def data_home(env: Mapping[str, str], home: Path) -> Path:
-    return Path(env.get("XDG_DATA_HOME") or home / ".local" / "share")
 
 
 def entry_file(data_home: Path) -> Path:

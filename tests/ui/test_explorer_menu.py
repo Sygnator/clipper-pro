@@ -30,7 +30,9 @@ class DeniedRegistry(MemoryRegistry):
 @pytest.mark.req("F20")
 def test_set_registered_adds_the_menu_and_notifies(notified) -> None:
     reg = MemoryRegistry()
-    menu.set_registered(reg, True, EXE)
+    adapter = menu.ExplorerMenu(reg, EXE)
+    adapter.set_registered(True)
+    assert adapter.status() is shell.IntegrationStatus.REGISTERED
     assert shell.status(reg, EXE) is shell.IntegrationStatus.REGISTERED
     assert reg.get_value(shell.context_menu_key(".mp4"), "") == "Open in Clipper Pro"
     assert len(notified) == 1
@@ -40,7 +42,7 @@ def test_set_registered_adds_the_menu_and_notifies(notified) -> None:
 def test_set_registered_removes_the_menu_and_notifies(notified) -> None:
     reg = MemoryRegistry()
     shell.register(reg, EXE, "x")
-    menu.set_registered(reg, False, EXE)
+    menu.ExplorerMenu(reg, EXE).set_registered(False)
     assert shell.status(reg, EXE) is shell.IntegrationStatus.NOT_REGISTERED
     assert len(notified) == 1
 
@@ -48,13 +50,5 @@ def test_set_registered_removes_the_menu_and_notifies(notified) -> None:
 @pytest.mark.req("F20")
 def test_a_registry_error_is_raised_and_the_shell_still_notified(notified) -> None:
     with pytest.raises(OSError, match="denied"):
-        menu.set_registered(DeniedRegistry(), True, EXE)
-    assert len(notified) == 1
-
-
-@pytest.mark.req("F20")
-def test_explorer_menu_adapter_registers_and_reports(notified) -> None:
-    adapter = menu.ExplorerMenu(MemoryRegistry(), EXE)
-    adapter.set_registered(True)
-    assert adapter.status() is shell.IntegrationStatus.REGISTERED
+        menu.ExplorerMenu(DeniedRegistry(), EXE).set_registered(True)
     assert len(notified) == 1
