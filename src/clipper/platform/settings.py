@@ -71,6 +71,18 @@ class AppSettings:
         self._qs.setValue("thumbnails", "true" if value else "false")
 
     @property
+    def waveform(self) -> bool:
+        """The audio waveform under the timeline; off by default, like thumbnails."""
+        value = self._qs.value("waveform")
+        if isinstance(value, bool):
+            return value
+        return isinstance(value, str) and value.lower() == "true"
+
+    @waveform.setter
+    def waveform(self, value: bool) -> None:
+        self._qs.setValue("waveform", "true" if value else "false")
+
+    @property
     def trash_source(self) -> bool:
         """Tick "Move the source to the Recycle Bin" when the app starts. Off by default."""
         value = self._qs.value("trash_source")

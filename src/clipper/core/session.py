@@ -55,6 +55,10 @@ class MediaInfo:
     def video(self) -> StreamInfo | None:
         return next((s for s in self.streams if s.kind == "video"), None)
 
+    @property
+    def audio(self) -> StreamInfo | None:
+        return next((s for s in self.streams if s.kind == "audio"), None)
+
 
 def default_output_path(source: Path) -> Path:
     return source.with_name(f"clip_{source.name}")

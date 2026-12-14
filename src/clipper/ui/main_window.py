@@ -69,7 +69,7 @@ from clipper.player.base import Player, SignalAttr
 from clipper.ui.range_editor import RangeEditor
 from clipper.ui.shortcuts_dialog import Section, ShortcutsDialog
 from clipper.ui.theme import ThemeTokens, tokens_for
-from clipper.ui.timeline import ThumbnailSource, TimelineWidget
+from clipper.ui.timeline import ThumbnailSource, TimelineWidget, WaveformSource
 from clipper.ui.update_notice import UpdateNotice
 
 log = logging.getLogger(__name__)
@@ -157,6 +157,7 @@ class MainWindow(QMainWindow):
         ffmpeg: Readiness,
         keyframer: Keyframer | None = None,
         thumbnails: ThumbnailSource | None = None,
+        waveform: WaveformSource | None = None,
         trash: Callable[[Path], bool] = move_to_trash,
         trash_source: bool = False,
     ) -> None:
@@ -168,6 +169,7 @@ class MainWindow(QMainWindow):
         self.dialogs = dialogs
         self.ffmpeg = ffmpeg
         self.thumbnails = thumbnails
+        self.waveform = waveform
         self._close_when_idle = False
         self._running_mode: CutMode | None = None
         self._saved_output: Path | None = None
@@ -269,7 +271,9 @@ class MainWindow(QMainWindow):
         transport.addStretch(1)
         root.addLayout(transport)
 
-        self.timeline = TimelineWidget(self.session, self.player, thumbnails=self.thumbnails)
+        self.timeline = TimelineWidget(
+            self.session, self.player, thumbnails=self.thumbnails, waveform=self.waveform
+        )
         root.addWidget(self.timeline)
 
         # --- range

@@ -226,3 +226,78 @@ def test_start_handle_snaps_to_nearby_keyframes(harness) -> None:
     h.session.set_mode(session_mod.CutMode.ACCURATE)
     drag(timeline, 5.0, 6.05)  # no snapping when nothing would be predicted
     assert h.session.start == pytest.approx(6.05, abs=0.05)
+
+
+# ------------------------------------------------------------------ audio waveform
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32", "F18")
+def test_the_waveform_is_requested_once_per_file_with_audio(harness) -> None:
+    h = harness()
+    h.load(100, audio=True)
+    assert h.waveform.requests == [h.session.source]
+    h.keyframer.succeed((0.0, 2.0, 4.0))  # replaces the Session's media and notifies again
+    timeline = h.child("timeline")
+    timeline.grab()
+    assert timeline.keyframes() == (0.0, 2.0, 4.0)
+    assert h.waveform.requests == [h.session.source]
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_a_file_without_audio_requests_no_waveform(harness) -> None:
+    h = harness()
+    h.load(100)
+    assert h.waveform.requests == []
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_another_file_cancels_and_requests_again(harness) -> None:
+    h = harness()
+    h.load(100, audio=True)
+    calls = h.waveform.cancel_all_calls
+    second = h.load(50, name="drugi film.mp4", audio=True)
+    assert h.waveform.cancel_all_calls > calls
+    assert h.waveform.requests[-1] == second
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_the_widget_is_taller_only_with_a_waveform_source(harness) -> None:
+    assert harness().child("timeline").sizeHint().height() == 104
+    assert harness(waveform=False).child("timeline").sizeHint().height() == 76
+
+
+def _strip_probe(h):
+    from clipper.ui.timeline import WAVEFORM_HEIGHT
+
+    timeline = h.child("timeline")
+    timeline.resize(800, timeline.height())
+    y = round(timeline.height() - 10 - WAVEFORM_HEIGHT / 2)
+    return timeline, y, round(timeline.x_for_time(75)), round(timeline.x_for_time(25))
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32", "F18")
+def test_the_strip_is_drawn_where_the_peaks_are_loud(harness) -> None:
+    h = harness()
+    src = h.load(100, audio=True)
+    timeline, y, x_loud, x_quiet = _strip_probe(h)
+    before = timeline.grab().toImage()
+    h.waveform.deliver(src, bytes([0] * 5000 + [255] * 5000))
+    image = timeline.grab().toImage()
+    assert image.pixelColor(x_loud, y) != before.pixelColor(x_loud, y)
+    assert image.pixelColor(x_quiet, y) == before.pixelColor(x_quiet, y)
+
+
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_a_waveform_for_another_file_is_ignored(harness) -> None:
+    h = harness()
+    h.load(100, audio=True)
+    timeline, y, x_loud, _ = _strip_probe(h)
+    before = timeline.grab().toImage()
+    h.waveform.deliver(h.tmp / "other.mp4", bytes([255] * 10000))
+    assert timeline.grab().toImage().pixelColor(x_loud, y) == before.pixelColor(x_loud, y)

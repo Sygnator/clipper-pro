@@ -6,6 +6,8 @@
 After that the object deletes itself, so its parent may go away at any moment.
 On Windows, Qt starts console programs with CREATE_NO_WINDOW when the app has no
 console of its own, so no console window flashes (A8; verified on the frozen build).
+With ``keep_stdout=False`` the output arrives only through ``stdout`` and ``Outcome.stdout``
+is empty, for runs whose output is too big to keep.
 """
 
 from __future__ import annotations
@@ -62,7 +64,12 @@ class FfmpegProcess(QObject):
     finished = Signal(object)  # Outcome, exactly once, always from the event loop
 
     def __init__(
-        self, argv: Sequence[str], parent: QObject | None = None, *, timeout_s: float | None = None
+        self,
+        argv: Sequence[str],
+        parent: QObject | None = None,
+        *,
+        timeout_s: float | None = None,
+        keep_stdout: bool = True,
     ) -> None:
         super().__init__(parent)
         self._argv = list(argv)
@@ -70,6 +77,7 @@ class FfmpegProcess(QObject):
         self._scheduled = False
         self._ending: Ending | None = None  # set by cancel() or the timeout, before the kill
         self._done = False
+        self._keep_stdout = keep_stdout
         self._stdout = bytearray()
         self._stderr = StderrTail()
         self._process = QProcess(self)
@@ -123,7 +131,8 @@ class FfmpegProcess(QObject):
     def _read_stdout(self) -> None:
         if data := self._process.readAllStandardOutput().data():
             chunk = bytes(data)
-            self._stdout.extend(chunk)
+            if self._keep_stdout:
+                self._stdout.extend(chunk)
             self.stdout.emit(chunk)
 
     def _read_stderr(self) -> None:

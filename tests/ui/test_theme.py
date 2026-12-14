@@ -45,7 +45,8 @@ def test_timeline_colours_come_from_the_theme(app) -> None:
     dark = theme.timeline_colors(app.palette())
     theme.apply_theme(app, theme.ThemeMode.LIGHT)
     light = theme.timeline_colors(app.palette())
-    assert set(dark) == set(light) >= {"track", "selection", "handle", "playhead", "keyframe"}
+    required = {"track", "selection", "handle", "playhead", "keyframe", "waveform"}
+    assert set(dark) == set(light) >= required
     assert dark["track"] != light["track"]
 
 

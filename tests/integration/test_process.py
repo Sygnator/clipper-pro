@@ -59,6 +59,22 @@ def test_a_run_delivers_its_exit_code_and_stdout(qtbot, tools: media.Tools) -> N
     assert b"".join(chunks) == outcome.stdout
 
 
+@pytest.mark.phase(6)
+@pytest.mark.req("F32")
+def test_stdout_is_not_kept_when_asked_not_to(qtbot, tools: media.Tools) -> None:
+    process = process_mod.FfmpegProcess(
+        [str(tools.ffmpeg), "-hide_banner", "-version"], keep_stdout=False
+    )
+    outcomes = collect(process)
+    chunks: list[bytes] = []
+    process.stdout.connect(chunks.append)
+    process.start()
+    outcome = wait_for_one(qtbot, outcomes)
+    assert b"".join(chunks).startswith(b"ffmpeg version")
+    assert outcome.succeeded
+    assert outcome.stdout == b""
+
+
 @pytest.mark.req("F12", "A7")
 def test_a_failing_run_keeps_the_stderr_tail_as_utf8(
     qtbot, tools: media.Tools, tmp_path: Path

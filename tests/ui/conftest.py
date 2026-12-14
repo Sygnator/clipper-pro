@@ -16,6 +16,7 @@ from tests.support.fakes import (
     FakeRunner,
     FakeThumbnails,
     FakeTrash,
+    FakeWaveform,
 )
 
 
@@ -31,6 +32,7 @@ class Harness:
     dialogs: FakeDialogs
     keyframer: FakeKeyframer
     thumbnails: FakeThumbnails
+    waveform: FakeWaveform
     trash: FakeTrash
     tmp: Path
     qtbot: Any = field(repr=False)
@@ -53,11 +55,15 @@ class Harness:
         return path
 
     def load(
-        self, duration: float = 100.0, name: str = "film wakacyjny.mp4", keyframes=None
+        self,
+        duration: float = 100.0,
+        name: str = "film wakacyjny.mp4",
+        keyframes=None,
+        audio: bool = False,
     ) -> Path:
         """Open a file through the window and wait for the probe's answer."""
         path = self.make_source(name)
-        self.prober.auto = media_info(duration, keyframes)
+        self.prober.auto = media_info(duration, keyframes, audio=audio)
         self.window.open_file(path)
         self.settle()
         return path
@@ -74,11 +80,12 @@ def harness(qtbot, tmp_path: Path):
 
     built: list[Harness] = []
 
-    def build(tools_found: bool = True, ffmpeg: Any = None) -> Harness:
+    def build(tools_found: bool = True, ffmpeg: Any = None, waveform: bool = True) -> Harness:
         """``ffmpeg`` (a Readiness) overrides ``tools_found``."""
         session = session_mod.Session()
         player, runner, prober, dialogs = FakePlayer(), FakeRunner(), FakeProber(), FakeDialogs()
         keyframer, thumbnails, trash = FakeKeyframer(), FakeThumbnails(), FakeTrash()
+        fake_waveform = FakeWaveform()
         if ffmpeg is None:
             tools = locate.FfmpegTools(tmp_path / "bin" / "ffmpeg", tmp_path / "bin" / "ffprobe")
             ffmpeg = readiness.Ready(tools, None, None) if tools_found else readiness.NotFound(())
@@ -91,6 +98,7 @@ def harness(qtbot, tmp_path: Path):
             ffmpeg=ffmpeg,
             keyframer=keyframer,
             thumbnails=thumbnails,
+            waveform=fake_waveform if waveform else None,
             trash=trash,
         )
         qtbot.addWidget(window)
@@ -109,6 +117,7 @@ def harness(qtbot, tmp_path: Path):
             dialogs,
             keyframer,
             thumbnails,
+            fake_waveform,
             trash,
             tmp_path,
             qtbot,

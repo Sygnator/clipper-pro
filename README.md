@@ -25,7 +25,7 @@ To check a download, compare the file's SHA-256 with `SHA256SUMS` from the same 
 - Open a video with **Open video…**, drag and drop, `ClipperPro.exe <file>`, or **Open in Clipper Pro** in the Explorer menu. Supported: `.mp4 .mov .mkv .avi .webm .m4v`.
 - One window: opening more videos from Explorer, or starting the app again, reuses the open window. With several files selected, the one you right-clicked is opened. A running cut is never interrupted.
 - Preview it with play/pause, frame stepping and a timeline you can click to seek.
-- The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are off by default because they load slowly on large (4K) videos; turn them on in **File → Settings…**.
+- The timeline shows keyframe ticks. **Ctrl+wheel** zooms around the playhead, and the wheel scrolls a zoomed timeline. Thumbnails on the timeline are off by default because they load slowly on large (4K) videos; turn them on in **File → Settings…**. An audio waveform under them shows where the sound is; it is off by default too, and turned on in the same place.
 - Set the range by dragging the timeline handles, using the playhead (`I` / `O`), or typing a time such as `12.5`, `1:02,5` or `00:01:02.500`.
 - Choose a mode:
   - **Fast (lossless copy):** no re-encoding, very quick. The clip starts at the keyframe before your start point. The timeline marks that keyframe with a dashed line and the window names its time, and **Snap start to keyframes** makes the start handle jump to keyframes so the clip starts exactly where you see it.
@@ -62,7 +62,7 @@ Download `ClipperPro-x86_64.AppImage`, make it executable (`chmod +x ClipperPro-
 
 ### Settings
 
-**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails and, in the built app on Windows, the Explorer menu entry. Language and thumbnails change after a restart, which the app offers to do. On Linux, Settings has a check that adds Clipper Pro to the applications menu and to "Open with" for video files (it writes `~/.local/share/applications/clipper-pro.desktop`; if you move the AppImage, tick it again). **Help → About** shows the version, the FFmpeg build and the bundled licences.
+**File → Settings…** chooses the language, the theme (system, light or dark), the cut mode the app starts in, timeline thumbnails, the audio waveform and, in the built app on Windows, the Explorer menu entry. Language, thumbnails and the waveform change after a restart, which the app offers to do. On Linux, Settings has a check that adds Clipper Pro to the applications menu and to "Open with" for video files (it writes `~/.local/share/applications/clipper-pro.desktop`; if you move the AppImage, tick it again). **Help → About** shows the version, the FFmpeg build and the bundled licences.
 
 Settings are saved in `%APPDATA%\ClipperPro\settings.ini` on Windows and `~/.config/ClipperPro/settings.ini` on Linux. **Portable mode:** if a `settings.ini` file sits next to the executable (the portable ZIP ships an empty one), settings, cache and logs all stay in that folder instead.
 

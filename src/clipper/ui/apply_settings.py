@@ -1,6 +1,6 @@
 """Applying what the Settings dialog changed to the running app (F22, F23).
 
-Theme and default cut mode change live; language and thumbnails need a restart,
+Theme and default cut mode change live; language, thumbnails and the waveform need a restart,
 which the user is asked about.
 """
 
