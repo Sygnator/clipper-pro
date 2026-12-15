@@ -71,6 +71,25 @@ Run this on every release candidate, using the **built** app (`dist/ClipperPro/`
 - [ ] With the box ticked, a cancelled or failed cut leaves the source where it was.
 - [ ] Ticking the box in Settings ticks the one next to **Cut** at once and after a restart.
 
+## Clip queue (issue #1)
+
+Use a real 1–2 hour video.
+
+- [ ] Queue 5 clips, two of them overlapping, and press **Cut all** in Fast mode: five playable files, `clip_01_…` to `clip_05_…`, are next to the source.
+- [ ] The same in Accurate mode with **Save in a new folder**: the files are in `<name>_clips`, and the progress bar covers the whole run.
+- [ ] Cancel during the third clip: the first two files exist, no `.clipper-part` file is left, and **Cut all** continues with the other three.
+- [ ] Rename (F2), edit the range (double-click, then Esc) and remove (Del) work in the **Clips** panel, and Ctrl+L shows and hides it.
+- [ ] The numbered bands on the timeline are readable in the light and dark themes and at 150% scaling, also where clips overlap.
+- [ ] With **Source to Recycle Bin** ticked, the source is moved only after a run in which every clip was saved.
+- [ ] Opening another video, closing the video and quitting ask first when some clips haven't been cut.
+
+## Audio waveform (issue #2)
+
+- [ ] **Settings → Show the audio waveform on the timeline** is unticked by default. Ticked, the waveform shows after the restart.
+- [ ] On a 1–2 hour video the window stays responsive while the waveform fills in, also when the video is closed (Ctrl+W) before it is done.
+- [ ] Opening the same video again shows the waveform at once.
+- [ ] When zoomed and scrolled, the waveform lines up with the sound, and it is readable in both themes and at 150% scaling.
+
 ## Linux (Phase 6)
 
 Run this on Debian 12 or newer (the owner's KDE Plasma) or in WSLg (`wsl --install -d Debian`; then `sudo apt install libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 fuse3 dbus-x11` if a library is missing), using the AppImage from the release workflow.

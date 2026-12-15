@@ -86,7 +86,7 @@ FFmpeg is looked up in `CLIPPER_FFMPEG_DIR`, then `ffmpeg/` next to the app, the
 
 ## Development
 
-> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, is built too and comes out with 1.2.
+> **Status:** phases 1–5 of [`REBUILD_PLAN.md`](REBUILD_PLAN.md): the MVP, the visual timeline, Explorer integration, the Windows build, and settings with themes. Phase 6, the Linux AppImage, came out with 1.2.
 
 ### Running from source
 
