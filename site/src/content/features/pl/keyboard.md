@@ -1,7 +1,7 @@
 ---
 title: "Szybko z klawiatury"
 icon: keyboard
-order: 6
+order: 8
 ---
 <div class="keys">
 <span><kbd>Spacja</kbd></span><span>Odtwarzaj lub wstrzymaj</span>

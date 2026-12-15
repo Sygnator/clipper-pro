@@ -1,7 +1,7 @@
 ---
 title: "Quick from the keyboard"
 icon: keyboard
-order: 6
+order: 8
 ---
 <div class="keys">
 <span><kbd>Space</kbd></span><span>Play or pause</span>

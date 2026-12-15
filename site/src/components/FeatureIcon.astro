@@ -1,7 +1,7 @@
 ---
-// The six feature icons from the approved mockup, keyed by the `icon` field of a feature.
+// The feature icons, keyed by the `icon` field of a feature.
 interface Props {
-  name: "keyframes" | "range" | "folder" | "shield" | "theme" | "keyboard";
+  name: "keyframes" | "range" | "folder" | "shield" | "theme" | "keyboard" | "queue" | "waveform";
 }
 const { name } = Astro.props;
 ---
@@ -23,4 +23,10 @@ const { name } = Astro.props;
 )}
 {name === "keyboard" && (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10" stroke-linecap="round"></path></svg>
+)}
+{name === "queue" && (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="9" height="4" rx="1"></rect><rect x="8" y="10" width="9" height="4" rx="1"></rect><rect x="13" y="16" width="8" height="4" rx="1"></rect></svg>
+)}
+{name === "waveform" && (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 11v2M7 8v8M11 4v16M15 9v6M19 6v12"></path></svg>
 )}
