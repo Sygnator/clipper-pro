@@ -8,7 +8,7 @@ const features = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/features" }),
   schema: z.object({
     title: z.string(),
-    icon: z.enum(["keyframes", "range", "folder", "shield", "theme", "keyboard", "queue", "waveform"]),
+    icon: z.enum(["keyframes", "range", "folder", "shield", "queue", "waveform"]),
     order: z.number(),
   }),
 });
