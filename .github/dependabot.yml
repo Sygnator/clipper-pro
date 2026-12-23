@@ -14,6 +14,11 @@ updates:
     groups:
       python-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # The app stays on the Qt 6.8 LTS line (ADR 0001, `PySide6>=6.8,<6.9`). Dependabot tries newer
+      # lines anyway, can't change the lock and fails the whole run. 6.8.x patches still come through.
+      - dependency-name: "pyside6"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # The website: site/package.json and package-lock.json.
   - package-ecosystem: "npm"
